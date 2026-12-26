@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/fredoka";
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: var(--ui-canvas);
+  --color-surface: var(--ui-surface);
+  --color-ink: var(--ui-text);
+  --color-muted: var(--ui-muted);
+  --color-edge: var(--ui-border);
+  --color-primary: var(--ui-primary);
+  --color-on-primary: var(--ui-on-primary);
+  --color-active: var(--ui-active-indicator);
+  --color-ready: var(--ui-ready);
+  --color-pending: var(--ui-pending);
+  --color-error: var(--ui-error);
+  --color-focus: var(--ui-focus);
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-display: "Fredoka Variable", system-ui, sans-serif;
+}
+
+body {
+  min-width: 0;
+  background: var(--ui-canvas);
+  color: var(--ui-text);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 0.125rem solid var(--ui-focus);
+  outline-offset: 0.1875rem;
+}
+
+.theme-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+  color: var(--ui-text);
+}
+
+.theme-picker select {
+  min-height: 2.75rem;
+  padding-inline: var(--ui-space-3);
+  background: var(--ui-surface);
+  border: 0.0625rem solid var(--ui-border);
+  border-radius: var(--ui-radius-field);
+}

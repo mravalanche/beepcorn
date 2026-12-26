@@ -56,6 +56,11 @@
 - Added activity migration `0006`, protected filtered history and reconnectable SSE, and persisted retention. Card, design, print, reader, destination and settings edits record allowlisted details within their write transaction. A stream checks access on each batch and resumes from the last event ID. Startup and hourly cleanup use the persisted cutoff.
 - Clean staged export passed 78 tests using `uv run --locked pytest -W error`, including six activity cases for production event writers, redaction, filtering, paging, retention and SSE replay. The initial SSE test let the fixture count chunks delivered after its simulated disconnect. The fixture now stops consuming at disconnect. Ruff, Pyright, the package build and the staged diff check passed.
 
+## Milestone 29 · 2026-12-26 · complete
+
+- Added the React/TypeScript/Vite frontend, locked npm dependencies, Tailwind semantic colours, and Storybook with both themes. The theme maps the checked-in design tokens to CSS variables, follows the system when requested and persists an explicit override. Bundled DM Sans and Fredoka include their SIL Open Font License notices.
+- A clean staged export passed offline `npm ci`, three `npm test` cases, `npm run build` (including TypeScript) and `npm run build-storybook`. Both font notices reached the build output. Storybook reported a large preview-only bundle. The shared shell and actual screens follow in 30–32 and 39.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Continue with 29, then the shared UI, application screens and local packaging slices as dependencies become ready. Use local fixtures for device and account states. Verify and commit each completed slice locally.

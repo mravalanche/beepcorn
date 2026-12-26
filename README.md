@@ -181,6 +181,15 @@ Automatic reconnects resume from `Last-Event-ID`. GET and PUT
 (30 by default). The service purges old events on startup, hourly, and
 immediately after a retention change.
 
+## Frontend development
+
+Use Node 22 and npm. Run `npm ci` in `frontend/`, then `npm test` for
+the UI tests, `npm run build` for the production build, or
+`npm run build-storybook` for the component library. Use `npm run storybook`
+to inspect the light and dark stories. The theme initially follows the system
+preference, and an explicit choice is stored in the browser. DM Sans and
+Fredoka are bundled locally with their licence notices.
+
 ## Start here
 
 Give Codex this prompt in a fresh session.

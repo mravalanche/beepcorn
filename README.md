@@ -96,6 +96,27 @@ runs only when a caller starts the stream.
 Run the fake-server checks with `uv run --locked pytest tests/test_home_assistant.py`.
 They use loopback sockets and a fixture token.
 
+## Cards API
+
+The protected `/api/v1/cards` collection accepts a `target` with a `kind`
+of `film` or `series`, a `server_id`, a `media_key` and a title snapshot.
+POST creates one card. POST to `/api/v1/cards/batch` with a `cards` array
+creates up to 100 cards in one transaction. GET lists cards by ID with
+`limit` and `offset`, or reads one at `/api/v1/cards/{card_id}`.
+PATCH at the individual route replaces `playback_overrides`. Pass null or
+an empty overrides object to inherit defaults. DELETE removes the card and
+its design and print records.
+
+Design history is available under `/api/v1/cards/{card_id}/design-revisions`.
+POST there appends a revision specifying the `template` preset,
+`template_version` and `crop` mode (`fill` or `fit`). Version 1 is
+supported for `borderless`, `framed` and `branded`. The default is
+`borderless` with `fill`. Each revision starts unprinted.
+PUT `{"printed":true}` or `{"printed":false}` at
+`/api/v1/cards/{card_id}/design-revisions/{revision}/print-state` records
+that revision's print status. Media references and designs are assigned
+locally. Plex discovery, artwork and pairing are covered by later milestones.
+
 ## Start here
 
 Give Codex this prompt in a fresh session.

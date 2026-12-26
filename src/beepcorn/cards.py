@@ -1,0 +1,340 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import (
+    JSON,
+    Column,
+    Connection,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Integer,
+    MetaData,
+    RowMapping,
+    Table,
+    Text,
+    and_,
+    delete,
+    func,
+    insert,
+    literal,
+    select,
+    update,
+)
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+from beepcorn.playback_policy import PlaybackOverrides
+
+Identifier = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)
+]
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+]
+MAX_SQLITE_INTEGER = 2**63 - 1
+ResourceId = Annotated[int, Path(ge=1, le=MAX_SQLITE_INTEGER)]
+
+
+class MediaTarget(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["film", "series"]
+    server_id: Identifier
+    media_key: Identifier
+    title: Title
+
+
+class DesignSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    template: Literal["borderless", "framed", "branded"] = "borderless"
+    template_version: Annotated[int, Field(strict=True, ge=1, le=1)] = 1
+    crop: Literal["fill", "fit"] = "fill"
+
+
+class CardCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    target: MediaTarget
+    design: DesignSpec = Field(default_factory=DesignSpec)
+    playback_overrides: PlaybackOverrides = Field(default_factory=PlaybackOverrides)
+
+
+class CardBatchCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cards: Annotated[list[CardCreate], Field(min_length=1, max_length=100)]
+
+
+class CardPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    playback_overrides: PlaybackOverrides | None
+
+
+class PrintState(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    printed: Annotated[bool, Field(strict=True)]
+
+
+class DesignRevision(BaseModel):
+    revision: int
+    design: DesignSpec
+    printed: bool
+
+
+class CardView(BaseModel):
+    id: int
+    target: MediaTarget
+    playback_overrides: PlaybackOverrides
+    current_design: DesignRevision
+
+
+metadata = MetaData()
+cards = Table(
+    "card",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("kind", Text, nullable=False),
+    Column("server_id", Text, nullable=False),
+    Column("media_key", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("playback_overrides", JSON, nullable=False),
+    sqlite_autoincrement=True,
+)
+designs = Table(
+    "card_design_revision",
+    metadata,
+    Column(
+        "card_id", Integer, ForeignKey("card.id", ondelete="CASCADE"), primary_key=True
+    ),
+    Column("revision", Integer, primary_key=True),
+    Column("spec", JSON, nullable=False),
+)
+print_states = Table(
+    "card_print_state",
+    metadata,
+    Column("card_id", Integer, primary_key=True),
+    Column("revision", Integer, primary_key=True),
+    ForeignKeyConstraint(
+        ["card_id", "revision"],
+        ["card_design_revision.card_id", "card_design_revision.revision"],
+        ondelete="CASCADE",
+    ),
+)
+
+print_join = and_(
+    print_states.c.card_id == designs.c.card_id,
+    print_states.c.revision == designs.c.revision,
+)
+printed = print_states.c.card_id.is_not(None).label("printed")
+revision_query = select(designs.c.revision, designs.c.spec, printed).select_from(
+    designs.outerjoin(print_states, print_join)
+)
+latest_revision = (
+    select(func.max(designs.c.revision))
+    .where(designs.c.card_id == cards.c.id)
+    .correlate(cards)
+    .scalar_subquery()
+)
+card_query = select(cards, designs.c.revision, designs.c.spec, printed).select_from(
+    cards.join(
+        designs,
+        and_(designs.c.card_id == cards.c.id, designs.c.revision == latest_revision),
+    ).outerjoin(print_states, print_join)
+)
+
+
+def _design_revision(row: RowMapping) -> DesignRevision:
+    return DesignRevision(
+        revision=row["revision"],
+        design=DesignSpec.model_validate(row["spec"]),
+        printed=row["printed"],
+    )
+
+
+def _card_view(row: RowMapping) -> CardView:
+    return CardView(
+        id=row["id"],
+        target=MediaTarget(
+            kind=row["kind"],
+            server_id=row["server_id"],
+            media_key=row["media_key"],
+            title=row["title"],
+        ),
+        playback_overrides=PlaybackOverrides.model_validate(row["playback_overrides"]),
+        current_design=_design_revision(row),
+    )
+
+
+def _read_card(connection: Connection, card_id: int) -> CardView:
+    row = (
+        connection.execute(card_query.where(cards.c.id == card_id))
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Card not found.")
+    return _card_view(row)
+
+
+def _read_revision(
+    connection: Connection, card_id: int, revision: int
+) -> DesignRevision:
+    row = (
+        connection.execute(
+            revision_query.where(
+                designs.c.card_id == card_id, designs.c.revision == revision
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Design revision not found.")
+    return _design_revision(row)
+
+
+def _insert_card(connection: Connection, card: CardCreate) -> CardView:
+    card_id = connection.execute(
+        insert(cards)
+        .values(
+            **card.target.model_dump(),
+            playback_overrides=card.playback_overrides.model_dump(
+                mode="json", exclude_none=True
+            ),
+        )
+        .returning(cards.c.id)
+    ).scalar_one()
+    connection.execute(
+        insert(designs).values(
+            card_id=card_id, revision=1, spec=card.design.model_dump(mode="json")
+        )
+    )
+    return CardView(
+        id=card_id,
+        target=card.target,
+        playback_overrides=card.playback_overrides,
+        current_design=DesignRevision(revision=1, design=card.design, printed=False),
+    )
+
+
+router = APIRouter(prefix="/api/v1/cards")
+
+
+@router.get("")
+def list_cards(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0, le=MAX_SQLITE_INTEGER)] = 0,
+) -> list[CardView]:
+    with request.app.state.database.connect() as connection:
+        rows = connection.execute(
+            card_query.order_by(cards.c.id).limit(limit).offset(offset)
+        ).mappings()
+        return [_card_view(row) for row in rows]
+
+
+@router.post("", status_code=201)
+def create_card(card: CardCreate, request: Request) -> CardView:
+    with request.app.state.database.begin() as connection:
+        return _insert_card(connection, card)
+
+
+@router.post("/batch", status_code=201)
+def create_batch(batch: CardBatchCreate, request: Request) -> list[CardView]:
+    with request.app.state.database.begin() as connection:
+        return [_insert_card(connection, card) for card in batch.cards]
+
+
+@router.get("/{card_id}")
+def get_card(card_id: ResourceId, request: Request) -> CardView:
+    with request.app.state.database.connect() as connection:
+        return _read_card(connection, card_id)
+
+
+@router.patch("/{card_id}")
+def update_card(card_id: ResourceId, patch: CardPatch, request: Request) -> CardView:
+    overrides = patch.playback_overrides or PlaybackOverrides()
+    with request.app.state.database.begin() as connection:
+        connection.execute(
+            update(cards)
+            .where(cards.c.id == card_id)
+            .values(
+                playback_overrides=overrides.model_dump(mode="json", exclude_none=True)
+            )
+        )
+        return _read_card(connection, card_id)
+
+
+@router.delete("/{card_id}", status_code=204)
+def delete_card(card_id: ResourceId, request: Request) -> Response:
+    with request.app.state.database.begin() as connection:
+        deleted = connection.execute(
+            delete(cards).where(cards.c.id == card_id).returning(cards.c.id)
+        ).scalar_one_or_none()
+        if deleted is None:
+            raise HTTPException(status_code=404, detail="Card not found.")
+    return Response(status_code=204)
+
+
+@router.get("/{card_id}/design-revisions")
+def list_revisions(card_id: ResourceId, request: Request) -> list[DesignRevision]:
+    with request.app.state.database.connect() as connection:
+        rows = connection.execute(
+            revision_query.where(designs.c.card_id == card_id).order_by(
+                designs.c.revision
+            )
+        ).mappings()
+        revisions = [_design_revision(row) for row in rows]
+    if not revisions:
+        raise HTTPException(status_code=404, detail="Card not found.")
+    return revisions
+
+
+@router.post("/{card_id}/design-revisions", status_code=201)
+def create_revision(
+    card_id: ResourceId, design: DesignSpec, request: Request
+) -> DesignRevision:
+    # Allocate the next revision and insert it in a single write statement.
+    candidate = select(
+        cards.c.id,
+        func.coalesce(latest_revision, 0) + 1,
+        literal(design.model_dump(mode="json"), JSON),
+    ).where(cards.c.id == card_id)
+    with request.app.state.database.begin() as connection:
+        revision = connection.execute(
+            insert(designs)
+            .from_select(["card_id", "revision", "spec"], candidate)
+            .returning(designs.c.revision)
+        ).scalar_one_or_none()
+        if revision is None:
+            raise HTTPException(status_code=404, detail="Card not found.")
+    return DesignRevision(revision=revision, design=design, printed=False)
+
+
+@router.put("/{card_id}/design-revisions/{revision}/print-state")
+def set_print_state(
+    card_id: ResourceId, revision: ResourceId, state: PrintState, request: Request
+) -> DesignRevision:
+    with request.app.state.database.begin() as connection:
+        if state.printed:
+            candidate = select(designs.c.card_id, designs.c.revision).where(
+                designs.c.card_id == card_id, designs.c.revision == revision
+            )
+            connection.execute(
+                sqlite_insert(print_states)
+                .from_select(["card_id", "revision"], candidate)
+                .on_conflict_do_nothing()
+            )
+        else:
+            connection.execute(
+                delete(print_states).where(
+                    print_states.c.card_id == card_id,
+                    print_states.c.revision == revision,
+                )
+            )
+        return _read_revision(connection, card_id, revision)

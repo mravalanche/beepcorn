@@ -10,9 +10,16 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy.exc import IntegrityError
 
 from beepcorn.db import create_database_engine, migrate_database
+
+
+def migration_config() -> Config:
+    config = Config()
+    config.set_main_option("script_location", "beepcorn:migrations")
+    return config
 
 
 def test_fresh_database_and_restart(
@@ -25,6 +32,7 @@ def test_fresh_database_and_restart(
     monkeypatch.setenv("BEEPCORN_DATA_DIR", str(data_dir))
     migration = [sys.executable, "-m", "beepcorn.db"]
     database = data_dir / "beepcorn.db"
+    head = ScriptDirectory.from_config(migration_config()).get_current_head()
 
     subprocess.run(migration, cwd=working_dir, check=True, timeout=10)
     assert database.is_file()
@@ -33,7 +41,7 @@ def test_fresh_database_and_restart(
     with closing(sqlite3.connect(database)) as connection, connection:
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("0003",)]
+        ).fetchall() == [(head,)]
         connection.execute("CREATE TABLE test_data (value TEXT NOT NULL)")
         connection.execute("INSERT INTO test_data VALUES ('retained')")
 
@@ -44,7 +52,7 @@ def test_fresh_database_and_restart(
         ]
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
-        ).fetchall() == [("0003",)]
+        ).fetchall() == [(head,)]
     assert list(working_dir.iterdir()) == []
 
 
@@ -70,26 +78,31 @@ def test_database_enforces_foreign_keys_on_new_connections(tmp_path: Path) -> No
 
 def test_database_upgrade_preserves_existing_rows(tmp_path: Path) -> None:
     engine = create_database_engine(tmp_path / "upgrade")
-    config = Config()
-    config.set_main_option("script_location", "beepcorn:migrations")
+    config = migration_config()
+    head = ScriptDirectory.from_config(config).get_current_head()
     try:
         with engine.begin() as connection:
             config.attributes["connection"] = connection
-            command.upgrade(config, "0001")
-            connection.exec_driver_sql("CREATE TABLE test_data (value TEXT NOT NULL)")
+            command.upgrade(config, "0003")
             connection.exec_driver_sql(
-                "INSERT INTO test_data VALUES ('before upgrade')"
+                "INSERT INTO settings (name, value) VALUES (?, ?)",
+                ("home_assistant_url", "https://ha.test/"),
             )
+            connection.exec_driver_sql("UPDATE auth_state SET mode = 'disabled'")
 
         migrate_database(engine)
 
         with engine.connect() as connection:
-            assert connection.exec_driver_sql("SELECT value FROM test_data").all() == [
-                ("before upgrade",)
-            ]
+            assert connection.exec_driver_sql(
+                "SELECT name, value FROM settings"
+            ).all() == [("home_assistant_url", "https://ha.test/")]
+            assert (
+                connection.exec_driver_sql("SELECT mode FROM auth_state").scalar_one()
+                == "disabled"
+            )
             assert connection.exec_driver_sql(
                 "SELECT version_num FROM alembic_version"
-            ).all() == [("0003",)]
+            ).all() == [(head,)]
     finally:
         engine.dispose()
 

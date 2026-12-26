@@ -1,10 +1,61 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
-from fastapi import FastAPI
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
 
-app = FastAPI(title="Beepcorn")
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
+
+from beepcorn import auth, settings
+from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 
 
-@app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+def create_app(data_dir: Path | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.settings_overrides = settings.read_environment()
+        engine = create_database_engine(
+            get_data_dir() if data_dir is None else data_dir
+        )
+        try:
+            migrate_database(engine)
+            app.state.database = engine
+            yield
+        finally:
+            engine.dispose()
+
+    app = FastAPI(title="Beepcorn", lifespan=lifespan)
+    app.state.auth_controls = auth.AuthControls()
+    app.include_router(auth.router)
+    app.include_router(settings.router, dependencies=[Depends(auth.require_access)])
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        # Validation errors may include passwords and tokens from the request body.
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "Invalid request."},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.middleware("http")
+    async def prevent_api_caching(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        if request.url.path.startswith("/api/v1/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    return app
+
+
+app = create_app()

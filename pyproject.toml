@@ -7,7 +7,12 @@ requires-python = ">=3.12"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 dependencies = [
+    "alembic",
+    "anyio",
+    "argon2-cffi",
     "fastapi",
+    "pydantic",
+    "sqlalchemy",
     "uvicorn",
 ]
 
@@ -17,7 +22,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "anyio",
     "httpx",
     "pytest",
     "ruff",

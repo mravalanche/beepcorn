@@ -1,7 +1,7 @@
 # Beepcorn 🍿
 *Tap. Watch. Enjoy.*
 
-A self-hosted app for making physical film and TV cards and playing them on a TV with one tap. Development has started with a service liveness endpoint. Keep the reference boards local until reviewed for publication.
+A self-hosted app for making physical film and TV cards and playing them on a TV with one tap. The backend supports local setup, login and persisted settings. Keep the reference boards local until reviewed for publication.
 
 ## Local development
 
@@ -11,13 +11,71 @@ Install [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer, then run
 uv run --locked pytest
 ```
 
-The tests exercise the app in-process without Plex, Home Assistant or devices.
+The tests exercise the app and a temporary SQLite database without Plex, Home Assistant or devices.
 Run lint and formatting checks with `uv run --locked ruff check` and
 `uv run --locked ruff format --check`.
 
 To run the service locally, use `uv run --locked uvicorn beepcorn.app:app`
 and visit `http://127.0.0.1:8000/health`. The endpoint returns
 `{"status":"ok"}` when the application can serve requests.
+
+## Local database
+
+Service startup applies the SQLite migrations. To run migrations separately,
+use `uv run --locked python -m beepcorn.db`. The database defaults to
+`./data/beepcorn.db` relative to the working directory.
+Set `BEEPCORN_DATA_DIR` to an absolute path on writable local storage when the
+database should persist independently of the checkout.
+
+On POSIX keep the database file owner-only and give only the service account
+or a trusted administrator write access to the data directory. Set an existing
+database file to mode `0600` before use if it has broader permissions.
+The file and its backups contain local settings, including any tokens supplied
+through the settings API. Keep the directory and its backups private.
+
+## First run API
+
+Use HTTPS for setup, login and protected routes. Run Uvicorn with
+`--ssl-certfile` and `--ssl-keyfile` for a local TLS certificate trusted by
+your client, or terminate TLS at a trusted reverse proxy. At a proxy, preserve
+the external Host and forward the HTTPS scheme. Restrict Uvicorn's forwarded
+header trust to the proxy's address.
+
+On the service host, use the same `BEEPCORN_DATA_DIR` as Uvicorn and generate
+a short-lived setup secret.
+
+```sh
+uv run --locked python -m beepcorn.auth
+```
+
+The command prints a secret valid for 15 minutes. Rerunning the command before
+setup replaces it. Keep the output private. POST and PATCH requests require
+the header `X-Beepcorn-Request: 1`. Browser requests that supply an Origin
+must use the service's own origin.
+
+| Method and route | Request or result |
+| --- | --- |
+| `GET /api/v1/auth/status` | Returns setup mode and whether the request has a valid session. |
+| `POST /api/v1/auth/setup` | Send `bootstrap_secret`, `mode` set to `password` or `disabled`, and a 15–256 character `password` in password mode. Setup can be completed once. |
+| `POST /api/v1/auth/login` | Send `password` and retain the returned Secure session cookie. |
+| `POST /api/v1/auth/logout` | Revokes the current session and clears its cookie. |
+| `GET /api/v1/settings` | Returns effective Home Assistant settings, whether a token is configured, and environment locks. |
+| `PATCH /api/v1/settings` | Send `home_assistant_url` or `home_assistant_token`. Omit fields to keep their value or send `null` to clear them. |
+
+Password mode protects the settings routes with the session cookie. Disabled
+mode deliberately grants access to clients that can reach the service. Use it
+only on a network where every client is trusted.
+
+Password sessions expire after 12 hours. Login allows five attempts per
+client address per minute and clears the limit after a successful sign-in.
+Clients behind the same address share a limit. Rate limits reset on restart
+and use client addresses supplied by Uvicorn.
+
+`BEEPCORN_HA_URL` and `BEEPCORN_HA_TOKEN` override the corresponding stored
+settings at service startup. A PATCH touching an overridden field returns 409
+and saves no changes. The API reports whether a token is configured and returns
+the URL without credentials, query or fragment. Setup and settings persist
+across restarts when the same data directory is used.
 
 ## Start here
 

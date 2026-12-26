@@ -1,5 +1,6 @@
 /.uv-cache/
 /.venv/
+/data/
 /dist/
 __pycache__/
 *.py[cod]

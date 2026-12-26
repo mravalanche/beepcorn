@@ -2,6 +2,8 @@
 /.venv/
 /data/
 /dist/
+/design/dark.png
+/design/light.png
 __pycache__/
 *.py[cod]
 .pytest_cache/

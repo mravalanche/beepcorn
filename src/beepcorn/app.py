@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
-from beepcorn import auth, cards, settings
+from beepcorn import auth, cards, readers, settings
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 
 
@@ -31,6 +31,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(settings.router, dependencies=[Depends(auth.require_access)])
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
+    app.include_router(readers.router, dependencies=[Depends(auth.require_access)])
 
     @app.get("/health")
     async def health() -> dict[str, str]:

@@ -29,9 +29,15 @@
 - Verified 27 tests from a clean staged export on Python 3.12.16 with `uv run --locked pytest -W error`. The four Cards API scenarios cover lifecycle and restart, input validation and ordered batch selection, rollback on a failed write, and concurrent revision appends. The migration test upgrades a revision `0003` database and checks that saved settings and auth mode survive. Ruff lint and format checks, Pyright, `uv build --no-sources` and the staged diff check passed.
 - Independent review identified a template-version boundary. The API now accepts version 1 for each preset, with a regression for an unsupported version. Templates are metadata here. Artwork, rendering, pairing and live catalogue discovery remain later milestones. Next in this group is 21.
 
+## Milestone 21 · 2026-12-26 · complete with local fixtures
+
+- Added migration `0005` and protected reader and playback destination routes. Programming-only readers carry no playback configuration. Playback and dual-role readers require a saved destination and profile reference. The database permits different readers and profiles to share a destination, prevents duplicate HA devices and player destinations, and prevents deleting a destination while a reader uses it.
+- Verified 30 tests from a clean staged export with `uv run --locked pytest -W error`. Reader tests cover protected routes, missing or invalid configuration, duplicate devices and players, shared destinations and different profiles across restart, and unassignment before deletion. Ruff lint and format checks, Pyright, `uv build --no-sources` and the staged diff check passed.
+- The input records Home Assistant device/entity identifiers and Plex profile references. Live discovery, capability checks and device operations remain pending. Next in this group is 24.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md and the reader settings guidance in SPEC.md and ARCHITECTURE.md. Implement milestone 21 only. Persist and validate reader roles, destinations and profile references using the existing settings and migration patterns. Test incomplete configurations, shared players and restart persistence with deterministic fixtures. Keep live Home Assistant, Plex and hardware checks pending. Run pytest, Ruff, the relevant type checks and the package build, update PROGRESS.md, then commit locally.
+Read AGENTS.md, PROGRESS.md and the playback contract in SPEC.md. Implement milestone 24 only. Consume typed policy defaults and card overrides in a pure selector, test film offsets and episode selection with deterministic progress fixtures, then verify the full suite and package build, update PROGRESS.md, and commit locally.
 
 ## Append per session
 

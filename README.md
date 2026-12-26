@@ -117,6 +117,22 @@ PUT `{"printed":true}` or `{"printed":false}` at
 that revision's print status. Media references and designs are assigned
 locally. Plex discovery, artwork and pairing are covered by later milestones.
 
+## Reader configuration API
+
+Use GET to list and POST to create resources at the protected
+`/api/v1/playback-destinations` and `/api/v1/readers` routes. PUT to a
+resource's `/{id}` replaces its configuration. DELETE removes it. Each
+destination has a name, `tv_entity_id`, `input_entity_id`, `input_source`
+and unique `player_entity_id`. It can be shared by several readers and can
+only be deleted once those readers have been unassigned.
+
+A reader has a name, a unique `ha_device_id` and a role. A `programming`
+reader has no playback fields. A `playback` or `both` reader requires
+a saved `destination_id` and a `plex_profile_id` for the configured Plex
+server. Readers that share a player can use different profiles. Home Assistant
+entity IDs and Plex profile references are validated locally as configuration.
+Live discovery and profile access checks belong to later milestones.
+
 ## Start here
 
 Give Codex this prompt in a fresh session.

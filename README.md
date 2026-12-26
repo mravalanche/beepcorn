@@ -77,6 +77,25 @@ and saves no changes. The API reports whether a token is configured and returns
 the URL without credentials, query or fragment. Setup and settings persist
 across restarts when the same data directory is used.
 
+## Home Assistant WebSocket client
+
+The Python client in `beepcorn.home_assistant` opens a read-only entity
+subscription using the configured Home Assistant base URL and token. Consume
+`HomeAssistantClient(settings).watch_states()` with `contextlib.aclosing` so
+the socket closes when the consumer stops. The stream yields a full snapshot,
+state changes and entity removals. Changes limited to attributes are skipped.
+On a disconnect or stream error, discard the old snapshot. A successful
+reconnect provides a replacement. A rejected token ends the stream with a
+redacted error.
+
+The client connects directly to the configured host and rejects redirects.
+An HTTP base URL sends the token over an unencrypted WebSocket. An HTTPS base
+URL uses an encrypted WebSocket with certificate verification. The adapter
+runs only when a caller starts the stream.
+
+Run the fake-server checks with `uv run --locked pytest tests/test_home_assistant.py`.
+They use loopback sockets and a fixture token.
+
 ## Start here
 
 Give Codex this prompt in a fresh session.
@@ -86,7 +105,7 @@ Give Codex this prompt in a fresh session.
 - [Product decisions](SPEC.md)
 - [Technical design and device checks](ARCHITECTURE.md)
 - [Visual rules](design/DESIGN.md) and [starter tokens](design/tokens.json)
-- [Light](design/light.png) and [dark](design/dark.png) approved directions
+- The approved light and dark reference boards are kept locally in `design/`.
 - [Build sequence](MILESTONES.md) and [handover](PROGRESS.md)
 
 Release target is a documented, public, versioned GHCR image for linux/amd64 and linux/arm64. See [release checks](LICENSING.md). No live credentials, household names or real library data belong in this repository.

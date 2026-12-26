@@ -1,0 +1,211 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+
+import asyncio
+import json
+import logging
+import ssl
+from collections.abc import AsyncGenerator
+from dataclasses import dataclass
+from random import uniform
+from typing import Any
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, Field, ValidationError
+from websockets.asyncio.client import ClientConnection, connect
+from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
+
+from beepcorn.settings import Settings
+
+SETUP_TIMEOUT = 10
+MAX_RETRIES = 5
+SUBSCRIPTION_ID = 1
+
+# Keep frame logging outside the application's logger configuration.
+_wire_logger = logging.Logger(  # noqa: LOG001
+    "beepcorn.home_assistant.wire", level=logging.CRITICAL + 1
+)
+
+
+class HomeAssistantError(Exception):
+    """A safe-to-report Home Assistant failure."""
+
+
+class HomeAssistantAuthenticationError(HomeAssistantError):
+    """Home Assistant rejected the configured token."""
+
+
+@dataclass(frozen=True)
+class StateSnapshot:
+    states: dict[str, str]
+
+
+@dataclass(frozen=True)
+class StateChanges:
+    upserts: dict[str, str]
+    removed: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Disconnected:
+    """Previously delivered states are stale until the next snapshot."""
+
+
+class _DirectConnect(connect):
+    def process_redirect(self, exc: Exception) -> Exception:
+        # The access token is sent after the upgrade, so stripping HTTP headers
+        # alone would not prevent an upgraded redirect target from receiving it.
+        return exc
+
+
+class _AddedState(BaseModel):
+    state: str = Field(alias="s")
+
+
+class _ChangedState(BaseModel):
+    state: str | None = Field(default=None, alias="s")
+
+
+class _EntityChange(BaseModel):
+    updated: _ChangedState = Field(default_factory=_ChangedState, alias="+")
+
+
+class _StateDiff(BaseModel):
+    additions: dict[str, _AddedState] = Field(default_factory=dict, alias="a")
+    changes: dict[str, _EntityChange] = Field(default_factory=dict, alias="c")
+    removals: tuple[str, ...] = Field(default=(), alias="r")
+
+
+def _read_diff(message: dict[str, Any]) -> _StateDiff:
+    if (
+        message.get("type") != "event"
+        or type(message.get("id")) is not int
+        or message["id"] != SUBSCRIPTION_ID
+    ):
+        raise HomeAssistantError("Unexpected Home Assistant subscription message.")
+    try:
+        diff = _StateDiff.model_validate(message.get("event"))
+    except ValidationError:
+        raise HomeAssistantError("Invalid Home Assistant state update.") from None
+    if not diff.model_fields_set:
+        raise HomeAssistantError("Invalid Home Assistant state update.")
+    return diff
+
+
+def _state_changes(diff: _StateDiff) -> StateChanges:
+    upserts = {entity_id: entry.state for entity_id, entry in diff.additions.items()}
+    upserts.update(
+        (entity_id, entry.updated.state)
+        for entity_id, entry in diff.changes.items()
+        if entry.updated.state is not None
+    )
+    return StateChanges(upserts, diff.removals)
+
+
+async def _receive(socket: ClientConnection) -> dict[str, Any]:
+    frame = await socket.recv()
+    try:
+        message = json.loads(frame)
+    except (ValueError, RecursionError):
+        raise HomeAssistantError("Invalid Home Assistant message.") from None
+    if not isinstance(message, dict):
+        raise HomeAssistantError("Invalid Home Assistant message.")
+    return message
+
+
+class HomeAssistantClient:
+    def __init__(self, settings: Settings) -> None:
+        if settings.home_assistant_url is None or settings.home_assistant_token is None:
+            raise HomeAssistantError("A Home Assistant URL and token are required.")
+        url = urlsplit(str(settings.home_assistant_url))
+        self._endpoint = url._replace(
+            scheme="wss" if url.scheme == "https" else "ws",
+            path=f"{url.path.rstrip('/')}/api/websocket",
+        ).geturl()
+        self._token = settings.home_assistant_token
+
+    async def _subscribe(self, socket: ClientConnection) -> StateSnapshot:
+        if (await _receive(socket)).get("type") != "auth_required":
+            raise HomeAssistantError(
+                "Unexpected Home Assistant authentication message."
+            )
+        await socket.send(
+            json.dumps({"type": "auth", "access_token": self._token.get_secret_value()})
+        )
+        result = (await _receive(socket)).get("type")
+        if result == "auth_invalid":
+            raise HomeAssistantAuthenticationError("Home Assistant rejected the token.")
+        if result != "auth_ok":
+            raise HomeAssistantError("Unexpected Home Assistant authentication result.")
+
+        # The subscription supplies a snapshot and then ordered changes without a gap.
+        await socket.send(
+            json.dumps({"id": SUBSCRIPTION_ID, "type": "subscribe_entities"})
+        )
+        confirmation = await _receive(socket)
+        if (
+            confirmation.get("type") != "result"
+            or type(confirmation.get("id")) is not int
+            or confirmation["id"] != SUBSCRIPTION_ID
+            or confirmation.get("success") is not True
+        ):
+            raise HomeAssistantError(
+                "Home Assistant did not accept the state subscription."
+            )
+        diff = _read_diff(await _receive(socket))
+        if "additions" not in diff.model_fields_set or diff.changes or diff.removals:
+            raise HomeAssistantError("Home Assistant did not send a state snapshot.")
+        return StateSnapshot(_state_changes(diff).upserts)
+
+    async def watch_states(
+        self,
+    ) -> AsyncGenerator[StateSnapshot | StateChanges | Disconnected, None]:
+        """Open one subscription at a time. Discard cached states on disconnect or error."""
+        attempts = 0
+        while True:
+            ready = False
+            try:
+                async with _DirectConnect(
+                    self._endpoint,
+                    proxy=None,
+                    logger=_wire_logger,
+                    open_timeout=SETUP_TIMEOUT,
+                    close_timeout=2,
+                    max_size=8 * 1024 * 1024,
+                ) as socket:
+                    async with asyncio.timeout(SETUP_TIMEOUT):
+                        snapshot = await self._subscribe(socket)
+                    ready = True
+                    attempts = 0
+                    try:
+                        yield snapshot
+                        while True:
+                            changes = _state_changes(_read_diff(await _receive(socket)))
+                            if changes.upserts or changes.removed:
+                                yield changes
+                    except GeneratorExit:
+                        # An explicit generator close is a normal WebSocket shutdown.
+                        return
+            except InvalidStatus as error:
+                if error.response.status_code not in {500, 502, 503, 504}:
+                    raise HomeAssistantError(
+                        "Home Assistant refused the connection."
+                    ) from None
+            except ssl.SSLError:
+                raise HomeAssistantError(
+                    "Home Assistant TLS verification failed."
+                ) from None
+            except (ConnectionClosed, OSError):
+                pass
+            except WebSocketException:
+                raise HomeAssistantError(
+                    "Home Assistant WebSocket negotiation failed."
+                ) from None
+
+            if ready:
+                yield Disconnected()
+            if attempts == MAX_RETRIES:
+                raise HomeAssistantError("Home Assistant reconnect attempts exhausted.")
+            # Exponential pacing with jitter, capped at eight seconds.
+            delay = min(0.5 * 2**attempts, 8)
+            attempts += 1
+            await asyncio.sleep(uniform(delay / 2, delay))

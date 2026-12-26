@@ -1,0 +1,24 @@
+[project]
+name = "beepcorn"
+version = "0.1.0"
+description = "Self-hosted playback from physical film and TV cards"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+dependencies = [
+    "fastapi",
+    "uvicorn",
+]
+
+[build-system]
+requires = ["uv_build==0.13.7"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "anyio",
+    "httpx",
+    "pytest",
+    "ruff",
+]

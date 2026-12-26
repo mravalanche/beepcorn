@@ -133,6 +133,20 @@ server. Readers that share a player can use different profiles. Home Assistant
 entity IDs and Plex profile references are validated locally as configuration.
 Live discovery and profile access checks belong to later milestones.
 
+## Playback selection
+
+`beepcorn.media_selector` selects one film or episode from progress for the
+chosen Plex profile. The caller supplies episode order, policy defaults and
+any saved card overrides. Films default to starting from the beginning.
+Series resume unfinished progress first, then select the next unwatched
+episode. When all episodes are watched, the policy can stop, pick the least
+recently watched, or use a caller-supplied random chooser that excludes the
+last played episode when another option exists.
+
+The result gives a media key, an offset in milliseconds and, for episodes,
+the total session budget including the selected episode. The default budget
+is one episode. Selection has no side effects.
+
 ## Start here
 
 Give Codex this prompt in a fresh session.

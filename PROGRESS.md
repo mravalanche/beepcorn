@@ -35,9 +35,15 @@
 - Verified 30 tests from a clean staged export with `uv run --locked pytest -W error`. Reader tests cover protected routes, missing or invalid configuration, duplicate devices and players, shared destinations and different profiles across restart, and unassignment before deletion. Ruff lint and format checks, Pyright, `uv build --no-sources` and the staged diff check passed.
 - The input records Home Assistant device/entity identifiers and Plex profile references. Live discovery, capability checks and device operations remain pending. Next in this group is 24.
 
+## Milestone 24 · 2026-12-26 · complete with progress fixtures
+
+- Added the pure media selector. Given one profile's progress, film policy and card overrides choose a start or resume offset. Series selection resumes an unfinished episode first, then follows Plex order for unwatched episodes, then applies stop, least-recently-watched or random exhaustion policy. Random selection excludes the last played episode when another option exists. The result selects one episode and reports the session budget including that episode.
+- Verified 41 tests from a clean staged export with `uv run --locked pytest -W error`. The ten selector tests cover offsets, ordering, exhausted and empty series, repeat avoidance, invalid progress and chooser results, and budget inheritance. The integration test reloads a saved card after restart and passes its overrides through the selector. Ruff lint and format checks, Pyright, `uv build --no-sources` and the staged diff check passed. The installed wheel loaded all three playback foundation modules and applied migration `0005` to a fresh database outside the checkout.
+- Independent read-only review checked selector behavior, reader constraints and card persistence. No live Home Assistant, Plex, Android TV or NFC devices were used. Milestones 18, 21 and 24 each have a local commit. The next hardware-free slice is 25.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md and the playback contract in SPEC.md. Implement milestone 24 only. Consume typed policy defaults and card overrides in a pure selector, test film offsets and episode selection with deterministic progress fixtures, then verify the full suite and package build, update PROGRESS.md, and commit locally.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md and the playback and dispatcher guidance in SPEC.md and ARCHITECTURE.md. Implement milestone 25 only. Feed fixture scans and observed destination state into the dispatcher using a fake clock. Verify same-card actions, different-card confirmation bound to the reader, card and active session, expiry, and simultaneous readers sharing a player. Use simulated presence and playback outcomes and keep live device evidence pending. Run pytest, Ruff, the relevant type checks and the package build, update PROGRESS.md, then commit locally.
 
 ## Append per session
 

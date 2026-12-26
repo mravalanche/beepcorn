@@ -12,6 +12,8 @@ from sqlalchemy.exc import IntegrityError
 
 from beepcorn.app import create_app
 from beepcorn.auth import issue_bootstrap_secret
+from beepcorn.media_selector import MediaProgress, PlaybackSelection, select_episode
+from beepcorn.playback_policy import PlaybackOverrides, PlaybackPolicy
 
 CARDS = "/api/v1/cards"
 MUTATION = {"X-Beepcorn-Request": "1"}
@@ -58,6 +60,43 @@ async def claim(client: httpx.AsyncClient, engine: Engine) -> None:
         headers=MUTATION,
     )
     assert response.status_code == 204
+
+
+@pytest.mark.anyio
+async def test_saved_card_overrides_drive_episode_selection(tmp_path: Path) -> None:
+    async with card_client(tmp_path) as (client, engine):
+        await claim(client, engine)
+        created = await client.post(
+            CARDS,
+            json={
+                "target": SERIES,
+                "playback_overrides": {"episode_limit": 3, "exhaustion": "stop"},
+            },
+            headers=MUTATION,
+        )
+        assert created.status_code == 201
+        card_id = created.json()["id"]
+
+    async with card_client(tmp_path) as (client, _):
+        saved = await client.get(f"{CARDS}/{card_id}")
+        assert saved.status_code == 200
+        overrides = PlaybackOverrides.model_validate(saved.json()["playback_overrides"])
+        progress = MediaProgress("episode-1", position_ms=12_000, duration_ms=24_000)
+        assert select_episode(
+            [MediaProgress("earlier-unwatched"), progress],
+            PlaybackPolicy(),
+            overrides,
+            choose=lambda keys: keys[0],
+        ) == PlaybackSelection("episode-1", 12_000, 3)
+        assert (
+            select_episode(
+                [MediaProgress("episode-1", watched=True)],
+                PlaybackPolicy(),
+                overrides,
+                choose=lambda keys: keys[0],
+            )
+            is None
+        )
 
 
 @pytest.mark.anyio

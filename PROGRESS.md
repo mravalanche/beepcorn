@@ -46,9 +46,14 @@
 - Added pure sheet geometry for A4, A3, US Letter, Legal and custom paper. It converts imperial lengths exactly, chooses the largest uniform grid across allowed orientations and rotations, and yields unscaled placements in millimetres. Both A4 and Letter fit nine 58 × 87 mm inserts at the specified margins and gaps. An impossible fit returns zero placements.
 - Clean staged export passed 58 tests using `uv run --locked pytest -W error`, including 17 geometry cases. Ruff, Pyright, the package build and the staged diff check passed. Printer calibration and PDF rendering belong to milestone 41.
 
+## Milestone 25 · 2026-12-26 · complete with simulated scans
+
+- Added the per-destination scan dispatcher and typed playback intents. It suppresses held tags and only submits a switch after the same candidate is lifted and presented again by the same reader, within the window and against the same observed session revision. Simultaneous readers that share a destination serialize observation and submission.
+- Clean staged export passed 72 tests using `uv run --locked pytest -W error`, including 14 dispatcher cases. The suite covers timeout boundaries, competing candidates and readers, same-card settings and budget preservation, and failures without replay. Ruff, Pyright, the package build and the staged diff check passed. Real reader presence and playback behavior remain pending.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md and the playback and dispatcher guidance in SPEC.md and ARCHITECTURE.md. Implement milestone 25 only. Feed fixture scans and observed destination state into the dispatcher using a fake clock. Verify same-card actions, different-card confirmation bound to the reader, card and active session, expiry, and simultaneous readers sharing a player. Use simulated presence and playback outcomes and keep live device evidence pending. Run pytest, Ruff, the relevant type checks and the package build, update PROGRESS.md, then commit locally.
+Read AGENTS.md, PROGRESS.md and MILESTONES.md. Continue the hardware-free work with milestone 20 for activity persistence and streaming, then 29 for the frontend and theme foundation. Keep live devices and accounts out of the fixtures. Verify and commit each slice locally.
 
 ## Append per session
 

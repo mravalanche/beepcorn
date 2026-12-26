@@ -147,6 +147,15 @@ The result gives a media key, an offset in milliseconds and, for episodes,
 the total session budget including the selected episode. The default budget
 is one episode. Selection has no side effects.
 
+Use `beepcorn.scan_dispatcher.ScanDispatcher` to turn normalized reader
+presence and removal events into playback intents. It serializes observation
+and submission for each destination and ignores repeats while a tag is held.
+Switching content requires lifting and retapping the candidate within the
+confirmation window while the observed session remains the same. The observer
+must advance its revision on material state changes. The submission callback
+must make the next observation current before it returns. An intent alone
+does not establish that playback started.
+
 ## Print sheet measurements
 
 Use `beepcorn.sheet_geometry.layout_sheet(Size(58, 87), "A4")` to calculate

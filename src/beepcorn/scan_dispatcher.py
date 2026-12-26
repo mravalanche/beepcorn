@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+
+import asyncio
+import math
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Literal
+
+from beepcorn.playback_policy import (
+    PlaybackOverrides,
+    PlaybackPolicy,
+    resolve_playback_policy,
+)
+
+FilmRescan = Literal["pause_resume", "ignore", "restart"]
+SeriesRescan = Literal["pause_resume", "ignore", "restart", "next_episode"]
+PlaybackAction = Literal[
+    "start", "switch", "pause", "resume", "restart", "next_episode"
+]
+ScanOutcome = Literal[
+    "held", "released", "unknown_tag", "unavailable", "ignored", "confirm", "submitted"
+]
+
+
+@dataclass(frozen=True, slots=True)
+class SameCardActions:
+    film: FilmRescan = "pause_resume"
+    series: SeriesRescan = "pause_resume"
+
+
+@dataclass(frozen=True, slots=True)
+class ScanCard:
+    id: int
+    kind: Literal["film", "series"]
+    overrides: PlaybackOverrides | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TagScan:
+    reader_id: str
+    destination_id: str
+    profile_id: str
+    tag_id: str
+    present: bool
+    card: ScanCard | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ObservedSession:
+    """A card ID is supplied only for a session the caller has matched to that card."""
+
+    id: str
+    profile_id: str
+    media_key: str
+    status: Literal["playing", "paused"]
+    card_id: int | None = None
+    remaining_episodes: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DestinationSnapshot:
+    """The observer advances revision on every material transition, including loss of state."""
+
+    revision: int
+    session: ObservedSession | None = None
+    available: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class PlaybackIntent:
+    action: PlaybackAction
+    reader_id: str
+    destination_id: str
+    profile_id: str
+    card: ScanCard
+    expected: DestinationSnapshot
+    # A missing budget for same-item actions preserves the existing session budget.
+    episode_budget: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DispatchResult:
+    outcome: ScanOutcome
+    intent: PlaybackIntent | None = None
+    confirmation_deadline: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _Confirmation:
+    reader_id: str
+    tag_id: str
+    profile_id: str
+    card_id: int
+    snapshot: DestinationSnapshot
+    deadline: float
+
+
+class ScanDispatcher:
+    """Serialize scans for each destination, including the observation and submission."""
+
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        confirmation_seconds: float = 5,
+        same_card: SameCardActions = SameCardActions(),
+        policy: PlaybackPolicy | None = None,
+    ) -> None:
+        if not math.isfinite(confirmation_seconds) or confirmation_seconds <= 0:
+            raise ValueError("Confirmation window must be positive and finite.")
+        self._clock = clock
+        self._confirmation_seconds = confirmation_seconds
+        self._same_card = same_card
+        self._policy = policy if policy is not None else PlaybackPolicy()
+        self._locks: dict[str, asyncio.Lock] = {}
+        self._held_tags: dict[str, tuple[str, str]] = {}
+        self._pending: dict[str, _Confirmation] = {}
+
+    async def dispatch(
+        self,
+        scan: TagScan,
+        observe: Callable[[str], Awaitable[DestinationSnapshot]],
+        submit: Callable[[PlaybackIntent], Awaitable[None]],
+    ) -> DispatchResult:
+        """Submit within the lock. The callback must make the next observation current."""
+        lock = self._locks.setdefault(scan.destination_id, asyncio.Lock())
+        async with lock:
+            return await self._dispatch_locked(scan, observe, submit)
+
+    async def _dispatch_locked(
+        self,
+        scan: TagScan,
+        observe: Callable[[str], Awaitable[DestinationSnapshot]],
+        submit: Callable[[PlaybackIntent], Awaitable[None]],
+    ) -> DispatchResult:
+        presence = (scan.destination_id, scan.tag_id)
+        if not scan.present:
+            if self._held_tags.get(scan.reader_id) == presence:
+                del self._held_tags[scan.reader_id]
+            return DispatchResult("released")
+        if scan.reader_id in self._held_tags:
+            return DispatchResult("held")
+        self._held_tags[scan.reader_id] = presence
+
+        card = scan.card
+        if card is None:
+            pending = self._pending.get(scan.destination_id)
+            if pending is not None and pending.reader_id == scan.reader_id:
+                del self._pending[scan.destination_id]
+            return DispatchResult("unknown_tag")
+
+        pending = self._pending.pop(scan.destination_id, None)
+        snapshot = await observe(scan.destination_id)
+        if not snapshot.available:
+            return DispatchResult("unavailable")
+        session = snapshot.session
+        if session is None:
+            action: PlaybackAction = "start"
+        elif session.card_id == card.id and session.profile_id == scan.profile_id:
+            same = (
+                self._same_card.film if card.kind == "film" else self._same_card.series
+            )
+            if same == "ignore":
+                return DispatchResult("ignored")
+            if same == "pause_resume":
+                action = "pause" if session.status == "playing" else "resume"
+            else:
+                action = same
+        else:
+            now = self._clock()
+            if (
+                pending is None
+                or pending.deadline <= now
+                or pending.reader_id != scan.reader_id
+                or pending.tag_id != scan.tag_id
+                or pending.profile_id != scan.profile_id
+                or pending.card_id != card.id
+                or pending.snapshot != snapshot
+            ):
+                deadline = now + self._confirmation_seconds
+                self._pending[scan.destination_id] = _Confirmation(
+                    scan.reader_id,
+                    scan.tag_id,
+                    scan.profile_id,
+                    card.id,
+                    snapshot,
+                    deadline,
+                )
+                return DispatchResult("confirm", confirmation_deadline=deadline)
+            action = "switch"
+
+        budget = None
+        if card.kind == "series" and action in {"start", "switch", "next_episode"}:
+            budget = resolve_playback_policy(self._policy, card.overrides).episode_limit
+        intent = PlaybackIntent(
+            action,
+            scan.reader_id,
+            scan.destination_id,
+            scan.profile_id,
+            card,
+            snapshot,
+            budget,
+        )
+        await submit(intent)
+        return DispatchResult("submitted", intent)

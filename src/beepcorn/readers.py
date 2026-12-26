@@ -18,6 +18,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 
+from beepcorn.activity import ActivityDetails, ActivityEvent, record_activity
+
 Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)
 ]
@@ -139,7 +141,19 @@ def _save_destination(
                 raise HTTPException(
                     status_code=404, detail="Playback destination not found."
                 )
-            return DestinationView.model_validate(row)
+            saved = DestinationView.model_validate(row)
+            record_activity(
+                connection,
+                ActivityEvent(
+                    kind="configuration_edit",
+                    outcome="success",
+                    destination_id=saved.id,
+                    details=ActivityDetails(
+                        operation="created" if destination_id is None else "updated"
+                    ),
+                ),
+            )
+            return saved
     except IntegrityError as error:
         if getattr(error.orig, "sqlite_errorname", None) == "SQLITE_CONSTRAINT_UNIQUE":
             raise HTTPException(
@@ -159,6 +173,15 @@ def delete_destination(destination_id: UUID, request: Request) -> None:
                 raise HTTPException(
                     status_code=404, detail="Playback destination not found."
                 )
+            record_activity(
+                connection,
+                ActivityEvent(
+                    kind="configuration_edit",
+                    outcome="success",
+                    destination_id=destination_id,
+                    details=ActivityDetails(operation="deleted"),
+                ),
+            )
     except IntegrityError as error:
         # SQLite RESTRICT can report a trigger constraint as well as a foreign key.
         if getattr(error.orig, "sqlite_errorname", None) in {
@@ -210,7 +233,20 @@ def _save_reader(
             row = connection.execute(statement).mappings().one_or_none()
             if row is None:
                 raise HTTPException(status_code=404, detail="Reader not found.")
-            return ReaderView.model_validate(row)
+            saved = ReaderView.model_validate(row)
+            record_activity(
+                connection,
+                ActivityEvent(
+                    kind="reader_edit",
+                    outcome="success",
+                    reader_id=saved.id,
+                    destination_id=saved.destination_id,
+                    details=ActivityDetails(
+                        operation="created" if reader_id is None else "updated"
+                    ),
+                ),
+            )
+            return saved
     except IntegrityError as error:
         code = getattr(error.orig, "sqlite_errorname", None)
         if code == "SQLITE_CONSTRAINT_FOREIGNKEY":
@@ -233,3 +269,12 @@ def delete_reader(reader_id: UUID, request: Request) -> None:
         ).rowcount
         if not removed:
             raise HTTPException(status_code=404, detail="Reader not found.")
+        record_activity(
+            connection,
+            ActivityEvent(
+                kind="reader_edit",
+                outcome="success",
+                reader_id=reader_id,
+                details=ActivityDetails(operation="deleted"),
+            ),
+        )

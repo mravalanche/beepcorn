@@ -51,9 +51,14 @@
 - Added the per-destination scan dispatcher and typed playback intents. It suppresses held tags and only submits a switch after the same candidate is lifted and presented again by the same reader, within the window and against the same observed session revision. Simultaneous readers that share a destination serialize observation and submission.
 - Clean staged export passed 72 tests using `uv run --locked pytest -W error`, including 14 dispatcher cases. The suite covers timeout boundaries, competing candidates and readers, same-card settings and budget preservation, and failures without replay. Ruff, Pyright, the package build and the staged diff check passed. Real reader presence and playback behavior remain pending.
 
+## Milestone 20 · 2026-12-26 · complete
+
+- Added activity migration `0006`, protected filtered history and reconnectable SSE, and persisted retention. Card, design, print, reader, destination and settings edits record allowlisted details within their write transaction. A stream checks access on each batch and resumes from the last event ID. Startup and hourly cleanup use the persisted cutoff.
+- Clean staged export passed 78 tests using `uv run --locked pytest -W error`, including six activity cases for production event writers, redaction, filtering, paging, retention and SSE replay. The initial SSE test let the fixture count chunks delivered after its simulated disconnect. The fixture now stops consuming at disconnect. Ruff, Pyright, the package build and the staged diff check passed.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md and MILESTONES.md. Continue the hardware-free work with milestone 20 for activity persistence and streaming, then 29 for the frontend and theme foundation. Keep live devices and accounts out of the fixtures. Verify and commit each slice locally.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Continue with 29, then the shared UI, application screens and local packaging slices as dependencies become ready. Use local fixtures for device and account states. Verify and commit each completed slice locally.
 
 ## Append per session
 

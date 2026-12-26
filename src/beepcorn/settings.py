@@ -16,6 +16,8 @@ from pydantic import (
 from sqlalchemy import Column, Connection, MetaData, String, Table, Text, delete, select
 from sqlalchemy.dialects.sqlite import insert
 
+from beepcorn.activity import ActivityDetails, ActivityEvent, record_activity
+
 ENVIRONMENT_VARIABLES = {
     "home_assistant_url": "BEEPCORN_HA_URL",
     "home_assistant_token": "BEEPCORN_HA_TOKEN",
@@ -138,4 +140,13 @@ def update_settings(update: Settings, request: Request) -> SettingsView:
                         index_elements=[settings_table.c.name], set_={"value": value}
                     )
                 )
+        if update.model_fields_set:
+            record_activity(
+                connection,
+                ActivityEvent(
+                    kind="configuration_edit",
+                    outcome="success",
+                    details=ActivityDetails(operation="updated"),
+                ),
+            )
         return _settings_view(connection, overrides)

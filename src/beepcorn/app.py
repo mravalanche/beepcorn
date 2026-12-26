@@ -4,11 +4,12 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from anyio import create_task_group
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
-from beepcorn import auth, cards, readers, settings
+from beepcorn import activity, auth, cards, readers, settings
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 
 
@@ -22,7 +23,12 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         try:
             migrate_database(engine)
             app.state.database = engine
-            yield
+            async with create_task_group() as tasks:
+                await tasks.start(activity.maintain_activity, engine)
+                try:
+                    yield
+                finally:
+                    tasks.cancel_scope.cancel()
         finally:
             engine.dispose()
 
@@ -32,6 +38,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.include_router(settings.router, dependencies=[Depends(auth.require_access)])
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
     app.include_router(readers.router, dependencies=[Depends(auth.require_access)])
+    app.include_router(activity.router, dependencies=[Depends(auth.require_access)])
 
     @app.get("/health")
     async def health() -> dict[str, str]:

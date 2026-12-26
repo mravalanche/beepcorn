@@ -166,6 +166,21 @@ in millimetres from the top-left corner. The result reports paper orientation,
 insert rotation and a zero count if the insert cannot fit. Measure the insert
 separately from the pouch exterior.
 
+## Activity API
+
+GET `/api/v1/activity` lists recent activity, newest first. Filters include
+kind, outcome, card, reader, destination, request and time range. Pass the
+returned `next_before_id` as `before_id` to fetch an older page. Card, reader
+and configuration edits produce events within the same transaction.
+Event details use allowlisted fields and omit raw request data and tokens.
+
+GET `/api/v1/activity/stream` emits named `activity` events and heartbeat
+comments over server-sent events. Start after a known ID with `after_id`.
+Automatic reconnects resume from `Last-Event-ID`. GET and PUT
+`/api/v1/activity/retention` read and update the number of retained days
+(30 by default). The service purges old events on startup, hourly, and
+immediately after a retention change.
+
 ## Start here
 
 Give Codex this prompt in a fresh session.

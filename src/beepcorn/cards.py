@@ -25,6 +25,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from beepcorn.activity import ActivityDetails, ActivityEvent, record_activity
 from beepcorn.playback_policy import PlaybackOverrides
 
 Identifier = Annotated[
@@ -214,11 +215,23 @@ def _insert_card(connection: Connection, card: CardCreate) -> CardView:
             card_id=card_id, revision=1, spec=card.design.model_dump(mode="json")
         )
     )
+    _record_card_edit(connection, card_id, ActivityDetails(operation="created"))
     return CardView(
         id=card_id,
         target=card.target,
         playback_overrides=card.playback_overrides,
         current_design=DesignRevision(revision=1, design=card.design, printed=False),
+    )
+
+
+def _record_card_edit(
+    connection: Connection, card_id: int, details: ActivityDetails
+) -> None:
+    record_activity(
+        connection,
+        ActivityEvent(
+            kind="card_edit", outcome="success", card_id=card_id, details=details
+        ),
     )
 
 
@@ -267,7 +280,9 @@ def update_card(card_id: ResourceId, patch: CardPatch, request: Request) -> Card
                 playback_overrides=overrides.model_dump(mode="json", exclude_none=True)
             )
         )
-        return _read_card(connection, card_id)
+        saved = _read_card(connection, card_id)
+        _record_card_edit(connection, card_id, ActivityDetails(operation="updated"))
+        return saved
 
 
 @router.delete("/{card_id}", status_code=204)
@@ -278,6 +293,7 @@ def delete_card(card_id: ResourceId, request: Request) -> Response:
         ).scalar_one_or_none()
         if deleted is None:
             raise HTTPException(status_code=404, detail="Card not found.")
+        _record_card_edit(connection, card_id, ActivityDetails(operation="deleted"))
     return Response(status_code=204)
 
 
@@ -313,6 +329,9 @@ def create_revision(
         ).scalar_one_or_none()
         if revision is None:
             raise HTTPException(status_code=404, detail="Card not found.")
+        _record_card_edit(
+            connection, card_id, ActivityDetails(operation="design_added")
+        )
     return DesignRevision(revision=revision, design=design, printed=False)
 
 
@@ -325,16 +344,25 @@ def set_print_state(
             candidate = select(designs.c.card_id, designs.c.revision).where(
                 designs.c.card_id == card_id, designs.c.revision == revision
             )
-            connection.execute(
+            changed = connection.execute(
                 sqlite_insert(print_states)
                 .from_select(["card_id", "revision"], candidate)
                 .on_conflict_do_nothing()
             )
         else:
-            connection.execute(
+            changed = connection.execute(
                 delete(print_states).where(
                     print_states.c.card_id == card_id,
                     print_states.c.revision == revision,
                 )
             )
-        return _read_revision(connection, card_id, revision)
+        result = _read_revision(connection, card_id, revision)
+        if changed.rowcount:
+            _record_card_edit(
+                connection,
+                card_id,
+                ActivityDetails(
+                    operation="print_marked" if state.printed else "print_cleared"
+                ),
+            )
+        return result

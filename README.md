@@ -147,6 +147,16 @@ The result gives a media key, an offset in milliseconds and, for episodes,
 the total session budget including the selected episode. The default budget
 is one episode. Selection has no side effects.
 
+## Print sheet measurements
+
+Use `beepcorn.sheet_geometry.layout_sheet(Size(58, 87), "A4")` to calculate
+unscaled insert positions. It fits nine of these inserts on A4 and US Letter
+with 5 mm margins and 2 mm gaps. A3, Legal and custom sizes are also supported.
+Pass `unit="in"` to `Size` for imperial dimensions. Coordinates are measured
+in millimetres from the top-left corner. The result reports paper orientation,
+insert rotation and a zero count if the insert cannot fit. Measure the insert
+separately from the pouch exterior.
+
 ## Start here
 
 Give Codex this prompt in a fresh session.

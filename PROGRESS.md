@@ -41,6 +41,11 @@
 - Verified 41 tests from a clean staged export with `uv run --locked pytest -W error`. The ten selector tests cover offsets, ordering, exhausted and empty series, repeat avoidance, invalid progress and chooser results, and budget inheritance. The integration test reloads a saved card after restart and passes its overrides through the selector. Ruff lint and format checks, Pyright, `uv build --no-sources` and the staged diff check passed. The installed wheel loaded all three playback foundation modules and applied migration `0005` to a fresh database outside the checkout.
 - Independent read-only review checked selector behavior, reader constraints and card persistence. No live Home Assistant, Plex, Android TV or NFC devices were used. Milestones 18, 21 and 24 each have a local commit. The next hardware-free slice is 25.
 
+## Milestone 40 · 2026-12-26 · complete
+
+- Added pure sheet geometry for A4, A3, US Letter, Legal and custom paper. It converts imperial lengths exactly, chooses the largest uniform grid across allowed orientations and rotations, and yields unscaled placements in millimetres. Both A4 and Letter fit nine 58 × 87 mm inserts at the specified margins and gaps. An impossible fit returns zero placements.
+- Clean staged export passed 58 tests using `uv run --locked pytest -W error`, including 17 geometry cases. Ruff, Pyright, the package build and the staged diff check passed. Printer calibration and PDF rendering belong to milestone 41.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md, MILESTONES.md and the playback and dispatcher guidance in SPEC.md and ARCHITECTURE.md. Implement milestone 25 only. Feed fixture scans and observed destination state into the dispatcher using a fake clock. Verify same-card actions, different-card confirmation bound to the reader, card and active session, expiry, and simultaneous readers sharing a player. Use simulated presence and playback outcomes and keep live device evidence pending. Run pytest, Ruff, the relevant type checks and the package build, update PROGRESS.md, then commit locally.

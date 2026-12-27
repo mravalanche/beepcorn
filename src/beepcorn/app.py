@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
-from beepcorn import activity, auth, cards, readers, settings
+from beepcorn import activity, auth, cards, home_assistant_settings, readers, settings
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 from beepcorn.distribution import mount_distribution
 
@@ -37,6 +37,9 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.state.auth_controls = auth.AuthControls()
     app.include_router(auth.router)
     app.include_router(settings.router, dependencies=[Depends(auth.require_access)])
+    app.include_router(
+        home_assistant_settings.router, dependencies=[Depends(auth.require_access)]
+    )
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
     app.include_router(readers.router, dependencies=[Depends(auth.require_access)])
     app.include_router(activity.router, dependencies=[Depends(auth.require_access)])

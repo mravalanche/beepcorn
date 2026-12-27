@@ -6,16 +6,96 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import aclosing, asynccontextmanager
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.http11 import Request, Response
 
+from beepcorn import auth
 from beepcorn import home_assistant as ha
+from beepcorn.app import create_app
 from beepcorn.settings import Settings
 
 TEST_TOKEN = "fake-home-assistant-token"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("accepted", [True, False])
+async def test_settings_probe_authenticates_without_returning_states_or_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, accepted: bool
+) -> None:
+    async def handler(socket: ServerConnection) -> None:
+        await authenticate(socket, accepted=accepted)
+        if accepted:
+            assert json.loads(await socket.recv()) == {
+                "id": 1,
+                "type": "config/device_registry/list",
+            }
+            await socket.send(
+                json.dumps(
+                    {
+                        "id": 1,
+                        "type": "result",
+                        "success": True,
+                        "result": [
+                            {
+                                "id": "device-id",
+                                "name": "Generic",
+                                "name_by_user": "Reader",
+                            }
+                        ],
+                    }
+                )
+            )
+            assert json.loads(await socket.recv()) == {"id": 2, "type": "get_states"}
+            await socket.send(
+                json.dumps(
+                    {
+                        "id": 2,
+                        "type": "result",
+                        "success": True,
+                        "result": [
+                            {"entity_id": "sensor.fixture", "state": "private state"}
+                        ],
+                    }
+                )
+            )
+        await socket.wait_closed()
+
+    async with fake_server(handler) as url:
+        monkeypatch.setenv("BEEPCORN_HA_URL", url)
+        monkeypatch.setenv("BEEPCORN_HA_TOKEN", TEST_TOKEN)
+        app = create_app(tmp_path)
+        headers = {"X-Beepcorn-Request": "1"}
+        path = "/api/v1/settings/home-assistant/check"
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="https://beepcorn.test"
+            ) as client,
+        ):
+            assert (await client.post(path, headers=headers)).status_code == 403
+            secret = auth.issue_bootstrap_secret(app.state.database)
+            setup = await client.post(
+                "/api/v1/auth/setup",
+                headers=headers,
+                json={"bootstrap_secret": secret, "mode": "disabled"},
+            )
+            assert setup.status_code == 204
+            assert (await client.post(path)).status_code == 403
+            response = await client.post(path, headers=headers)
+            assert response.status_code == (200 if accepted else 502)
+            if accepted:
+                assert response.json() == {
+                    "status": "connected",
+                    "devices": [{"id": "device-id", "name": "Reader"}],
+                    "entity_ids": ["sensor.fixture"],
+                }
+            assert "private state" not in response.text
+            assert TEST_TOKEN not in response.text
 
 
 @pytest.fixture

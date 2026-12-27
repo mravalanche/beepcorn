@@ -131,7 +131,12 @@ reader has no playback fields. A `playback` or `both` reader requires
 a saved `destination_id` and a `plex_profile_id` for the configured Plex
 server. Readers that share a player can use different profiles. Home Assistant
 entity IDs and Plex profile references are validated locally as configuration.
-Live discovery and profile access checks belong to later milestones.
+Plex profile access and physical device capabilities have separate checks.
+
+The Settings screen can test the saved Home Assistant connection and suggest
+discovered device and entity IDs. It reads references from Home Assistant only
+when the operator requests a check. Manual entry remains available. The check
+returns IDs and device names and omits raw entity states and credentials.
 
 ## Playback selection
 

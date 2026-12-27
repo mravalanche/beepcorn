@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ActivityPage } from "./activity/ActivityPage";
 import { AuthGate } from "./auth/AuthGate";
+import { SettingsPage } from "./settings";
 import { ThemePicker, ThemeProvider } from "./theme";
 import { AppShell, Page } from "./ui";
 import "./styles.css";
@@ -11,12 +12,17 @@ const pageTitles: Record<string, string> = {
   "/": "Cards",
   "/library": "Library",
   "/print": "Print",
-  "/activity": "Activity",
-  "/settings": "Settings",
 };
 
+function currentPage(path: string) {
+  if (path === "/activity") return <ActivityPage />;
+  if (path === "/settings") return <SettingsPage />;
+  return <Page title={pageTitles[path] ?? "Page not found"}>{null}</Page>;
+}
+
 function App() {
-  const path = window.location.pathname.replace(/\/$/, "") || "/";
+  const requestedPath = window.location.pathname.replace(/\/$/, "") || "/";
+  const path = requestedPath === "/sign-in" ? "/" : requestedPath;
   return (
     <AuthGate
       renderLocked={(content) => (
@@ -24,12 +30,8 @@ function App() {
       )}
     >
       {(accountControl) => (
-        <AppShell activePath={path === "/sign-in" ? "/" : path} tools={<><ThemePicker />{accountControl}</>}>
-          {path === "/activity" ? (
-            <ActivityPage />
-          ) : (
-            <Page title={pageTitles[path] ?? (path === "/sign-in" ? "Cards" : "Page not found")}>{null}</Page>
-          )}
+        <AppShell activePath={path} tools={<><ThemePicker />{accountControl}</>}>
+          {currentPage(path)}
         </AppShell>
       )}
     </AuthGate>

@@ -91,9 +91,14 @@
 - Added read-only GitHub Actions CI for Python tests and checks, frontend tests and builds, Storybook screenshot comparisons in pinned Chromium, and a non-root container smoke test. CI uploads screenshot differences on failure.
 - Ran the checks locally from a staged export. All 79 backend tests, 31 frontend tests and four screenshot comparisons passed. A deliberate grayscale change failed the mobile screenshot test with 13,118 changed pixels. The first image smoke detected installed frontend dependencies in the source archive. Updated the build context exclusions and repeated the smoke with fixture build outputs and runtime files present. The rebuilt image passed. GitHub-hosted execution remains pending because the commits are local.
 
+## Milestone 34 · 2026-12-27 · complete with fixtures
+
+- Integrated Home Assistant and reader settings. The screen respects environment locks, keeps the saved token private, and allows manual or discovered Home Assistant references for programming and playback roles. An explicit check connects to saved settings and returns only device names and identifiers, and entity identifiers.
+- Clean staged export passed 81 backend and 36 frontend tests, Ruff, Pyright, Python package, Vite and Storybook builds, and all four Chromium visual checks. The new fake-server cases verify authentication, device and entity discovery, redaction and the request guard. Live Home Assistant and device capabilities remain unverified.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Finish the Home Assistant and reader Settings UI (34) using a local WebSocket fixture for authenticated connection and device discovery. Keep live account and hardware checks pending. Verify the backend and frontend, then commit locally.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md and LICENSING.md. Finish 47 as a read-only release dry run. Verify amd64 and arm64 manifests and their matching archived source and metadata locally. Do not publish or mutate a registry. Verify and commit the completed slice locally.
 
 ## Append per session
 

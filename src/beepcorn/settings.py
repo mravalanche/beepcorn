@@ -80,7 +80,7 @@ def _locked_fields(overrides: Settings) -> dict[str, str]:
     }
 
 
-def _read_settings(connection: Connection, overrides: Settings) -> Settings:
+def read_settings(connection: Connection, overrides: Settings) -> Settings:
     stored = {name: value for name, value in connection.execute(select(settings_table))}
     effective = stored | overrides.model_dump(exclude_unset=True)
     try:
@@ -90,7 +90,7 @@ def _read_settings(connection: Connection, overrides: Settings) -> Settings:
 
 
 def _settings_view(connection: Connection, overrides: Settings) -> SettingsView:
-    effective = _read_settings(connection, overrides)
+    effective = read_settings(connection, overrides)
     return SettingsView(
         home_assistant_url=effective.home_assistant_url,
         home_assistant_token_configured=effective.home_assistant_token is not None,

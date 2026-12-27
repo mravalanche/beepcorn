@@ -10,7 +10,7 @@ from random import uniform
 from typing import Any
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
 
@@ -48,6 +48,30 @@ class StateChanges:
 @dataclass(frozen=True)
 class Disconnected:
     """Previously delivered states are stale until the next snapshot."""
+
+
+class DiscoveredDevice(BaseModel):
+    id: str
+    name: str
+
+
+class HomeAssistantDiscovery(BaseModel):
+    devices: list[DiscoveredDevice]
+    entity_ids: list[str]
+
+
+class _RegistryDevice(BaseModel):
+    id: str
+    name: str | None = None
+    name_by_user: str | None = None
+
+
+class _EntityReference(BaseModel):
+    entity_id: str
+
+
+_registry_devices = TypeAdapter(list[_RegistryDevice])
+_entity_references = TypeAdapter(list[_EntityReference])
 
 
 class _DirectConnect(connect):
@@ -112,6 +136,19 @@ async def _receive(socket: ClientConnection) -> dict[str, Any]:
     return message
 
 
+async def _request_result(socket: ClientConnection, request_id: int, kind: str) -> Any:
+    await socket.send(json.dumps({"id": request_id, "type": kind}))
+    response = await _receive(socket)
+    if (
+        response.get("type") != "result"
+        or type(response.get("id")) is not int
+        or response["id"] != request_id
+        or response.get("success") is not True
+    ):
+        raise HomeAssistantError("Home Assistant refused a WebSocket command.")
+    return response.get("result")
+
+
 class HomeAssistantClient:
     def __init__(self, settings: Settings) -> None:
         if settings.home_assistant_url is None or settings.home_assistant_token is None:
@@ -123,7 +160,17 @@ class HomeAssistantClient:
         ).geturl()
         self._token = settings.home_assistant_token
 
-    async def _subscribe(self, socket: ClientConnection) -> StateSnapshot:
+    def _connect(self) -> _DirectConnect:
+        return _DirectConnect(
+            self._endpoint,
+            proxy=None,
+            logger=_wire_logger,
+            open_timeout=SETUP_TIMEOUT,
+            close_timeout=2,
+            max_size=8 * 1024 * 1024,
+        )
+
+    async def _authenticate(self, socket: ClientConnection) -> None:
         if (await _receive(socket)).get("type") != "auth_required":
             raise HomeAssistantError(
                 "Unexpected Home Assistant authentication message."
@@ -137,24 +184,47 @@ class HomeAssistantClient:
         if result != "auth_ok":
             raise HomeAssistantError("Unexpected Home Assistant authentication result.")
 
+    async def _subscribe(self, socket: ClientConnection) -> StateSnapshot:
+        await self._authenticate(socket)
         # The subscription supplies a snapshot and then ordered changes without a gap.
-        await socket.send(
-            json.dumps({"id": SUBSCRIPTION_ID, "type": "subscribe_entities"})
-        )
-        confirmation = await _receive(socket)
-        if (
-            confirmation.get("type") != "result"
-            or type(confirmation.get("id")) is not int
-            or confirmation["id"] != SUBSCRIPTION_ID
-            or confirmation.get("success") is not True
-        ):
-            raise HomeAssistantError(
-                "Home Assistant did not accept the state subscription."
-            )
+        await _request_result(socket, SUBSCRIPTION_ID, "subscribe_entities")
         diff = _read_diff(await _receive(socket))
         if "additions" not in diff.model_fields_set or diff.changes or diff.removals:
             raise HomeAssistantError("Home Assistant did not send a state snapshot.")
         return StateSnapshot(_state_changes(diff).upserts)
+
+    async def discover(self) -> HomeAssistantDiscovery:
+        """Read device and entity references without retaining raw state."""
+        try:
+            async with asyncio.timeout(SETUP_TIMEOUT), self._connect() as socket:
+                await self._authenticate(socket)
+                devices = _registry_devices.validate_python(
+                    await _request_result(socket, 1, "config/device_registry/list")
+                )
+                states = _entity_references.validate_python(
+                    await _request_result(socket, 2, "get_states")
+                )
+        except ValidationError:
+            raise HomeAssistantError(
+                "Invalid Home Assistant discovery response."
+            ) from None
+        except TimeoutError:
+            raise
+        except (WebSocketException, OSError):
+            raise HomeAssistantError("Home Assistant discovery failed.") from None
+        return HomeAssistantDiscovery(
+            devices=sorted(
+                (
+                    DiscoveredDevice(
+                        id=device.id,
+                        name=device.name_by_user or device.name or device.id,
+                    )
+                    for device in devices
+                ),
+                key=lambda device: (device.name.casefold(), device.id),
+            ),
+            entity_ids=sorted({state.entity_id for state in states}),
+        )
 
     async def watch_states(
         self,
@@ -164,14 +234,7 @@ class HomeAssistantClient:
         while True:
             ready = False
             try:
-                async with _DirectConnect(
-                    self._endpoint,
-                    proxy=None,
-                    logger=_wire_logger,
-                    open_timeout=SETUP_TIMEOUT,
-                    close_timeout=2,
-                    max_size=8 * 1024 * 1024,
-                ) as socket:
+                async with self._connect() as socket:
                     async with asyncio.timeout(SETUP_TIMEOUT):
                         snapshot = await self._subscribe(socket)
                     ready = True

@@ -61,9 +61,14 @@
 - Added the React/TypeScript/Vite frontend, locked npm dependencies, Tailwind semantic colours, and Storybook with both themes. The theme maps the checked-in design tokens to CSS variables, follows the system when requested and persists an explicit override. Bundled DM Sans and Fredoka include their SIL Open Font License notices.
 - A clean staged export passed offline `npm ci`, three `npm test` cases, `npm run build` (including TypeScript) and `npm run build-storybook`. Both font notices reached the build output. Storybook reported a large preview-only bundle. The shared shell and actual screens follow in 30–32 and 39.
 
+## Milestone 43 · 2026-12-27 · complete
+
+- Added a multi-stage Docker image and loopback-bound Compose service with a named `/data` volume. FastAPI serves the frontend, public source archive and licence from configured build artifacts. The build context excludes private reference boards and runtime data.
+- Local Docker build and Compose validation passed. An isolated container ran as UID 10001 and served the SPA, licence notices and source archive without authentication. A named volume seeded at revision 0005 upgraded to 0006 and retained its settings on restart. The backend passed 79 tests, Ruff, Pyright and the staged diff check.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Continue with 29, then the shared UI, application screens and local packaging slices as dependencies become ready. Use local fixtures for device and account states. Verify and commit each completed slice locally.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Integrate and verify the shared UI (30), setup and sign-in (32), and activity screen (39). Complete the reference collection (31) with fixture art and responsive browser checks, then continue hardware-free work in dependency order. Commit each verified slice locally.
 
 ## Append per session
 

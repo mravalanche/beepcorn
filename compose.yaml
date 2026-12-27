@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+services:
+  beepcorn:
+    build: .
+    ports:
+      - "127.0.0.1:${BEEPCORN_PORT:-8000}:8000"
+    environment:
+      UVICORN_FORWARDED_ALLOW_IPS: "${UVICORN_FORWARDED_ALLOW_IPS:-127.0.0.1}"
+    volumes:
+      - beepcorn-data:/data
+
+volumes:
+  beepcorn-data:

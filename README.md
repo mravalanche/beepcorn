@@ -190,6 +190,20 @@ to inspect the light and dark stories. The theme initially follows the system
 preference, and an explicit choice is stored in the browser. DM Sans and
 Fredoka are bundled locally with their licence notices.
 
+## Run the container locally
+
+`docker compose up --build` starts the service on loopback port 8000.
+Set `BEEPCORN_PORT` to choose another host port. Compose keeps the database in
+the named `beepcorn-data` volume mounted at `/data`. Back up that volume
+before upgrading. Startup applies database migrations.
+
+For setup and sign-in, place the service behind HTTPS and configure trusted
+forwarding as described above. Generate the short-lived setup secret with
+`docker compose exec beepcorn python -m beepcorn.auth`. The image runs as an
+unprivileged user. It serves the exact build-context source at `/source`,
+the Beepcorn licence at `/license` and bundled frontend notices under
+`/notices/`.
+
 ## Start here
 
 Give Codex this prompt in a fresh session.

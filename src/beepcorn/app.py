@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse, Response
 
 from beepcorn import activity, auth, cards, readers, settings
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
+from beepcorn.distribution import mount_distribution
 
 
 def create_app(data_dir: Path | None = None) -> FastAPI:
@@ -39,6 +40,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
     app.include_router(readers.router, dependencies=[Depends(auth.require_access)])
     app.include_router(activity.router, dependencies=[Depends(auth.require_access)])
+    mount_distribution(app)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

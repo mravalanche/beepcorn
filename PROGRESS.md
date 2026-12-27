@@ -86,9 +86,14 @@
 - Added a searchable Storybook reference collection with six original poster fixtures and independent genre, pairing and print filters. It uses the shared poster grid. The generated atlas and prompt are recorded in the design guidance.
 - The clean staged export passed 31 frontend tests, TypeScript/Vite and Storybook. Headless Chromium in the Playwright container rendered and captured both themes at 390 and 1440 px. The layout showed two and four columns respectively with no horizontal overflow. Review found a clipped filter label, which was shortened and rechecked. The reference collection remains a fixture while live collection work is pending.
 
+## Milestone 44 · 2026-12-27 · complete
+
+- Added read-only GitHub Actions CI for Python tests and checks, frontend tests and builds, Storybook screenshot comparisons in pinned Chromium, and a non-root container smoke test. CI uploads screenshot differences on failure.
+- Ran the checks locally from a staged export. All 79 backend tests, 31 frontend tests and four screenshot comparisons passed. A deliberate grayscale change failed the mobile screenshot test with 13,118 changed pixels. The first image smoke detected installed frontend dependencies in the source archive. Updated the build context exclusions and repeated the smoke with fixture build outputs and runtime files present. The rebuilt image passed. GitHub-hosted execution remains pending because the commits are local.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Finish 44 with read-only CI, a repeatable local image smoke and approved reference screenshot baselines. Keep moving through hardware-free milestones with local fixtures and commit each verified slice.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Finish the Home Assistant and reader Settings UI (34) using a local WebSocket fixture for authenticated connection and device discovery. Keep live account and hardware checks pending. Verify the backend and frontend, then commit locally.
 
 ## Append per session
 

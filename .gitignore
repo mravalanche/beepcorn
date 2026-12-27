@@ -5,6 +5,8 @@
 /frontend/dist/
 /frontend/node_modules/
 /frontend/storybook-static/
+/frontend/playwright-report/
+/frontend/test-results/
 /design/dark.png
 /design/light.png
 __pycache__/

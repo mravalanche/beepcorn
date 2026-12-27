@@ -190,6 +190,18 @@ to inspect the light and dark stories. The theme initially follows the system
 preference, and an explicit choice is stored in the browser. DM Sans and
 Fredoka are bundled locally with their licence notices.
 
+CI runs the backend, frontend, Storybook screenshot comparisons and local
+container smoke checks. After building Storybook, run the screenshot checks
+in the matching browser environment from the repository root.
+
+```sh
+docker run --rm --shm-size=256m -v "$PWD/frontend:/work" -w /work \
+  mcr.microsoft.com/playwright:v1.58.2-noble npm run test:visual
+```
+
+To check an already-built local container image, run
+`bash scripts/smoke-image.sh beepcorn:ci`.
+
 ## Run the container locally
 
 `docker compose up --build` starts the service on loopback port 8000.

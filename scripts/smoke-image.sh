@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  printf 'Usage: %s IMAGE\n' "$0" >&2
+  exit 2
+fi
+
+container=$(docker create --pull never --network none -- "$1")
+
+cleanup() {
+  local status=$?
+  if (( status != 0 )); then
+    docker logs "$container" >&2 || true
+  fi
+  docker rm -f "$container" >/dev/null || true
+}
+trap cleanup EXIT
+docker start "$container" >/dev/null
+
+docker exec -i "$container" python - <<'PY'
+import io
+import json
+import os
+import re
+import tarfile
+import time
+from pathlib import PurePosixPath
+from urllib.error import URLError
+from urllib.request import ProxyHandler, build_opener
+
+assert os.getuid() != 0, "The container runs as root"
+client = build_opener(ProxyHandler({}))
+base_url = "http://127.0.0.1:8000"
+deadline = time.monotonic() + 30
+
+while True:
+    try:
+        with client.open(base_url + "/health", timeout=2) as response:
+            assert json.load(response) == {"status": "ok"}
+        break
+    except (URLError, TimeoutError):
+        if time.monotonic() >= deadline:
+            raise
+        time.sleep(0.25)
+
+with client.open(base_url + "/") as response:
+    html = response.read().decode()
+    assert response.headers.get_content_type() == "text/html"
+    assert '<div id="root">' in html and "<title>Beepcorn</title>" in html
+    script = re.search(r'<script[^>]+src="(/assets/[^"]+\.js)"', html)
+    assert script, "The SPA is missing its built JavaScript"
+with client.open(base_url + script[1]) as response:
+    assert response.read(), "The built JavaScript could not be served"
+
+with client.open(base_url + "/license") as response:
+    license_text = response.read()
+    assert b"GNU AFFERO GENERAL PUBLIC LICENSE" in license_text
+
+with client.open(base_url + "/source") as response:
+    assert response.headers.get_content_type() == "application/gzip"
+    source = io.BytesIO(response.read())
+with tarfile.open(fileobj=source, mode="r:gz") as archive:
+    files = {PurePosixPath(member.name): member for member in archive if member.isfile()}
+    expected = {
+        "Dockerfile", "LICENSE", "pyproject.toml", "uv.lock",
+        "frontend/package-lock.json", "frontend/src/main.tsx",
+        "src/beepcorn/app.py", "src/beepcorn/migrations/env.py",
+    }
+    missing = {name for name in expected if PurePosixPath(name) not in files}
+    assert not missing, f"Missing source files: {sorted(missing)}"
+    for path in files:
+        assert path.parts[0] != "data", path
+        assert not {".git", ".venv", ".uv-cache", "node_modules"}.intersection(path.parts), path
+        assert path.parts[:2] not in {
+            ("frontend", "dist"),
+            ("frontend", "storybook-static"),
+            ("frontend", "playwright-report"),
+            ("frontend", "test-results"),
+        }, path
+        assert not path.name.startswith(".env"), path
+        assert path.suffix not in {".db", ".db-shm", ".db-wal", ".key", ".pem"}, path
+        assert path not in (PurePosixPath("design/dark.png"), PurePosixPath("design/light.png"))
+    archived_license = archive.extractfile(files[PurePosixPath("LICENSE")])
+    assert archived_license is not None and archived_license.read() == license_text
+
+print("Image smoke passed: non-root, health, SPA, licence and public source archive.")
+PY

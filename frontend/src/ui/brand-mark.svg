@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- SPDX-License-Identifier: AGPL-3.0-only -->
+  <path fill="none" stroke="#FFF9EF" stroke-linecap="round" stroke-width="9" d="M46 8c4 0 8 4 8 8m-1-12c4 1 7 4 8 7"/>
+  <path fill="none" stroke="#241F33" stroke-linecap="round" stroke-width="4" d="M46 8c4 0 8 4 8 8m-1-12c4 1 7 4 8 7"/>
+  <path fill="none" stroke="#FFF9EF" stroke-linejoin="round" stroke-width="8" d="m12 29 5 25c1 4 3 5 7 5h18c4 0 6-1 7-5l5-25m-42 1c-6-1-7-10 1-12 0-7 7-9 12-6 3-8 15-8 18 0 6-2 11 1 11 7 7 2 8 10 2 12-5 2-10 1-14-2-5 4-12 4-17 0-4 3-9 4-13 1Z"/>
+  <path fill="#FF6859" stroke="#241F33" stroke-width="4" d="m12 29 5 25c1 4 3 5 7 5h18c4 0 6-1 7-5l5-25Z"/>
+  <path fill="#FFF9EF" d="m18 32 6 1 4 24h-6zm24 1 6-1-4 25h-6z"/>
+  <path fill="#FFCF51" stroke="#241F33" stroke-linejoin="round" stroke-width="4" d="M12 30c-6-1-7-10 1-12 0-7 7-9 12-6 3-8 15-8 18 0 6-2 11 1 11 7 7 2 8 10 2 12-5 2-10 1-14-2-5 4-12 4-17 0-4 3-9 4-13 1Z"/>
+  <path fill="none" stroke="#241F33" stroke-linecap="round" stroke-width="3" d="M27 41v1m12-1v1m-11 5c2 4 8 4 10 0"/>
+</svg>

@@ -66,6 +66,11 @@
 - Added a multi-stage Docker image and loopback-bound Compose service with a named `/data` volume. FastAPI serves the frontend, public source archive and licence from configured build artifacts. The build context excludes private reference boards and runtime data.
 - Local Docker build and Compose validation passed. An isolated container ran as UID 10001 and served the SPA, licence notices and source archive without authentication. A named volume seeded at revision 0005 upgraded to 0006 and retained its settings on restart. The backend passed 79 tests, Ruff, Pyright and the staged diff check.
 
+## Milestone 30 · 2026-12-27 · complete
+
+- Integrated the shared application shell, navigation, original vector mascot, controls, status labels and page templates. The shell exposes the Source code link on both app and sign-in pages. Added light and dark stories and style-policy checks.
+- The clean staged export passed 15 frontend tests, the TypeScript/Vite build and the Storybook build. The initial integration build found a missing required page child and passed after correction.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Integrate and verify the shared UI (30), setup and sign-in (32), and activity screen (39). Complete the reference collection (31) with fixture art and responsive browser checks, then continue hardware-free work in dependency order. Commit each verified slice locally.

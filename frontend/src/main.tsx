@@ -2,14 +2,24 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ThemePicker, ThemeProvider } from "./theme";
+import { AppShell, Page } from "./ui";
 import "./styles.css";
 
+const pageTitles: Record<string, string> = {
+  "/": "Cards",
+  "/library": "Library",
+  "/print": "Print",
+  "/activity": "Activity",
+  "/settings": "Settings",
+  "/sign-in": "Sign in",
+};
+
 function App() {
+  const path = window.location.pathname.replace(/\/$/, "") || "/";
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-wrap content-start items-baseline justify-between gap-4 p-6">
-      <h1 className="font-display text-4xl font-semibold">Beepcorn</h1>
-      <ThemePicker />
-    </main>
+    <AppShell activePath={path} showNavigation={path !== "/sign-in"} tools={<ThemePicker />}>
+      <Page title={pageTitles[path] ?? "Page not found"}>{null}</Page>
+    </AppShell>
   );
 }
 

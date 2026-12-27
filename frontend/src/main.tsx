@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { AuthGate } from "./auth/AuthGate";
 import { ThemePicker, ThemeProvider } from "./theme";
 import { AppShell, Page } from "./ui";
 import "./styles.css";
@@ -11,15 +12,22 @@ const pageTitles: Record<string, string> = {
   "/print": "Print",
   "/activity": "Activity",
   "/settings": "Settings",
-  "/sign-in": "Sign in",
 };
 
 function App() {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
   return (
-    <AppShell activePath={path} showNavigation={path !== "/sign-in"} tools={<ThemePicker />}>
-      <Page title={pageTitles[path] ?? "Page not found"}>{null}</Page>
-    </AppShell>
+    <AuthGate
+      renderLocked={(content) => (
+        <AppShell showNavigation={false} tools={<ThemePicker />}>{content}</AppShell>
+      )}
+    >
+      {(accountControl) => (
+        <AppShell activePath={path === "/sign-in" ? "/" : path} tools={<><ThemePicker />{accountControl}</>}>
+          <Page title={pageTitles[path] ?? (path === "/sign-in" ? "Cards" : "Page not found")}>{null}</Page>
+        </AppShell>
+      )}
+    </AuthGate>
   );
 }
 

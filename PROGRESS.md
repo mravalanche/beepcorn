@@ -71,6 +71,11 @@
 - Integrated the shared application shell, navigation, original vector mascot, controls, status labels and page templates. The shell exposes the Source code link on both app and sign-in pages. Added light and dark stories and style-policy checks.
 - The clean staged export passed 15 frontend tests, the TypeScript/Vite build and the Storybook build. The initial integration build found a missing required page child and passed after correction.
 
+## Milestone 32 · 2026-12-27 · complete
+
+- Wired the shared shell to setup, password sign-in, explicit auth-off and sign-out using the same-origin HTTPS API. The locked shell preserves theme selection and source access. Credentials remain in form state until submission.
+- A clean staged export passed 23 frontend tests, including eight auth tests, plus the TypeScript/Vite and Storybook builds. Auth tests use fixtures and cover setup, explicit disable, invalid status and plaintext refusal, and sign-in and logout.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Integrate and verify the shared UI (30), setup and sign-in (32), and activity screen (39). Complete the reference collection (31) with fixture art and responsive browser checks, then continue hardware-free work in dependency order. Commit each verified slice locally.

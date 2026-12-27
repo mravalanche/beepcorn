@@ -81,9 +81,14 @@
 - Integrated the protected Activity page with filters, paged history, live updates and reconnect state, and editable retention. The page uses the existing activity and reader APIs. Light and dark stories use fixture transport.
 - The clean staged export passed 28 frontend tests, including five Activity tests for filters, reconnect behavior, and retention. TypeScript/Vite and Storybook builds passed. Chromium in the Playwright container rendered both themes at 390 and 1440 px without horizontal overflow.
 
+## Milestone 31 · 2026-12-27 · complete
+
+- Added a searchable Storybook reference collection with six original poster fixtures and independent genre, pairing and print filters. It uses the shared poster grid. The generated atlas and prompt are recorded in the design guidance.
+- The clean staged export passed 31 frontend tests, TypeScript/Vite and Storybook. Headless Chromium in the Playwright container rendered and captured both themes at 390 and 1440 px. The layout showed two and four columns respectively with no horizontal overflow. Review found a clipped filter label, which was shortened and rechecked. The reference collection remains a fixture while live collection work is pending.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Integrate and verify the shared UI (30), setup and sign-in (32), and activity screen (39). Complete the reference collection (31) with fixture art and responsive browser checks, then continue hardware-free work in dependency order. Commit each verified slice locally.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Finish 44 with read-only CI, a repeatable local image smoke and approved reference screenshot baselines. Keep moving through hardware-free milestones with local fixtures and commit each verified slice.
 
 ## Append per session
 

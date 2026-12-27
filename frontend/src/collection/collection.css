@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.reference-poster {
+  position: absolute;
+  inset: 0;
+  background-image: url("/assets/fixture-posters.webp");
+  background-size: 300% 200%;
+  background-repeat: no-repeat;
+}
+
+.reference-count,
+.reference-card-meta {
+  color: var(--ui-muted);
+  font-size: var(--ui-type-small);
+}

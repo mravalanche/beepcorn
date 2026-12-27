@@ -76,6 +76,11 @@
 - Wired the shared shell to setup, password sign-in, explicit auth-off and sign-out using the same-origin HTTPS API. The locked shell preserves theme selection and source access. Credentials remain in form state until submission.
 - A clean staged export passed 23 frontend tests, including eight auth tests, plus the TypeScript/Vite and Storybook builds. Auth tests use fixtures and cover setup, explicit disable, invalid status and plaintext refusal, and sign-in and logout.
 
+## Milestone 39 · 2026-12-27 · complete
+
+- Integrated the protected Activity page with filters, paged history, live updates and reconnect state, and editable retention. The page uses the existing activity and reader APIs. Light and dark stories use fixture transport.
+- The clean staged export passed 28 frontend tests, including five Activity tests for filters, reconnect behavior, and retention. TypeScript/Vite and Storybook builds passed. Chromium in the Playwright container rendered both themes at 390 and 1440 px without horizontal overflow.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md, MILESTONES.md and design/DESIGN.md. Integrate and verify the shared UI (30), setup and sign-in (32), and activity screen (39). Complete the reference collection (31) with fixture art and responsive browser checks, then continue hardware-free work in dependency order. Commit each verified slice locally.

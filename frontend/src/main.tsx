@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { ActivityPage } from "./activity/ActivityPage";
 import { AuthGate } from "./auth/AuthGate";
 import { ThemePicker, ThemeProvider } from "./theme";
 import { AppShell, Page } from "./ui";
@@ -24,7 +25,11 @@ function App() {
     >
       {(accountControl) => (
         <AppShell activePath={path === "/sign-in" ? "/" : path} tools={<><ThemePicker />{accountControl}</>}>
-          <Page title={pageTitles[path] ?? (path === "/sign-in" ? "Cards" : "Page not found")}>{null}</Page>
+          {path === "/activity" ? (
+            <ActivityPage />
+          ) : (
+            <Page title={pageTitles[path] ?? (path === "/sign-in" ? "Cards" : "Page not found")}>{null}</Page>
+          )}
         </AppShell>
       )}
     </AuthGate>

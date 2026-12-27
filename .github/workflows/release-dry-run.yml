@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Release dry run
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag in vMAJOR.MINOR.PATCH format
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve the release tag to an immutable checkout
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            printf 'Expected a vMAJOR.MINOR.PATCH release tag.\n' >&2
+            exit 1
+          fi
+          tag_ref="refs/tags/$RELEASE_TAG"
+          tag_object=$(git show-ref --hash --verify "$tag_ref")
+          revision=$(git rev-parse --verify "$tag_object^{commit}")
+          git switch --detach "$revision"
+          test "$(git rev-parse HEAD)" = "$revision"
+          test "$(git show-ref --hash --verify "$tag_ref")" = "$tag_object"
+          test -z "$(git status --porcelain)"
+
+          source_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          context_dir=$(mktemp -d "$RUNNER_TEMP/beepcorn-release.XXXXXXXX")
+          git archive "$revision" | tar -x -C "$context_dir"
+          {
+            printf 'BEEPCORN_BUILD_CONTEXT=%s\n' "$context_dir"
+            printf 'BEEPCORN_REVISION=%s\n' "$revision"
+            printf 'BEEPCORN_VERSION=%s\n' "${RELEASE_TAG#v}"
+            printf 'BEEPCORN_SOURCE_URL=%s\n' "$source_url"
+            printf 'BEEPCORN_SOURCE_ARCHIVE_URL=%s/releases/download/%s/beepcorn-source.tar.gz\n' \
+              "$source_url" "$RELEASE_TAG"
+          } >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+
+      - name: Build an OCI archive for both platforms
+        shell: bash
+        run: |
+          docker buildx build "$BEEPCORN_BUILD_CONTEXT" \
+            --platform linux/amd64,linux/arm64 \
+            --provenance=false \
+            --sbom=false \
+            --build-arg BEEPCORN_REVISION="$BEEPCORN_REVISION" \
+            --build-arg BEEPCORN_VERSION="$BEEPCORN_VERSION" \
+            --build-arg BEEPCORN_SOURCE_URL="$BEEPCORN_SOURCE_URL" \
+            --build-arg BEEPCORN_SOURCE_ARCHIVE_URL="$BEEPCORN_SOURCE_ARCHIVE_URL" \
+            --output "type=oci,dest=$RUNNER_TEMP/beepcorn-release.oci.tar"
+
+      - name: Verify platform manifests, labels and corresponding source
+        shell: bash
+        run: |
+          python3 "$BEEPCORN_BUILD_CONTEXT/scripts/verify-release.py" \
+            "$RUNNER_TEMP/beepcorn-release.oci.tar" \
+            --revision "$BEEPCORN_REVISION" \
+            --version "$BEEPCORN_VERSION" \
+            --source-url "$BEEPCORN_SOURCE_URL" \
+            --source-archive-url "$BEEPCORN_SOURCE_ARCHIVE_URL"

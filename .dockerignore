@@ -3,6 +3,10 @@
 !.gitignore
 !Dockerfile
 !compose.yaml
+!.github/
+!.github/workflows/
+!.github/workflows/ci.yml
+!.github/workflows/release-dry-run.yml
 !AGENTS.md
 !ARCHITECTURE.md
 !LICENSE

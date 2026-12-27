@@ -207,6 +207,12 @@ docker run --rm --shm-size=256m -v "$PWD/frontend:/work" -w /work \
 To check an already-built local container image, run
 `bash scripts/smoke-image.sh beepcorn:ci`.
 
+The manual **Release dry run** workflow takes an existing `vMAJOR.MINOR.PATCH`
+tag whose version matches both package manifests. It builds offline-verifiable
+OCI manifests for Linux amd64 and arm64 from that tag's Git archive and checks
+the revision, version, licence and matching source in both images. The workflow
+uses a read-only token and leaves the OCI archive on the runner.
+
 ## Run the container locally
 
 `docker compose up --build` starts the service on loopback port 8000.

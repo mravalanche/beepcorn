@@ -96,9 +96,14 @@
 - Integrated Home Assistant and reader settings. The screen respects environment locks, keeps the saved token private, and allows manual or discovered Home Assistant references for programming and playback roles. An explicit check connects to saved settings and returns only device names and identifiers, and entity identifiers.
 - Clean staged export passed 81 backend and 36 frontend tests, Ruff, Pyright, Python package, Vite and Storybook builds, and all four Chromium visual checks. The new fake-server cases verify authentication, device and entity discovery, redaction and the request guard. Live Home Assistant and device capabilities remain unverified.
 
+## Milestone 47 · 2026-12-27 · complete as a dry run
+
+- Added a manual read-only release dry-run workflow that resolves an existing semantic tag to an immutable Git archive and builds a local OCI image index for amd64 and arm64. BuildKit uses native builder stages and locked target wheels, so it can assemble both runtimes without emulation.
+- The local two-platform build passed manifest, revision, version, licence, corresponding source checksum and native dependency architecture checks. A deliberately wrong version was rejected. The native amd64 image passed the source and runtime smoke check. Ruff, Pyright and workflow syntax checks passed. No arm64 runtime, hosted workflow or publication was exercised.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md and LICENSING.md. Finish 47 as a read-only release dry run. Verify amd64 and arm64 manifests and their matching archived source and metadata locally. Do not publish or mutate a registry. Verify and commit the completed slice locally.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Continue with the read-only Plex probe (02) using mock responses and typed credential scope. Keep actual Plex accounts, device operations and viewing history untouched. Verify and commit each completed hardware-free slice locally.
 
 ## Append per session
 

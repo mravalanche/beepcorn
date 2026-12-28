@@ -137,6 +137,12 @@ Run `uv run --locked pytest tests/test_plex_probe.py` for the mocked checks.
 Plex discovery and settings require the same protected HTTPS access and
 request guard as the other settings routes.
 
+In Settings, open **Plex setup** and choose **Guided sign-in**, **Use Plex
+token**, or **Use configured token** when one is available. For guided
+sign-in, finish authorization in the Plex tab before choosing **Check
+sign-in**. Select a server, load its libraries, and choose which ones to
+sync. **Save Plex settings** applies the selection.
+
 | Method and route | Request or result |
 | --- | --- |
 | `GET /api/v1/settings/plex` | Returns whether a token is configured, environment locks and the saved selection. |

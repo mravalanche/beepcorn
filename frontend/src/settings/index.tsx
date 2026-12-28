@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { Button, CheckboxField, Feedback, Loading, Page, SelectField, TextField } from "../ui";
+import { PlexWizard } from "./PlexWizard";
+import { makeTransport, write, type Send } from "./transport";
 
 type HomeAssistant = {
   home_assistant_url: string | null;
@@ -28,30 +30,7 @@ type Reader = {
 
 type Configuration = { home: HomeAssistant; destinations: Destination[]; readers: Reader[] };
 type Discovery = { devices: { id: string; name: string }[]; entity_ids: string[] };
-type Send = <T>(path: string, options?: RequestInit) => Promise<T>;
 type Notice = { text: string; error?: boolean };
-
-function makeTransport(request: typeof fetch): Send {
-  return async (path, options = {}) => {
-    const response = await request(`/api/v1/${path}`, {
-      mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
-      ...options,
-    });
-    if (!response.ok) throw new Error("Settings request failed");
-    return response.json();
-  };
-}
-
-function write(method: string, body?: object): RequestInit {
-  return {
-    method,
-    headers: {
-      "X-Beepcorn-Request": "1",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  };
-}
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
@@ -288,7 +267,10 @@ export function SettingsPage({ request = fetch }: { request?: typeof fetch }) {
           <div><Button onClick={() => { setError(false); setAttempt((value) => value + 1); }}>Retry</Button></div>
         </>
       ) : configuration ? (
-        <ConfigurationPanels config={configuration} send={makeTransport(request)} />
+        <>
+          <PlexWizard request={request} />
+          <ConfigurationPanels config={configuration} send={makeTransport(request)} />
+        </>
       ) : <Loading label="Loading settings" />}
     </Page>
   );

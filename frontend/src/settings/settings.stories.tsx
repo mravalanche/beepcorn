@@ -6,6 +6,8 @@ import { SettingsPage } from ".";
 
 const demoRequest: typeof fetch = async (input) => {
   switch (String(input)) {
+    case "/api/v1/settings/plex":
+      return Response.json({ token_configured: false, locked: {}, selection: null });
     case "/api/v1/settings":
       return Response.json({
         home_assistant_url: "https://automation.example.test",

@@ -125,6 +125,19 @@ export function PrintWorkspace({ settings, preview, ...heading }: PageHeaderProp
   );
 }
 
+export function StepIndicator({ steps, currentStep }: {
+  steps: readonly string[];
+  currentStep?: number;
+}) {
+  return (
+    <ol aria-label="Steps" className="ui-steps">
+      {steps.map((label, index) => (
+        <li key={label} aria-current={currentStep === index ? "step" : undefined}>{label}</li>
+      ))}
+    </ol>
+  );
+}
+
 export function StepFlow({ steps, currentStep, children, ...heading }: PageProps & {
   steps?: readonly string[];
   currentStep?: number;
@@ -133,13 +146,7 @@ export function StepFlow({ steps, currentStep, children, ...heading }: PageProps
     <div className="ui-centered">
       <Page {...heading}>
         {steps && steps.length > 1 && (
-          <ol aria-label="Steps" className="ui-steps">
-            {steps.map((label, index) => (
-              <li key={label} aria-current={currentStep === index ? "step" : undefined}>
-                {label}
-              </li>
-            ))}
-          </ol>
+          <StepIndicator steps={steps} currentStep={currentStep} />
         )}
         <div className="ui-panel">{children}</div>
       </Page>

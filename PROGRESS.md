@@ -133,9 +133,16 @@
 - `uv run --offline --locked pytest -W error` passed 120 tests. The scheduled test controls each tick and verifies refusal of an overlapping manual refresh, preservation of offline search and a later successful tick. Ruff lint and formatting, Pyright, `git diff --check` and `uv build --offline --no-sources` passed.
 - Live Plex refresh duration, pagination and restricted-library visibility remain pending.
 
+## Milestone 33 · 2026-12-28 · complete with Plex fixtures
+
+- Added the Plex setup wizard to Settings. Use guided sign-in, a masked pasted token or the configured token to discover servers and choose libraries. Guided sign-in supports checking authorization, retrying and cancellation. The wizard displays environment locks, keeps temporary credentials in memory and sends the selected server and libraries through the protected settings API.
+- Added light and dark Storybook fixtures and Chromium coverage for keyboard navigation, token masking and layout at 390 and 1440 px. The host Chromium lacked `libatk-1.0.so.0`. All eight browser checks passed in the cached Playwright CI container with networking disabled.
+- `npm test` passed 43 tests, including seven wizard cases for both sign-in paths, retries, cancellation, expiry, token masking and locks. The TypeScript and Vite build, Storybook build, 120 backend tests with warnings as errors, Ruff lint and the diff check passed.
+- Live browser authorization, account visibility and library discovery remain unverified. Verify those steps on a dedicated Plex account and test library.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md, ARCHITECTURE.md and design/DESIGN.md. Complete as many ready hardware-free milestones as possible, starting with the Plex setup wizard (33). Verify each slice with local checks and deterministic fixtures, record the exact outstanding live checks, then commit and push to `origin/feature/hardware-free-milestones`. Keep live credentials, devices and viewing history untouched.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md, ARCHITECTURE.md and design/DESIGN.md. If continuing hardware-free work, start with the live collection and library browser (35) using the local catalogue API and deterministic fixtures. Record outstanding live checks and commit and push the verified slice to `origin/feature/hardware-free-milestones`.
 
 ## Append per session
 

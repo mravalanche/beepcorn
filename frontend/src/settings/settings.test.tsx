@@ -14,6 +14,8 @@ const home = {
 function fixture(locked: Record<string, string> = {}, checkStatus = 200, discovery?: object) {
   return vi.fn<typeof fetch>(async (input, options) => {
     switch (String(input)) {
+      case "/api/v1/settings/plex":
+        return Response.json({ token_configured: false, locked: {}, selection: null });
       case "/api/v1/settings":
         return Response.json({ ...home, locked });
       case "/api/v1/playback-destinations":

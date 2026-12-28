@@ -16,3 +16,12 @@ These are Beepcorn project conventions for meeting the licence obligations. Cons
 ## Scope
 
 Third-party components retain their own notices and applicable terms. User-supplied posters and media are not relicensed. The reference boards are internal planning material. No separate documentation licence or logo usage policy is adopted in this handoff. Review those before distributing standalone brand or documentation assets. Do not impose additional restrictions on the covered software.
+
+## Release dry run
+
+The [Release dry run workflow](.github/workflows/release-dry-run.yml) takes
+an existing `vMAJOR.MINOR.PATCH` tag. Use a tag whose version matches the
+Python and frontend manifests. The workflow builds a local OCI archive
+from the tagged Git archive for Linux amd64 and arm64. It verifies both
+platforms, labels and corresponding source. It uses a read-only token and
+keeps the OCI archive on the runner.

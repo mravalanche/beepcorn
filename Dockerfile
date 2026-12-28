@@ -69,7 +69,7 @@ LABEL org.opencontainers.image.title="Beepcorn" \
 WORKDIR /app
 COPY --from=backend --chown=10001:10001 --chmod=0700 /empty-data/ /data/
 COPY --from=backend /packages /app/packages
-COPY --from=backend /build/LICENSE /app/LICENSE
+COPY --from=backend --chmod=0644 /build/LICENSE /app/LICENSE
 COPY --from=source /beepcorn-source.tar.gz /app/beepcorn-source.tar.gz
 COPY --from=frontend /build/frontend/dist /app/web
 ENV PYTHONPATH=/app/packages \

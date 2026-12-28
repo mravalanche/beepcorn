@@ -65,6 +65,8 @@ with tarfile.open(fileobj=source, mode="r:gz") as archive:
     files = {PurePosixPath(member.name): member for member in archive if member.isfile()}
     expected = {
         "Dockerfile", "LICENSE", "pyproject.toml", "uv.lock",
+        "README.md", "CONTRIBUTING.md", "docs/api.md", "docs/install.md",
+        "docs/using-beepcorn.md", "docs/plex-setup.png",
         "frontend/package-lock.json", "frontend/src/main.tsx",
         "src/beepcorn/app.py", "src/beepcorn/migrations/env.py",
     }

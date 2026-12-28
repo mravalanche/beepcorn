@@ -24,7 +24,61 @@ Record date, versions, setup, redacted observations and pass/fail. Use a dedicat
 3. Test off TV, wrong input, delayed network and existing unrelated playback. Confirm loss of state cancels delayed power actions.
 4. Capture a held tag, lift and retap, write and readback, wrong tag, generic phone-written tag and disconnect during pairing. Check whether native cues need disabling to avoid duplicate feedback.
 
-### Implementation references
+## Implemented interfaces
+
+### Home Assistant WebSocket client
+
+The Python client in `beepcorn.home_assistant` opens a read-only entity
+subscription using the configured Home Assistant base URL and token. Consume
+`HomeAssistantClient(settings).watch_states()` with `contextlib.aclosing` so
+the socket closes when the consumer stops. The stream yields a full snapshot,
+state changes and entity removals. Changes limited to attributes are skipped.
+On a disconnect or stream error, discard the old snapshot. A successful
+reconnect provides a replacement. A rejected token ends the stream with a
+redacted error.
+
+The client connects directly to the configured host and rejects redirects.
+An HTTP base URL sends the token over an unencrypted WebSocket. An HTTPS base
+URL uses an encrypted WebSocket with certificate verification. The adapter
+runs only when a caller starts the stream.
+
+Run the fake-server checks with `uv run --locked pytest tests/test_home_assistant.py`.
+They use loopback sockets and a fixture token.
+
+### Playback selection
+
+`beepcorn.media_selector` selects one film or episode from progress for the
+chosen Plex profile. The caller supplies episode order, policy defaults and
+any saved card overrides. Films default to starting from the beginning.
+Series resume unfinished progress first, then select the next unwatched
+episode. When all episodes are watched, the policy can stop, pick the least
+recently watched, or use a caller-supplied random chooser that excludes the
+last played episode when another option exists.
+
+The result gives a media key, an offset in milliseconds and, for episodes,
+the total session budget including the selected episode. The default budget
+is one episode. Selection has no side effects.
+
+Use `beepcorn.scan_dispatcher.ScanDispatcher` to turn normalised reader
+presence and removal events into playback intents. It serialises observation
+and submission for each destination and ignores repeats while a tag is held.
+Switching content requires lifting and retapping the candidate within the
+confirmation window while the observed session remains the same. The observer
+must advance its revision on material state changes. The submission callback
+must make the next observation current before it returns. An intent alone
+does not establish that playback started.
+
+### Print sheet measurements
+
+Use `beepcorn.sheet_geometry.layout_sheet(Size(58, 87), "A4")` to calculate
+unscaled insert positions. It fits nine of these inserts on A4 and US Letter
+with 5 mm margins and 2 mm gaps. A3, Legal and custom sizes are also supported.
+Pass `unit="in"` to `Size` for imperial dimensions. Coordinates are measured
+in millimetres from the top-left corner. The result reports paper orientation,
+insert rotation and a zero count if the insert cannot fit. Measure the insert
+separately from the pouch exterior.
+
+## Implementation references
 
 - [Plex account API wrapper](https://python-plexapi.readthedocs.io/en/latest/modules/myplex.html) and [Plex post-play behaviour](https://support.plex.tv/articles/202605013-play-queue-post-play-screen/)
 - [Home Assistant WebSocket API](https://developers.home-assistant.io/docs/api/websocket/) and [Companion tag format](https://companion.home-assistant.io/docs/integrations/universal-links/)

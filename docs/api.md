@@ -1,0 +1,134 @@
+# HTTP API
+
+The API is served by your Beepcorn instance. Open `/docs` for the interactive
+schema or `/openapi.json` for the machine-readable contract. A source-only
+backend can also serve these paths. Use HTTPS for authenticated requests.
+
+## Authentication and request headers
+
+Generate the one-time setup secret on the service host as described under
+[claim the instance](install.md#claim-the-instance). When calling protected
+routes in password mode, keep the Secure session cookie returned by login.
+Sessions last 12 hours. Beepcorn limits password retries to five per client
+address per minute and resets the counter on successful login or service
+restart. Clients sharing an address share the limit.
+
+Each protected write requires `X-Beepcorn-Request: 1`. Browser requests
+that supply an Origin must match the service origin. Send JSON bodies with
+`Content-Type: application/json`. Logout revokes the session. In
+password-disabled mode, network access to the HTTPS service grants access
+to protected routes.
+
+| Method and route | Request or result |
+| --- | --- |
+| `GET /api/v1/auth/status` | Returns setup mode and whether the request has a valid session. |
+| `POST /api/v1/auth/setup` | Send `bootstrap_secret`, `mode` set to `password` or `disabled`, and a 15–256 character `password` in password mode. Setup can be completed once. |
+| `POST /api/v1/auth/login` | Send `password` and retain the returned Secure session cookie. |
+| `POST /api/v1/auth/logout` | Revokes the current session and clears its cookie. |
+
+## Home Assistant settings
+
+| Method and route | Request or result |
+| --- | --- |
+| `GET /api/v1/settings` | Returns effective Home Assistant settings, whether a token is configured, and environment locks. |
+| `PATCH /api/v1/settings` | Send `home_assistant_url` or `home_assistant_token`. Omit fields to keep their value or send `null` to clear them. |
+
+Environment overrides lock matching fields. A PATCH touching a locked field
+returns 409 without saving any of the update. See [configuration](install.md#configuration).
+
+## Plex onboarding
+
+| Method and route | Request or result |
+| --- | --- |
+| `GET /api/v1/settings/plex` | Returns whether a token is configured, environment locks and the saved selection. |
+| `POST /api/v1/settings/plex/discover` | Send a token for preview or omit it to use effective settings. Returns profile IDs and available servers. Include both `server_id` and an advertised HTTPS `server_url` to list that server's film and series libraries. |
+| `PUT /api/v1/settings/plex` | Send `server_id`, `server_url` and an ordered list of unique `library_ids`. Include a token to save it with the selection or omit it to reuse the effective token. The service verifies all selections before saving. |
+
+`BEEPCORN_PLEX_TOKEN` overrides a saved token and locks the request's token
+field. The original saved token becomes effective again when the override is
+removed. The service keeps a client identifier in the data directory and
+stores supplied tokens with the same file permissions as other settings.
+The API never returns credentials. For restricted accounts, Plex Home
+profiles can be unavailable even when shared libraries are accessible.
+
+For guided sign-in, POST `/api/v1/settings/plex/sign-in` and open the
+returned `authorization_url`. POST `/api/v1/settings/plex/sign-in/{id}/check`
+to check the attempt. After authorisation, pass `sign_in_id` to discovery
+and save in place of a pasted token. DELETE the attempt URL to cancel.
+The service holds one attempt in memory for up to five minutes and
+persists the credential only when the library selection is saved.
+An explicit refusal is reported as denial. A browser flow that never
+returns an authorisation remains pending until expiry.
+
+## Catalogue
+
+POST `/api/v1/catalogue/sync` after choosing Plex libraries to refresh the
+cached film and series metadata. The cache updates only after all selected
+libraries have been read and their pagination validated. The refresh reports
+the number of items seen.
+
+Scheduled and manual refreshes share a lock. A request during an active
+refresh returns 409. See [configuration](install.md#configuration) for
+the refresh interval.
+
+GET `/api/v1/catalogue` searches the local cache and works while Plex is
+unavailable. Use `q` for a case-insensitive title substring and `kind` or
+`library_id` to filter. Use `limit` and the returned `next_offset` to page
+through results. Set `include_missing=true` to show items absent from the
+latest completed refresh. Search is scoped to the saved account, server and
+library selection.
+
+## Cards
+
+The protected `/api/v1/cards` collection accepts a `target` with a `kind`
+of `film` or `series`, a `server_id`, a `media_key` and a title snapshot.
+POST creates one card. POST to `/api/v1/cards/batch` with a `cards` array
+creates up to 100 cards in one transaction. GET lists cards by ID with
+`limit` and `offset`, or reads one at `/api/v1/cards/{card_id}`.
+PATCH at the individual route replaces `playback_overrides`. Pass null or
+an empty overrides object to inherit defaults. DELETE removes the card and
+its design and print records.
+
+Design history is available under `/api/v1/cards/{card_id}/design-revisions`.
+POST there appends a revision specifying the `template` preset,
+`template_version` and `crop` mode (`fill` or `fit`). Version 1 is
+supported for `borderless`, `framed` and `branded`. The default is
+`borderless` with `fill`. Each revision starts unprinted.
+PUT `{"printed":true}` or `{"printed":false}` at
+`/api/v1/cards/{card_id}/design-revisions/{revision}/print-state` records
+that revision's print status.
+
+## Reader and destination configuration
+
+Use GET to list and POST to create resources at the protected
+`/api/v1/playback-destinations` and `/api/v1/readers` routes. PUT to a
+resource's `/{id}` replaces its configuration. DELETE removes it. Each
+destination has a name, `tv_entity_id`, `input_entity_id`, `input_source`
+and unique `player_entity_id`. It can be shared by several readers and can
+only be deleted once those readers have been unassigned.
+
+A reader has a name, a unique `ha_device_id` and a role. A `programming`
+reader has no playback fields. A `playback` or `both` reader requires
+a saved `destination_id` and a `plex_profile_id` for the configured Plex
+server. Readers that share a player can use different profiles. Home Assistant
+entity IDs and Plex profile references are validated locally as configuration.
+Plex profile access and physical device capabilities have separate checks.
+
+POST `/api/v1/settings/home-assistant/check` uses effective saved settings
+to discover device names and IDs and entity IDs. The response omits raw
+entity states and credentials. See [device settings](using-beepcorn.md#connect-home-assistant).
+
+## Activity
+
+GET `/api/v1/activity` lists recent activity, newest first. Filters include
+kind, outcome, card, reader, destination, request and time range. Pass the
+returned `next_before_id` as `before_id` to fetch an older page. Card, reader
+and configuration edits produce events within the same transaction.
+Event details use allowlisted fields and omit raw request data and tokens.
+
+GET `/api/v1/activity/stream` emits named `activity` events and heartbeat
+comments over server-sent events. Start after a known ID with `after_id`.
+Automatic reconnects resume from `Last-Event-ID`. GET and PUT
+`/api/v1/activity/retention` read and update the number of retained days
+(30 by default). The service purges old events on startup, hourly, and
+immediately after a retention change.

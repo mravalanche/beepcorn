@@ -9,6 +9,7 @@
 !.github/workflows/release-dry-run.yml
 !AGENTS.md
 !ARCHITECTURE.md
+!CONTRIBUTING.md
 !LICENSE
 !LICENSING.md
 !MILESTONES.md
@@ -17,7 +18,14 @@
 !SPEC.md
 !pyproject.toml
 !uv.lock
+!docs/
+docs/**
+!docs/api.md
+!docs/install.md
+!docs/plex-setup.png
+!docs/using-beepcorn.md
 !design/
+design/**
 !design/DESIGN.md
 !design/tokens.json
 !src/

@@ -140,6 +140,12 @@
 - `npm test` passed 43 tests, including seven wizard cases for both sign-in paths, retries, cancellation, expiry, token masking and locks. The TypeScript and Vite build, Storybook build, 120 backend tests with warnings as errors, Ruff lint and the diff check passed.
 - Live browser authorization, account visibility and library discovery remain unverified. Verify those steps on a dedicated Plex account and test library.
 
+## Documentation overhaul · 2026-12-28 · complete
+
+- Reworked the README around the runnable Compose quick start and current app capabilities. Added installation, use and HTTP API guides under `docs/`, plus a contributor guide. Moved implementation and release notes to their existing reference pages. The README screenshot comes from the Plex wizard's Storybook fixture.
+- The initial source smoke check found the private design boards in the image archive and the non-root service could not serve a locally owner-only copy of `LICENSE`. Tightened the Docker context allowlist, set a readable mode on the public licence inside the image and extended the smoke check to require the new guides and screenshot.
+- The documentation skill's link checker, local heading-anchor checks, `bash -n scripts/smoke-image.sh` and the diff check passed. A disposable amd64 Compose walkthrough passed the build, health, source and licence checks, direct TLS, bootstrap, password login, protected Plex settings, OpenAPI, stopped-volume backup and login after restoring to a separate volume. The screenshot was captured offline in the cached Playwright container. The reverse proxy variant, live integrations and arm64 runtime were not exercised.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md, ARCHITECTURE.md and design/DESIGN.md. If continuing hardware-free work, start with the live collection and library browser (35) using the local catalogue API and deterministic fixtures. Record outstanding live checks and commit and push the verified slice to `origin/feature/hardware-free-milestones`.

@@ -9,11 +9,12 @@ from pathlib import Path
 import httpx
 import pytest
 
-from beepcorn import auth
+from beepcorn import auth, plex_sign_in
 from beepcorn.app import create_app
 
 SETTINGS = "/api/v1/settings/plex"
 DISCOVER = f"{SETTINGS}/discover"
+SIGN_IN = f"{SETTINGS}/sign-in"
 MUTATION = {"X-Beepcorn-Request": "1"}
 TOKEN_VARIABLE = "BEEPCORN_PLEX_TOKEN"
 ACCOUNT_TOKEN = "fixture-plex-account-token"
@@ -35,9 +36,26 @@ class PlexFixture:
     revoked: set[str] = field(default_factory=set)
     home_status: int = 200
     section_barrier: asyncio.Barrier | None = None
+    pin_status: int = 200
+    pin_token: str | None = None
 
     async def respond(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        if request.url.host == ACCOUNT_HOST and request.url.path.startswith(
+            "/api/v2/pins"
+        ):
+            assert "X-Plex-Token" not in request.headers
+            if request.url.path == "/api/v2/pins":
+                assert request.method == "POST"
+                assert request.url.params["strong"] == "true"
+                return httpx.Response(
+                    201, json={"id": 71, "code": "fixture-pin-code", "expiresIn": 180}
+                )
+            assert request.url.path == "/api/v2/pins/71"
+            assert request.method == "GET"
+            return httpx.Response(
+                self.pin_status, json={"id": 71, "authToken": self.pin_token}
+            )
         assert request.method == "GET"
         assert request.url.scheme == "https"
         assert not request.content
@@ -399,3 +417,105 @@ async def test_concurrent_validated_selections_cannot_overwrite_each_other(
         assert discovery.status_code == 200
         assert plex.requests[0].url.path == "/api/v2/user"
         assert plex.requests[0].headers.get("X-Plex-Token") == winner_token
+
+
+@pytest.mark.anyio
+async def test_guided_sign_in_authorizes_and_saves_once(
+    tmp_path: Path, plex: PlexFixture
+) -> None:
+    async with settings_client(tmp_path, plex) as client:
+        assert (await client.post(SIGN_IN)).status_code == 403
+        started = await client.post(SIGN_IN, headers=MUTATION)
+        assert started.status_code == 201
+        details = started.json()
+        assert details["status"] == "pending"
+        target = f"{SIGN_IN}/{details['id']}"
+        candidate = {"sign_in_id": details["id"]}
+        assert details["authorization_url"].startswith("https://app.plex.tv/auth#")
+        assert details["expires_in"] == 180
+        assert (await client.post(SIGN_IN, headers=MUTATION)).status_code == 409
+        assert (
+            await client.post(DISCOVER, headers=MUTATION, json=candidate)
+        ).status_code == 409
+        pending = await client.post(f"{target}/check", headers=MUTATION)
+        assert pending.json()["status"] == "pending"
+
+        plex.pin_token = ACCOUNT_TOKEN
+        authorized = await client.post(f"{target}/check", headers=MUTATION)
+        assert authorized.json() == {"id": details["id"], "status": "authorized"}
+        assert ACCOUNT_TOKEN not in authorized.text
+        assert (await client.get(SETTINGS)).json()["token_configured"] is False
+        preview = await client.post(DISCOVER, headers=MUTATION, json=candidate | SERVER)
+        assert preview.json()["libraries"][0]["kind"] == "film"
+        assert ACCOUNT_TOKEN not in preview.text
+        rejected = await client.put(
+            SETTINGS,
+            headers=MUTATION,
+            json=candidate | SERVER | {"library_ids": ["99"]},
+        )
+        assert rejected.status_code == 422
+        saved = await client.put(SETTINGS, headers=MUTATION, json=candidate | SELECTION)
+        assert saved.status_code == 200
+        assert saved.json()["token_configured"] is True
+        assert ACCOUNT_TOKEN not in saved.text
+        assert (await client.post(f"{target}/check", headers=MUTATION)).json()[
+            "status"
+        ] == "saved"
+        assert (
+            await client.put(SETTINGS, headers=MUTATION, json=candidate | SELECTION)
+        ).status_code == 409
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("upstream_status", "expected"), [(403, "denied"), (404, "expired")]
+)
+async def test_guided_sign_in_terminal_provider_status(
+    tmp_path: Path, plex: PlexFixture, upstream_status: int, expected: str
+) -> None:
+    plex.pin_status = upstream_status
+    async with settings_client(tmp_path, plex) as client:
+        started = await client.post(SIGN_IN, headers=MUTATION)
+        target = f"{SIGN_IN}/{started.json()['id']}/check"
+        assert (await client.post(target, headers=MUTATION)).json()[
+            "status"
+        ] == expected
+        count = len(plex.requests)
+        assert (await client.post(target, headers=MUTATION)).json()[
+            "status"
+        ] == expected
+        assert len(plex.requests) == count
+
+
+@pytest.mark.anyio
+async def test_guided_sign_in_cancellation_expiry_and_environment_lock(
+    tmp_path: Path, plex: PlexFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 100.0
+    monkeypatch.setattr(plex_sign_in, "monotonic", lambda: now)
+    async with settings_client(tmp_path, plex) as client:
+        started = await client.post(SIGN_IN, headers=MUTATION)
+        target = f"{SIGN_IN}/{started.json()['id']}"
+        plex.pin_token = ACCOUNT_TOKEN
+        assert (await client.post(f"{target}/check", headers=MUTATION)).json()[
+            "status"
+        ] == "authorized"
+        assert (await client.delete(target, headers=MUTATION)).json()[
+            "status"
+        ] == "cancelled"
+        rejected = await client.post(
+            DISCOVER, headers=MUTATION, json={"sign_in_id": started.json()["id"]}
+        )
+        assert rejected.status_code == 409
+
+        started = await client.post(SIGN_IN, headers=MUTATION)
+        now += 180
+        count = len(plex.requests)
+        target = f"{SIGN_IN}/{started.json()['id']}/check"
+        assert (await client.post(target, headers=MUTATION)).json()[
+            "status"
+        ] == "expired"
+        assert len(plex.requests) == count
+    monkeypatch.setenv(TOKEN_VARIABLE, ENV_TOKEN)
+    async with settings_client(tmp_path, plex, setup=False) as client:
+        assert (await client.post(SIGN_IN, headers=MUTATION)).status_code == 409

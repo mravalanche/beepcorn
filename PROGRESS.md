@@ -115,9 +115,15 @@
 - The full backend suite passed 113 tests with `uv run --offline --locked pytest -W error`. Ruff lint and formatting, Pyright and `git diff --check` passed. `uv build --offline --no-sources` built both archives. The source archive excluded caches and the wheel contained the adapter, routes and migration. The sandboxed pytest run stalled and sandboxed Pyright could not resolve imports. Both passed with automatic approval for the local checks.
 - Live Plex onboarding and library visibility for owner and restricted accounts remain unverified.
 
+## Milestone 15 · 2026-12-28 · complete with mocked Plex responses
+
+- Added protected routes for PIN creation, polling and cancellation. One in-memory attempt is scoped to the initiating local session and uses a monotonic expiry. An authorized attempt becomes a credential for discovery and library selection. A successful settings save consumes it and persists the token using the existing transaction.
+- `uv run --offline --locked pytest -W error` passed 117 tests. The first full run found separate clocks for creation and expiry. Both now use the same clock and the expiry test advances it deterministically. Ruff lint and formatting, Pyright, `git diff --check` and `uv build --offline --no-sources` passed.
+- Live browser sign-in and provider status codes remain unverified. The adapter treats explicit HTTP 403 as denial. An unresolved PIN remains pending until expiry.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Complete as many ready hardware-free milestones as possible, starting with guided Plex sign-in (15). Verify each slice with local checks and deterministic fixtures, record the exact outstanding live checks, then commit and push to `origin/feature/hardware-free-milestones`. Keep live credentials, devices and viewing history untouched.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Complete as many ready hardware-free milestones as possible, starting with catalogue sync and search (16). Verify each slice with local checks and deterministic fixtures, record the exact outstanding live checks, then commit and push to `origin/feature/hardware-free-milestones`. Keep live credentials, devices and viewing history untouched.
 
 ## Append per session
 

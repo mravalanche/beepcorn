@@ -150,6 +150,15 @@ stores supplied tokens with the same file permissions as other settings.
 The API never returns credentials. For restricted accounts, Plex Home
 profiles can be unavailable even when shared libraries are accessible.
 
+For guided sign-in, POST `/api/v1/settings/plex/sign-in` and open the
+returned `authorization_url`. POST `/api/v1/settings/plex/sign-in/{id}/check`
+to check the attempt. After authorization, pass `sign_in_id` to discovery
+and save in place of a pasted token. DELETE the attempt URL to cancel.
+The service holds one attempt in memory for up to five minutes and
+persists the credential only when the library selection is saved.
+An explicit refusal is reported as denial. A browser flow that never
+returns an authorization remains pending until expiry.
+
 ## Cards API
 
 The protected `/api/v1/cards` collection accepts a `target` with a `kind`

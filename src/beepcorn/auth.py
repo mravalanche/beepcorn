@@ -137,7 +137,7 @@ def _token_digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _session_digest(request: Request) -> str | None:
+def session_digest(request: Request) -> str | None:
     token = request.cookies.get(SESSION_COOKIE)
     if (
         request.url.scheme == "https"
@@ -188,7 +188,7 @@ def auth_status(request: Request) -> AuthStatus:
                 FROM auth_state WHERE id = 1
                 """
             ),
-            {"digest": _session_digest(request), "now": _now()},
+            {"digest": session_digest(request), "now": _now()},
         ).one()
     return AuthStatus(
         mode=result.mode,
@@ -335,7 +335,7 @@ async def login(
 @router.post("/logout", status_code=204)
 def logout(request: Request, response: Response) -> None:
     _require_mutation(request)
-    digest = _session_digest(request)
+    digest = session_digest(request)
     if digest is not None:
         with _request_engine(request).begin() as connection:
             connection.execute(

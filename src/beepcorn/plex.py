@@ -5,9 +5,9 @@ import json
 import logging
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from xml.etree import ElementTree
 
 import httpx
@@ -15,6 +15,8 @@ import httpx
 ACCOUNT_USER = "https://plex.tv/api/v2/user"
 HOME_USERS = "https://plex.tv/api/v2/home/users"
 RESOURCES = "https://clients.plex.tv/api/v2/resources"
+_PINS = "https://plex.tv/api/v2/pins"
+_PIN_AUTHORIZATION_URL = "https://app.plex.tv/auth"
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 IDENTIFIER = re.compile(r"[A-Za-z0-9._-]{1,128}")
 NUMERIC_ID = re.compile(r"[0-9]{1,20}")
@@ -53,6 +55,19 @@ class PlexDiscovery:
     home_profile_ids: tuple[str, ...] | None
     servers: tuple[PlexServer, ...]
     libraries: tuple[PlexLibrary, ...] | None
+
+
+@dataclass(frozen=True, slots=True)
+class PlexPin:
+    id: str
+    authorization_url: str = field(repr=False)
+    expires_in: int
+
+
+@dataclass(frozen=True, slots=True)
+class PlexPinStatus:
+    status: Literal["pending", "authorized", "denied", "expired"]
+    token: str | None = field(default=None, repr=False)
 
 
 def suppress_wire_debug() -> None:
@@ -187,6 +202,27 @@ class _Connection:
         unavailable: tuple[int, ...] = (),
         params: dict[str, int] | None = None,
     ) -> bytes | None:
+        _, body = await self.request(
+            "GET",
+            url,
+            token=token,
+            accept=accept,
+            unavailable=unavailable,
+            params=params,
+        )
+        return body
+
+    async def request(
+        self,
+        method: Literal["GET", "POST"],
+        url: str,
+        *,
+        token: str | None = None,
+        accept: str = "application/json",
+        unavailable: tuple[int, ...] = (),
+        success: tuple[int, ...] = (200,),
+        params: dict[str, int] | None = None,
+    ) -> tuple[int, bytes | None]:
         headers = {"Accept": accept, "Accept-Encoding": "identity"}
         if token is not None:
             headers["X-Plex-Token"] = token
@@ -194,16 +230,16 @@ class _Connection:
             async with (
                 asyncio.timeout(15),
                 self._client.stream(
-                    "GET", url, params=params, headers=headers
+                    method, url, params=params, headers=headers
                 ) as response,
             ):
                 if response.status_code in unavailable:
-                    return None
+                    return response.status_code, None
                 if response.status_code in (401, 403):
                     raise PlexAuthenticationError(
                         "Plex denied access for the supplied credentials."
                     )
-                if response.status_code != 200:
+                if response.status_code not in success:
                     raise PlexProbeError(
                         "The Plex endpoint returned an unexpected response."
                     )
@@ -221,7 +257,7 @@ class _Connection:
                             "The Plex response exceeded the probe size limit."
                         )
                     body.extend(chunk)
-                return bytes(body)
+                return response.status_code, bytes(body)
         except (httpx.HTTPError, TimeoutError):
             raise PlexProbeError(
                 "Could not reach the configured Plex endpoint securely."
@@ -274,6 +310,66 @@ class _Connection:
                 "The configured Plex endpoint does not match the selected server."
             )
         return token
+
+
+async def create_pin(
+    client_id: str, *, transport: httpx.AsyncBaseTransport | None = None
+) -> PlexPin:
+    if not IDENTIFIER.fullmatch(client_id):
+        raise PlexProbeError("A stable Plex client identifier is required.")
+    async with _http_client(client_id, transport) as client:
+        _, raw = await _Connection(client).request(
+            "POST", f"{_PINS}?strong=true", success=(200, 201)
+        )
+    payload = _decode_json(raw)
+    if not isinstance(payload, dict):
+        raise PlexProbeError("Plex returned an invalid PIN response.")
+    pin_id = _numeric_id(payload.get("id"), "PIN")
+    code = payload.get("code")
+    expires_in = payload.get("expiresIn")
+    if (
+        not isinstance(code, str)
+        or not IDENTIFIER.fullmatch(code)
+        or type(expires_in) is not int
+        or expires_in <= 0
+    ):
+        raise PlexProbeError("Plex returned an invalid PIN response.")
+    query = urlencode(
+        {
+            "clientID": client_id,
+            "code": code,
+            "context[device][product]": "Beepcorn",
+        }
+    )
+    return PlexPin(pin_id, f"{_PIN_AUTHORIZATION_URL}#?{query}", expires_in)
+
+
+async def check_pin(
+    client_id: str, pin_id: str, *, transport: httpx.AsyncBaseTransport | None = None
+) -> PlexPinStatus:
+    if not IDENTIFIER.fullmatch(client_id) or not NUMERIC_ID.fullmatch(pin_id):
+        raise PlexProbeError("A valid Plex client and PIN identifier are required.")
+    async with _http_client(client_id, transport) as client:
+        status, raw = await _Connection(client).request(
+            "GET", f"{_PINS}/{pin_id}", unavailable=(403, 404, 410)
+        )
+    if status == 403:
+        return PlexPinStatus("denied")
+    if raw is None:
+        return PlexPinStatus("expired")
+    payload = _decode_json(raw)
+    if (
+        not isinstance(payload, dict)
+        or "authToken" not in payload
+        or ("id" in payload and _numeric_id(payload["id"], "PIN") != pin_id)
+    ):
+        raise PlexProbeError("Plex returned an invalid PIN response.")
+    token = payload["authToken"]
+    if token is None:
+        return PlexPinStatus("pending")
+    if not isinstance(token, str) or not is_token(token):
+        raise PlexProbeError("Plex returned an invalid PIN response.")
+    return PlexPinStatus("authorized", token)
 
 
 def _usable_servers(resources: list[dict[str, Any]]) -> tuple[PlexServer, ...]:

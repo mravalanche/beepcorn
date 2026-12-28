@@ -22,6 +22,7 @@ from beepcorn import (
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 from beepcorn.distribution import mount_distribution
 from beepcorn.plex import suppress_wire_debug
+from beepcorn.plex_sign_in import PlexSignIn
 
 
 def create_app(
@@ -31,6 +32,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings_overrides = settings.read_environment()
         app.state.plex_token_override = plex_settings.read_environment()
+        app.state.plex_sign_in = PlexSignIn()
         suppress_wire_debug()
         engine = create_database_engine(
             get_data_dir() if data_dir is None else data_dir

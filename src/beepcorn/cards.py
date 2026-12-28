@@ -61,6 +61,7 @@ class DesignSpec(BaseModel):
     template: Literal["borderless", "framed", "branded"] = "borderless"
     template_version: Annotated[int, Field(strict=True, ge=1, le=1)] = 1
     crop: Literal["fill", "fit"] = "fill"
+    font: Literal["fredoka", "dm-sans"] = "fredoka"
 
 
 class CardCreate(BaseModel):

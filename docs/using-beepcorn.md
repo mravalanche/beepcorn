@@ -17,7 +17,11 @@ Open **Library** and choose **Refresh library** to import the selected Plex libr
 
 Search by title or filter by media type. **Show unavailable** reveals titles that disappeared from Plex. These entries cannot be selected for new cards. Select up to 100 available titles across pages and choose **Create cards** to save them together. A successful manual refresh clears the selection so you can choose from the updated results.
 
-Open **Cards** to browse the saved collection. You can search by title and filter by media type and current print status. Cards remain in the collection if their titles disappear from Plex. Artwork and pairing controls arrive in later milestones.
+Open **Cards** to browse the saved collection. You can search by title and filter by media type and current print status. Cards remain in the collection if their titles disappear from Plex.
+
+## Edit a card design
+
+Open a saved card by its title in **Cards**. Choose a template, artwork crop and title font in **Design preferences**, then check the preview. **Save design** creates a new unprinted revision and carries forward any saved artwork. Earlier revisions retain their own layout, image and print status.
 
 ## Connect Home Assistant
 

@@ -164,6 +164,12 @@
 - `uv run --offline --locked pytest -W error` passed 130 tests, including cross-origin path rejection, changed upstream choices, and local artwork reads across an outage and restart. Ruff, Pyright, the offline Python build, a local amd64 Docker build and the existing image smoke check passed.
 - Live Plex poster response compatibility and visibility remain pending. External-only poster URLs are outside the trusted server scope. Physical rendering and printing remain later milestones.
 
+## Milestone 36a · 2026-12-28 · layout editor verified
+
+- Added the card designer route and an accessible preview of the three version 1 presets. The form saves crop and title font as an unprinted revision and preserves the previous layout and artwork. Older layouts without a saved font use Fredoka.
+- 130 backend tests and 52 frontend tests passed. Ruff, Pyright, TypeScript/Vite, local link and diff checks passed. The route test checks the numeric card path and rejects an unmatched path.
+- Milestone 36b connects Plex poster selection and upload to the form. Verify both artwork sources and the final layouts at phone and desktop sizes.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md, ARCHITECTURE.md and design/DESIGN.md. Continue with the card designer (36). Build and verify the preset and revision flow first, then connect artwork selection and upload. Record outstanding live checks and commit and push each verified slice to `origin/feature/hardware-free-milestones`.

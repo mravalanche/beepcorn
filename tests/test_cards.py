@@ -124,9 +124,21 @@ async def test_card_lifecycle_keeps_designs_immutable_and_print_state_separate(
         original = card["current_design"]
         assert original == {
             "revision": 1,
-            "design": {"template": "borderless", "template_version": 1, "crop": "fill"},
+            "design": {
+                "template": "borderless",
+                "template_version": 1,
+                "crop": "fill",
+                "font": "fredoka",
+            },
             "printed": False,
         }
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                "UPDATE card_design_revision SET spec = json_remove(spec, '$.font') "
+                "WHERE card_id = ? AND revision = 1",
+                (card["id"],),
+            )
+        assert (await client.get(design_url)).json() == [original]
 
         response = await client.put(
             f"{design_url}/1/print-state", json={"printed": True}, headers=MUTATION
@@ -136,13 +148,20 @@ async def test_card_lifecycle_keeps_designs_immutable_and_print_state_separate(
         assert printed_original == original | {"printed": True}
 
         response = await client.post(
-            design_url, json={"template": "framed", "crop": "fit"}, headers=MUTATION
+            design_url,
+            json={"template": "framed", "crop": "fit", "font": "dm-sans"},
+            headers=MUTATION,
         )
         assert response.status_code == 201
         latest = response.json()
         assert latest == {
             "revision": 2,
-            "design": {"template": "framed", "template_version": 1, "crop": "fit"},
+            "design": {
+                "template": "framed",
+                "template_version": 1,
+                "crop": "fit",
+                "font": "dm-sans",
+            },
             "printed": False,
         }
         assert (await client.get(design_url)).json() == [printed_original, latest]
@@ -421,7 +440,12 @@ async def test_artwork_is_frozen_per_revision_and_available_after_restart(
         assert selected.status_code == 201
         assert selected.json() == {
             "revision": 2,
-            "design": {"template": "branded", "template_version": 1, "crop": "fill"},
+            "design": {
+                "template": "branded",
+                "template_version": 1,
+                "crop": "fill",
+                "font": "fredoka",
+            },
             "printed": False,
         }
         rendered = await client.get(f"{revisions}/2/artwork")

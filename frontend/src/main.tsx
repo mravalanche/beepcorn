@@ -5,6 +5,7 @@ import { ActivityPage } from "./activity/ActivityPage";
 import { AuthGate } from "./auth/AuthGate";
 import { CardsPage } from "./collection/CardsPage";
 import { LibraryPage } from "./collection/LibraryPage";
+import { CardDesignPage } from "./design/CardDesignPage";
 import { SettingsPage } from "./settings";
 import { ThemePicker, ThemeProvider } from "./theme";
 import { AppShell, Page } from "./ui";
@@ -15,6 +16,8 @@ const pageTitles: Record<string, string> = {
 };
 
 function currentPage(path: string) {
+  const cardDesign = /^\/cards\/([1-9][0-9]*)\/design$/.exec(path);
+  if (cardDesign) return <CardDesignPage key={cardDesign[1]} cardId={cardDesign[1]} />;
   if (path === "/" || path === "/cards") return <CardsPage />;
   if (path === "/library") return <LibraryPage />;
   if (path === "/activity") return <ActivityPage />;

@@ -95,8 +95,9 @@ its design and print records.
 Design history is available under `/api/v1/cards/{card_id}/design-revisions`.
 POST there appends a revision specifying the `template` preset,
 `template_version` and `crop` mode (`fill` or `fit`). Version 1 is
-supported for `borderless`, `framed` and `branded`. The default is
-`borderless` with `fill`. Each revision starts unprinted.
+supported for `borderless`, `framed` and `branded`. Choose `fredoka` or
+`dm-sans` for the title `font`. The defaults are `borderless`, `fill` and
+`fredoka`. Designs saved before the font setting use Fredoka. Each revision starts unprinted.
 PUT `{"printed":true}` or `{"printed":false}` at
 `/api/v1/cards/{card_id}/design-revisions/{revision}/print-state` records
 that revision's print status.

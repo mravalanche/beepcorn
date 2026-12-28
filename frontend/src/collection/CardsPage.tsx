@@ -78,7 +78,7 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
         {results.cards.length ? (
           <MediaGrid>
             {results.cards.map((card) => (
-              <MediaCard key={card.id} title={card.target.title}
+              <MediaCard key={card.id} title={card.target.title} href={`/cards/${card.id}/design`}
                 status={card.current_design.printed ? { label: "Printed", tone: "ready" } : { label: "Not printed", tone: "pending" }}
                 details={<span>{card.target.kind === "film" ? "Film" : "Series"}</span>} />
             ))}

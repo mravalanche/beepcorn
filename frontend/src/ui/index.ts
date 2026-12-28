@@ -2,5 +2,6 @@
 import "./ui.css";
 
 export * from "./composites";
+export * from "./card-design-preview";
 export * from "./layout";
 export * from "./primitives";

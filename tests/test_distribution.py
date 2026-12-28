@@ -38,7 +38,14 @@ async def test_package_serves_app_and_source_before_setup(
             transport=httpx.ASGITransport(app=app), base_url="https://beepcorn.test"
         ) as client,
     ):
-        for route in ("/", "/cards", "/library", "/sign-in", "/activity"):
+        for route in (
+            "/",
+            "/cards",
+            "/cards/1/design",
+            "/library",
+            "/sign-in",
+            "/activity",
+        ):
             result = await client.get(route)
             assert result.status_code == 200
             assert result.text == "<title>Fixture app</title>"
@@ -50,5 +57,6 @@ async def test_package_serves_app_and_source_before_setup(
         assert result.content == b"fixture archive"
         assert "attachment" in result.headers["content-disposition"]
         assert (await client.get("/source/LICENSE")).status_code == 404
+        assert (await client.get("/cards/missing/design")).status_code == 404
         assert (await client.get("/api/v1/cards")).status_code == 403
         assert (await client.get("/api/v1/not-a-route")).status_code == 404

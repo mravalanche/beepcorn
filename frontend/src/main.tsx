@@ -3,18 +3,20 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ActivityPage } from "./activity/ActivityPage";
 import { AuthGate } from "./auth/AuthGate";
+import { CardsPage } from "./collection/CardsPage";
+import { LibraryPage } from "./collection/LibraryPage";
 import { SettingsPage } from "./settings";
 import { ThemePicker, ThemeProvider } from "./theme";
 import { AppShell, Page } from "./ui";
 import "./styles.css";
 
 const pageTitles: Record<string, string> = {
-  "/": "Cards",
-  "/library": "Library",
   "/print": "Print",
 };
 
 function currentPage(path: string) {
+  if (path === "/" || path === "/cards") return <CardsPage />;
+  if (path === "/library") return <LibraryPage />;
   if (path === "/activity") return <ActivityPage />;
   if (path === "/settings") return <SettingsPage />;
   return <Page title={pageTitles[path] ?? "Page not found"}>{null}</Page>;

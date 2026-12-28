@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Button, CheckboxField, Feedback, Loading, SelectField, StepIndicator, TextField } from "../ui";
-import { makeTransport, SettingsRequestError, write, type Send } from "./transport";
+import { makeTransport, ApiRequestError, write, type Send } from "../api";
 
 const endpoint = "settings/plex";
 const steps = ["Sign in", "Server", "Libraries"] as const;
@@ -114,7 +114,7 @@ function PlexSetup({ initial, send }: { initial: Configuration; send: Send }) {
     const id = encodeURIComponent(attempt.id);
     return run("Could not check Plex sign-in or find servers. Try again.", async () => {
       const result = await send<{ status: Status }>(`${endpoint}/sign-in/${id}/check`, write("POST")).catch((error) => {
-        if (error instanceof SettingsRequestError && error.status === 404) {
+        if (error instanceof ApiRequestError && error.status === 404) {
           return { status: "expired" as const };
         }
         throw error;
@@ -138,7 +138,7 @@ function PlexSetup({ initial, send }: { initial: Configuration; send: Send }) {
     return run("Could not cancel Plex sign-in. Try again.", async () => {
       if (attempt) {
         await send(`${endpoint}/sign-in/${encodeURIComponent(attempt.id)}`, write("DELETE")).catch((error) => {
-          if (!(error instanceof SettingsRequestError) || error.status !== 404) throw error;
+          if (!(error instanceof ApiRequestError) || error.status !== 404) throw error;
         });
       }
       reset();

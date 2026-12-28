@@ -7,7 +7,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-SPA_ROUTES = ("/", "/library", "/print", "/activity", "/settings", "/sign-in")
+SPA_ROUTES = ("/", "/cards", "/library", "/print", "/activity", "/settings", "/sign-in")
 
 
 def mount_distribution(app: FastAPI) -> None:

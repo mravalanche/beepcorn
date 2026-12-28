@@ -261,6 +261,85 @@ async def test_batch_selection_preserves_order_and_validates_every_item(
 
 
 @pytest.mark.anyio
+async def test_batch_accepts_catalogue_title_length_without_truncating(
+    tmp_path: Path,
+) -> None:
+    title = "界" * 1024
+    async with card_client(tmp_path) as (client, engine):
+        await claim(client, engine)
+        response = await client.post(
+            f"{CARDS}/batch",
+            json={"cards": [{"target": FILM | {"title": title}}]},
+            headers=MUTATION,
+        )
+        assert response.status_code == 201
+        assert response.json()[0]["target"]["title"] == title
+
+        oversized = await client.post(
+            f"{CARDS}/batch",
+            json={"cards": [{"target": FILM | {"title": title + "界"}}]},
+            headers=MUTATION,
+        )
+        assert oversized.status_code == 422
+        assert (await client.get(CARDS)).json() == response.json()
+
+
+@pytest.mark.anyio
+async def test_card_filters_use_literal_title_and_current_print_state_before_paging(
+    tmp_path: Path,
+) -> None:
+    async with card_client(tmp_path) as (client, engine):
+        await claim(client, engine)
+        created = await client.post(
+            f"{CARDS}/batch",
+            json={
+                "cards": [
+                    {"target": FILM},
+                    {"target": FILM | {"title": "Straße 100%_ First"}},
+                    {"target": SERIES | {"title": "STRASSE 100%_ Series"}},
+                    {"target": FILM | {"title": "STRASSE 100%_ Second"}},
+                    {"target": FILM | {"title": "STRASSE 100XY Decoy"}},
+                ]
+            },
+            headers=MUTATION,
+        )
+        assert created.status_code == 201
+        records = created.json()
+        _, first, series, second, _ = records
+        for card in (first, second):
+            response = await client.put(
+                f"{CARDS}/{card['id']}/design-revisions/1/print-state",
+                json={"printed": True},
+                headers=MUTATION,
+            )
+            assert response.status_code == 200
+        revision = await client.post(
+            f"{CARDS}/{first['id']}/design-revisions",
+            json={"template": "framed"},
+            headers=MUTATION,
+        )
+        assert revision.status_code == 201
+
+        unfiltered = await client.get(CARDS, params={"q": "  "})
+        assert [card["id"] for card in unfiltered.json()] == [
+            card["id"] for card in records
+        ]
+        matches = {"q": "  strasse 100%_  "}
+        films = matches | {"kind": "film"}
+        page = await client.get(CARDS, params=films | {"limit": 1, "offset": 1})
+        assert [card["id"] for card in page.json()] == [second["id"]]
+        unprinted = await client.get(CARDS, params=films | {"printed": False})
+        assert [card["id"] for card in unprinted.json()] == [first["id"]]
+        assert unprinted.json()[0]["current_design"]["revision"] == 2
+        done = await client.get(CARDS, params=films | {"printed": True})
+        assert [card["id"] for card in done.json()] == [second["id"]]
+        shows = await client.get(CARDS, params=matches | {"kind": "series"})
+        assert [card["id"] for card in shows.json()] == [series["id"]]
+        for invalid in ({"q": "x" * 201}, {"kind": "episode"}, {"printed": "maybe"}):
+            assert (await client.get(CARDS, params=invalid)).status_code == 422
+
+
+@pytest.mark.anyio
 async def test_batch_rolls_back_if_a_later_write_fails(tmp_path: Path) -> None:
     async with card_client(tmp_path) as (client, engine):
         await claim(client, engine)

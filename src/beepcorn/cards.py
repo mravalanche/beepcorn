@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
-from typing import Annotated, Literal
+from sqlite3 import Connection as SQLiteConnection
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -32,7 +33,7 @@ Identifier = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)
 ]
 Title = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1024)
 ]
 MAX_SQLITE_INTEGER = 2**63 - 1
 ResourceId = Annotated[int, Path(ge=1, le=MAX_SQLITE_INTEGER)]
@@ -243,10 +244,28 @@ def list_cards(
     request: Request,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=MAX_SQLITE_INTEGER)] = 0,
+    q: Annotated[str, Query(max_length=200)] = "",
+    kind: Literal["film", "series"] | None = None,
+    printed: bool | None = None,
 ) -> list[CardView]:
+    statement = card_query
+    query = q.strip().casefold()
+    if kind is not None:
+        statement = statement.where(cards.c.kind == kind)
+    if printed is not None:
+        statement = statement.where(print_states.c.card_id.is_not(None) == printed)
     with request.app.state.database.connect() as connection:
+        if query:
+            # SQLite's lower() folds ASCII only. Use the same Unicode fold as the catalogue.
+            driver = cast(SQLiteConnection, connection.connection.driver_connection)
+            driver.create_function(
+                "beepcorn_casefold", 1, str.casefold, deterministic=True
+            )
+            statement = statement.where(
+                func.instr(func.beepcorn_casefold(cards.c.title), query) > 0
+            )
         rows = connection.execute(
-            card_query.order_by(cards.c.id).limit(limit).offset(offset)
+            statement.order_by(cards.c.id).limit(limit).offset(offset)
         ).mappings()
         return [_card_view(row) for row in rows]
 

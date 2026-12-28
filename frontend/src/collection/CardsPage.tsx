@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useEffect, useState } from "react";
+import { makeTransport } from "../api";
+import { Button, CollectionPage, Feedback, Loading, MediaCard, MediaGrid, SearchFilters, SelectField, TextField } from "../ui";
+
+const pageSize = 25;
+const defaultQuery = { title: "", kind: "", printed: "", offset: 0 };
+
+type Card = {
+  id: number;
+  target: { title: string; kind: "film" | "series" };
+  current_design: { revision: number; printed: boolean };
+};
+
+type Results = { cards: Card[]; next: boolean };
+
+export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
+  const [query, setQuery] = useState(defaultQuery);
+  const [results, setResults] = useState<Results>();
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const params = new URLSearchParams({ offset: String(query.offset), limit: String(pageSize + 1) });
+    if (query.title.trim()) params.set("q", query.title.trim());
+    if (query.kind) params.set("kind", query.kind);
+    if (query.printed) params.set("printed", query.printed);
+    makeTransport(request)<Card[]>(`cards?${params}`, { signal }).then((cards) => {
+      if (!signal.aborted) {
+        setResults({ cards: cards.slice(0, pageSize), next: cards.length > pageSize });
+      }
+    }).catch(() => {
+      if (!signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [query, request, retry]);
+
+  function update(next: typeof defaultQuery) {
+    setResults(undefined);
+    setFailed(false);
+    setQuery(next);
+  }
+
+  const filtered = Boolean(query.title.trim() || query.kind || query.printed);
+  return (
+    <CollectionPage
+      title="Cards"
+      actions={<a className="ui-button" href="/library">Browse library</a>}
+      filters={
+        <SearchFilters
+          label="Card filters"
+          search={<TextField type="search" label="Search cards" maxLength={200} value={query.title}
+            onChange={(event) => update({ ...query, title: event.target.value, offset: 0 })} />}
+          filters={<>
+            <SelectField label="Media type" value={query.kind}
+              onChange={(event) => update({ ...query, kind: event.target.value, offset: 0 })}>
+              <option value="">All types</option>
+              <option value="film">Films</option>
+              <option value="series">Series</option>
+            </SelectField>
+            <SelectField label="Print status" value={query.printed}
+              onChange={(event) => update({ ...query, printed: event.target.value, offset: 0 })}>
+              <option value="">All states</option>
+              <option value="true">Printed</option>
+              <option value="false">Not printed</option>
+            </SelectField>
+            {filtered && <Button variant="secondary" onClick={() => update(defaultQuery)}>Clear filters</Button>}
+          </>}
+        />
+      }
+    >
+      {failed ? <>
+        <Feedback tone="error">Could not load cards.</Feedback>
+        <div><Button variant="secondary" onClick={() => { setFailed(false); setRetry((value) => value + 1); }}>Retry</Button></div>
+      </> : !results ? <Loading label="Loading cards" /> : <>
+        {results.cards.length ? (
+          <MediaGrid>
+            {results.cards.map((card) => (
+              <MediaCard key={card.id} title={card.target.title}
+                status={card.current_design.printed ? { label: "Printed", tone: "ready" } : { label: "Not printed", tone: "pending" }}
+                details={<span>{card.target.kind === "film" ? "Film" : "Series"}</span>} />
+            ))}
+          </MediaGrid>
+        ) : (
+          <Feedback>{filtered ? "No cards match these filters."
+            : query.offset ? "There are no cards on this page." : "No cards yet. Browse the library to create your first cards."}</Feedback>
+        )}
+        {(query.offset > 0 || results.next) && (
+          <nav aria-label="Card pages" className="ui-page-actions">
+            <Button variant="secondary" disabled={!query.offset}
+              onClick={() => update({ ...query, offset: query.offset - pageSize })}>Previous page</Button>
+            <Button variant="secondary" disabled={!results.next}
+              onClick={() => update({ ...query, offset: query.offset + pageSize })}>Next page</Button>
+          </nav>
+        )}
+      </>}
+    </CollectionPage>
+  );
+}

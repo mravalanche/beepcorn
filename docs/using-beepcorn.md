@@ -1,6 +1,6 @@
 # Use Beepcorn
 
-[Install and claim the instance](install.md) first. The current browser interface covers Settings and Activity. The card and catalogue operations available to integrations are described in the [HTTP API guide](api.md).
+[Install and claim the instance](install.md) first. The browser interface covers Cards, Library, Settings and Activity. Integration clients can also use the [HTTP API](api.md).
 
 ## Connect Plex and choose libraries
 
@@ -11,7 +11,13 @@
 
 If guided sign-in expires or is denied, start a new attempt. Use **Cancel setup** to abandon an open attempt. The service accepts advertised HTTPS server connections and verifies the server identity before sending its access token. If no server or library appears, check that the account has access and that Plex advertises a reachable HTTPS origin. A restricted account may have access to shared libraries without access to the Plex Home profile list.
 
-Automatic refresh runs hourly by default after startup. A manual refresh is available through the [catalogue API](api.md#catalogue). Cached search remains available when Plex is unreachable. The browser's Library screen is still a placeholder.
+## Browse your library and create cards
+
+Open **Library** and choose **Refresh library** to import the selected Plex libraries. Automatic refresh runs hourly by default. If Plex is unreachable, you can still search the titles saved by the last successful refresh.
+
+Search by title or filter by media type. **Show unavailable** reveals titles that disappeared from Plex. These entries cannot be selected for new cards. Select up to 100 available titles across pages and choose **Create cards** to save them together. A successful manual refresh clears the selection so you can choose from the updated results.
+
+Open **Cards** to browse the saved collection. You can search by title and filter by media type and current print status. Cards remain in the collection if their titles disappear from Plex. Artwork and pairing controls arrive in later milestones.
 
 ## Connect Home Assistant
 

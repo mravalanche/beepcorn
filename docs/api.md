@@ -83,8 +83,11 @@ library selection.
 The protected `/api/v1/cards` collection accepts a `target` with a `kind`
 of `film` or `series`, a `server_id`, a `media_key` and a title snapshot.
 POST creates one card. POST to `/api/v1/cards/batch` with a `cards` array
-creates up to 100 cards in one transaction. GET lists cards by ID with
-`limit` and `offset`, or reads one at `/api/v1/cards/{card_id}`.
+creates up to 100 cards in one transaction. A card title snapshot can contain
+up to 1,024 characters. GET lists cards by ID with `limit` and `offset`, or
+reads one at `/api/v1/cards/{card_id}`. List filters apply before pagination.
+Use `q` for a case-insensitive title substring, `kind` for film or series, and
+`printed=true` or `printed=false` to filter the current design's print state.
 PATCH at the individual route replaces `playback_overrides`. Pass null or
 an empty overrides object to inherit defaults. DELETE removes the card and
 its design and print records.

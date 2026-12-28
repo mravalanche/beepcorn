@@ -38,7 +38,7 @@ async def test_package_serves_app_and_source_before_setup(
             transport=httpx.ASGITransport(app=app), base_url="https://beepcorn.test"
         ) as client,
     ):
-        for route in ("/", "/sign-in", "/activity"):
+        for route in ("/", "/cards", "/library", "/sign-in", "/activity"):
             result = await client.get(route)
             assert result.status_code == 200
             assert result.text == "<title>Fixture app</title>"

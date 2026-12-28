@@ -146,9 +146,16 @@
 - The initial source smoke check found the private design boards in the image archive and the non-root service could not serve a locally owner-only copy of `LICENSE`. Tightened the Docker context allowlist, set a readable mode on the public licence inside the image and extended the smoke check to require the new guides and screenshot.
 - The documentation skill's link checker, local heading-anchor checks, `bash -n scripts/smoke-image.sh` and the diff check passed. A disposable amd64 Compose walkthrough passed the build, health, source and licence checks, direct TLS, bootstrap, password login, protected Plex settings, OpenAPI, stopped-volume backup and login after restoring to a separate volume. The screenshot was captured offline in the cached Playwright container. The reverse proxy variant, live integrations and arm64 runtime were not exercised.
 
+## Milestone 35 · 2026-12-28 · complete with catalogue fixtures
+
+- Connected Cards and Library to the local APIs. Cards filters saved titles by title, kind and current design print state before pagination. Library searches the cached Plex catalogue, shows unavailable entries on request and creates up to 100 cards across pages in one guarded write. A failed Plex refresh leaves the cache browsable. Successful manual refresh reloads the first page and clears the draft selection.
+- Reused the collection UI and Settings transport. Card title snapshots now accept the catalogue's 1,024-character limit. Added light and dark Storybook fixtures, API and UI regressions, and Chromium coverage at 390 and 1440 px. Documented both screens and the API filters.
+- `uv run --offline --locked pytest -W error` passed 122 tests. Ruff, Pyright, the offline Python build, 49 frontend tests, TypeScript/Vite and Storybook builds, the link checker and the diff check passed. All 12 browser checks passed in the cached Playwright CI container with networking disabled. The initial sandboxed targeted backend run stalled and the approved full run passed.
+- Artwork and pairing controls remain later milestones. Current data supports title, type, print-state and availability filters. Live Plex visibility and refresh still need a dedicated account and test library.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md, ARCHITECTURE.md and design/DESIGN.md. If continuing hardware-free work, start with the live collection and library browser (35) using the local catalogue API and deterministic fixtures. Record outstanding live checks and commit and push the verified slice to `origin/feature/hardware-free-milestones`.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. If continuing hardware-free work, start with artwork selection and upload (19) using deterministic image fixtures. Record outstanding live checks and commit and push the verified slice to `origin/feature/hardware-free-milestones`.
 
 ## Append per session
 

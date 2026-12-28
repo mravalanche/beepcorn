@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export type Send = <T>(path: string, options?: RequestInit) => Promise<T>;
 
-export class SettingsRequestError extends Error {
+export class ApiRequestError extends Error {
   constructor(readonly status: number) {
-    super("Settings request failed");
+    super("API request failed");
   }
 }
 
@@ -13,7 +13,7 @@ export function makeTransport(request: typeof fetch): Send {
       mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
       ...options,
     });
-    if (!response.ok) throw new SettingsRequestError(response.status);
+    if (!response.ok) throw new ApiRequestError(response.status);
     return response.json();
   };
 }

@@ -2,7 +2,7 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { Button, CheckboxField, Feedback, Loading, Page, SelectField, TextField } from "../ui";
 import { PlexWizard } from "./PlexWizard";
-import { makeTransport, write, type Send } from "./transport";
+import { makeTransport, write, type Send } from "../api";
 
 type HomeAssistant = {
   home_assistant_url: string | null;

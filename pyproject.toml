@@ -12,6 +12,7 @@ dependencies = [
     "argon2-cffi",
     "fastapi",
     "httpx",
+    "pillow>=12,<13",
     "pydantic",
     "sqlalchemy",
     "uvicorn",

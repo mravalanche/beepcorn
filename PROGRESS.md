@@ -153,9 +153,15 @@
 - `uv run --offline --locked pytest -W error` passed 122 tests. Ruff, Pyright, the offline Python build, 49 frontend tests, TypeScript/Vite and Storybook builds, the link checker and the diff check passed. All 12 browser checks passed in the cached Playwright CI container with networking disabled. The initial sandboxed targeted backend run stalled and the approved full run passed.
 - Artwork and pairing controls remain later milestones. Current data supports title, type, print-state and availability filters. Live Plex visibility and refresh still need a dedicated account and test library.
 
+## Milestone 19a · 2026-12-28 · uploaded artwork verified
+
+- Added bounded PNG, JPEG and WebP uploads and local PNG reads by card design revision. The upload copies the current layout into a new unprinted revision and strips source metadata. Layout revisions carry artwork forward. Migration 0009 keeps image bytes in SQLite so the existing volume backup includes them.
+- Added Pillow 12.3.0 through the locked dependencies and checked its bundled MIT-CMU notice and the locked Linux amd64 and arm64 wheels. `uv run --offline --locked pytest -W error` passed 124 tests, including request protection, invalid and oversized images, and immutable snapshots across restarts. Ruff, Pyright, the offline Python build, the link checker and the diff check passed.
+- Milestone 19b remains open. Offer Plex artwork for the selected item, use the same local store and verify that a chosen image survives upstream changes and outages.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. If continuing hardware-free work, start with artwork selection and upload (19) using deterministic image fixtures. Record outstanding live checks and commit and push the verified slice to `origin/feature/hardware-free-milestones`.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Continue with Plex artwork selection (19b) using deterministic image fixtures and the local snapshot store from 19a. Record outstanding live checks and commit and push the verified slice to `origin/feature/hardware-free-milestones`.
 
 ## Append per session
 

@@ -3,6 +3,7 @@
 from sqlite3 import Connection as SQLiteConnection
 from typing import Annotated, Literal, cast
 
+from anyio import CapacityLimiter, WouldBlock, to_thread
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import (
@@ -12,6 +13,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Integer,
+    LargeBinary,
     MetaData,
     RowMapping,
     Table,
@@ -27,6 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from beepcorn.activity import ActivityDetails, ActivityEvent, record_activity
+from beepcorn.artwork import MAX_IMAGE_BYTES, ArtworkError, normalize_artwork
 from beepcorn.playback_policy import PlaybackOverrides
 
 Identifier = Annotated[
@@ -37,6 +40,7 @@ Title = Annotated[
 ]
 MAX_SQLITE_INTEGER = 2**63 - 1
 ResourceId = Annotated[int, Path(ge=1, le=MAX_SQLITE_INTEGER)]
+_artwork_uploads = CapacityLimiter(2)
 
 
 class MediaTarget(BaseModel):
@@ -115,6 +119,7 @@ designs = Table(
     ),
     Column("revision", Integer, primary_key=True),
     Column("spec", JSON, nullable=False),
+    Column("artwork_png", LargeBinary),
 )
 print_states = Table(
     "card_print_state",
@@ -139,6 +144,22 @@ revision_query = select(designs.c.revision, designs.c.spec, printed).select_from
 latest_revision = (
     select(func.max(designs.c.revision))
     .where(designs.c.card_id == cards.c.id)
+    .correlate(cards)
+    .scalar_subquery()
+)
+latest_artwork = (
+    select(designs.c.artwork_png)
+    .where(designs.c.card_id == cards.c.id)
+    .order_by(designs.c.revision.desc())
+    .limit(1)
+    .correlate(cards)
+    .scalar_subquery()
+)
+latest_spec = (
+    select(designs.c.spec)
+    .where(designs.c.card_id == cards.c.id)
+    .order_by(designs.c.revision.desc())
+    .limit(1)
     .correlate(cards)
     .scalar_subquery()
 )
@@ -339,11 +360,12 @@ def create_revision(
         cards.c.id,
         func.coalesce(latest_revision, 0) + 1,
         literal(design.model_dump(mode="json"), JSON),
+        latest_artwork,
     ).where(cards.c.id == card_id)
     with request.app.state.database.begin() as connection:
         revision = connection.execute(
             insert(designs)
-            .from_select(["card_id", "revision", "spec"], candidate)
+            .from_select(["card_id", "revision", "spec", "artwork_png"], candidate)
             .returning(designs.c.revision)
         ).scalar_one_or_none()
         if revision is None:
@@ -352,6 +374,66 @@ def create_revision(
             connection, card_id, ActivityDetails(operation="design_added")
         )
     return DesignRevision(revision=revision, design=design, printed=False)
+
+
+def save_artwork(request: Request, card_id: int, image: bytes) -> DesignRevision:
+    candidate = select(
+        cards.c.id, latest_revision + 1, latest_spec, literal(image, LargeBinary)
+    ).where(cards.c.id == card_id)
+    with request.app.state.database.begin() as connection:
+        revision = connection.execute(
+            insert(designs)
+            .from_select(["card_id", "revision", "spec", "artwork_png"], candidate)
+            .returning(designs.c.revision)
+        ).scalar_one_or_none()
+        if revision is None:
+            raise HTTPException(status_code=404, detail="Card not found.")
+        _record_card_edit(
+            connection, card_id, ActivityDetails(operation="design_added")
+        )
+        return _read_revision(connection, card_id, revision)
+
+
+@router.post("/{card_id}/artwork", status_code=201)
+async def upload_artwork(card_id: ResourceId, request: Request) -> DesignRevision:
+    try:
+        _artwork_uploads.acquire_nowait()
+    except WouldBlock:
+        raise HTTPException(
+            status_code=429, detail="Artwork uploads are busy."
+        ) from None
+    try:
+        content = bytearray()
+        async for chunk in request.stream():
+            if len(content) + len(chunk) > MAX_IMAGE_BYTES:
+                raise HTTPException(status_code=413, detail="Artwork is too large.")
+            content.extend(chunk)
+        try:
+            image = await to_thread.run_sync(normalize_artwork, bytes(content))
+        except ArtworkError:
+            raise HTTPException(
+                status_code=422, detail="Invalid or unsupported artwork."
+            ) from None
+        return await to_thread.run_sync(save_artwork, request, card_id, image)
+    finally:
+        _artwork_uploads.release()
+
+
+@router.get("/{card_id}/design-revisions/{revision}/artwork", response_class=Response)
+def get_artwork(
+    card_id: ResourceId, revision: ResourceId, request: Request
+) -> Response:
+    with request.app.state.database.connect() as connection:
+        image = connection.execute(
+            select(designs.c.artwork_png).where(
+                designs.c.card_id == card_id, designs.c.revision == revision
+            )
+        ).scalar_one_or_none()
+    if image is None:
+        raise HTTPException(status_code=404, detail="Artwork not found.")
+    return Response(
+        image, media_type="image/png", headers={"X-Content-Type-Options": "nosniff"}
+    )
 
 
 @router.put("/{card_id}/design-revisions/{revision}/print-state")

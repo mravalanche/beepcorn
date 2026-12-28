@@ -3,14 +3,17 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from io import BytesIO
 from pathlib import Path
 
 import httpx
 import pytest
+from PIL import Image, PngImagePlugin
 from sqlalchemy import Engine
 from sqlalchemy.exc import IntegrityError
 
 from beepcorn.app import create_app
+from beepcorn.artwork import MAX_IMAGE_BYTES
 from beepcorn.auth import issue_bootstrap_secret
 from beepcorn.media_selector import MediaProgress, PlaybackSelection, select_episode
 from beepcorn.playback_policy import PlaybackOverrides, PlaybackPolicy
@@ -387,3 +390,81 @@ async def test_concurrent_designs_get_distinct_revisions_and_missing_revisions_f
         )
         assert response.status_code == 404
         assert (await client.get(design_url)).json() == history
+
+
+def artwork_fixture(colour: str) -> bytes:
+    output = BytesIO()
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Comment", "Fixture metadata to discard")
+    Image.new("RGBA", (40, 60), colour).save(output, "PNG", pnginfo=info)
+    return output.getvalue()
+
+
+@pytest.mark.anyio
+async def test_artwork_is_frozen_per_revision_and_available_after_restart(
+    tmp_path: Path,
+) -> None:
+    async with card_client(tmp_path) as (client, engine):
+        await claim(client, engine)
+        created = await client.post(
+            CARDS,
+            json={"target": FILM, "design": {"template": "branded"}},
+            headers=MUTATION,
+        )
+        base = f"{CARDS}/{created.json()['id']}"
+        revisions = f"{base}/design-revisions"
+        assert (await client.get(f"{revisions}/1/artwork")).status_code == 404
+        red = artwork_fixture("red")
+        denied = await client.post(f"{base}/artwork", content=red)
+        assert denied.status_code == 403
+        selected = await client.post(f"{base}/artwork", content=red, headers=MUTATION)
+        assert selected.status_code == 201
+        assert selected.json() == {
+            "revision": 2,
+            "design": {"template": "branded", "template_version": 1, "crop": "fill"},
+            "printed": False,
+        }
+        rendered = await client.get(f"{revisions}/2/artwork")
+        assert rendered.headers["content-type"] == "image/png"
+        assert rendered.headers["x-content-type-options"] == "nosniff"
+        with Image.open(BytesIO(rendered.content)) as image:
+            assert image.size == (40, 60)
+            assert image.getpixel((0, 0)) == (255, 0, 0, 255)
+            assert "Comment" not in image.info
+
+        revised = await client.post(revisions, json={"crop": "fit"}, headers=MUTATION)
+        assert revised.json()["revision"] == 3
+        assert (await client.get(f"{revisions}/3/artwork")).content == rendered.content
+        changed = await client.post(
+            f"{base}/artwork", content=artwork_fixture("blue"), headers=MUTATION
+        )
+        assert changed.json()["revision"] == 4
+        assert changed.json()["design"]["crop"] == "fit"
+        assert (await client.get(f"{revisions}/4/artwork")).content != rendered.content
+
+    async with card_client(tmp_path) as (client, _):
+        original = await client.get(f"{revisions}/2/artwork")
+        assert original.content == rendered.content
+        assert (await client.get(f"{revisions}/1/artwork")).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_invalid_artwork_never_appends_a_revision(tmp_path: Path) -> None:
+    async with card_client(tmp_path) as (client, engine):
+        await claim(client, engine)
+        created = await client.post(CARDS, json={"target": FILM}, headers=MUTATION)
+        base = f"{CARDS}/{created.json()['id']}"
+        for payload, status in (
+            (b"<svg/>", 422),
+            (artwork_fixture("red")[:30], 422),
+            (b"x" * (MAX_IMAGE_BYTES + 1), 413),
+        ):
+            rejected = await client.post(
+                f"{base}/artwork", content=payload, headers=MUTATION
+            )
+            assert rejected.status_code == status
+        assert len((await client.get(f"{base}/design-revisions")).json()) == 1
+        missing = await client.post(
+            f"{CARDS}/999/artwork", content=artwork_fixture("red"), headers=MUTATION
+        )
+        assert missing.status_code == 404

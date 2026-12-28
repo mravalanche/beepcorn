@@ -101,6 +101,17 @@ PUT `{"printed":true}` or `{"printed":false}` at
 `/api/v1/cards/{card_id}/design-revisions/{revision}/print-state` records
 that revision's print status.
 
+POST raw image bytes to `/api/v1/cards/{card_id}/artwork` to save an
+uploaded still image with the current design settings as a new revision.
+The upload accepts PNG, JPEG and WebP, up to 8 MiB, 4,096 pixels per side
+and 12 megapixels. Beepcorn removes source metadata and saves an
+orientation-corrected PNG, also capped at 8 MiB. The new revision starts
+unprinted. An edit to the layout carries its current artwork forward.
+
+GET `/api/v1/cards/{card_id}/design-revisions/{revision}/artwork` returns
+the PNG stored for that revision or 404 if it has no saved artwork.
+The image remains available offline.
+
 ## Reader and destination configuration
 
 Use GET to list and POST to create resources at the protected

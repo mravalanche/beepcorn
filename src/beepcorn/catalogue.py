@@ -1,13 +1,28 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
+import logging
+import os
+from asyncio import Lock
 from dataclasses import asdict
 from typing import Annotated, Literal
 
-from anyio import to_thread
+from anyio import sleep, to_thread
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel
-from sqlalchemy import Boolean, Column, Integer, MetaData, String, Table, select, update
+from httpx import AsyncBaseTransport
+from pydantic import BaseModel, SecretStr
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Engine,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    select,
+    update,
+)
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.exc import SQLAlchemyError
 
 from beepcorn import plex, plex_settings
 
@@ -28,6 +43,18 @@ catalogue_items = Table(
 
 MediaKind = Literal["film", "series"]
 router = APIRouter(prefix="/api/v1/catalogue")
+_LOGGER = logging.getLogger(__name__)
+_INTERVAL_VARIABLE = "BEEPCORN_CATALOGUE_SYNC_INTERVAL_SECONDS"
+
+
+def read_sync_interval() -> int:
+    try:
+        interval = int(os.environ.get(_INTERVAL_VARIABLE, "3600"))
+    except ValueError:
+        interval = -1
+    if not 0 <= interval <= 2**31 - 1:
+        raise RuntimeError(f"Invalid setting in {_INTERVAL_VARIABLE}.")
+    return interval
 
 
 class CatalogueItemView(BaseModel):
@@ -59,12 +86,12 @@ def _scope(selection: plex_settings.PlexSelection):
 
 
 def _save_snapshot(
-    request: Request,
+    engine: Engine,
     selection: plex_settings.PlexSelection,
     revision: int,
     items: tuple[plex.CatalogueItem, ...],
 ) -> None:
-    with request.app.state.database.begin() as connection:
+    with engine.begin() as connection:
         # Obtain the write lock while comparing the configuration used for the fetch.
         settings = plex_settings.plex_settings
         matched = connection.execute(
@@ -152,17 +179,43 @@ def search_catalogue(
 
 @router.post("/sync")
 async def sync_catalogue(request: Request) -> CatalogueSyncResult:
-    lock = request.app.state.catalogue_sync_lock
-    if lock.locked():
-        raise HTTPException(409, "A catalogue refresh is already running.")
-    async with lock:
-        stored = await to_thread.run_sync(plex_settings.get_stored_settings, request)
+    refresher: CatalogueRefresher = request.app.state.catalogue_refresher
+    result = await refresher.refresh()
+    if result is None:
+        raise HTTPException(
+            409, "Choose Plex libraries before refreshing the catalogue."
+        )
+    return result
+
+
+class CatalogueRefresher:
+    def __init__(
+        self,
+        engine: Engine,
+        token_override: SecretStr | None,
+        transport: AsyncBaseTransport | None,
+    ) -> None:
+        self.engine = engine
+        self.token_override = token_override
+        self.transport = transport
+        self.lock = Lock()
+
+    def _settings(self) -> plex_settings.StoredPlexSettings:
+        with self.engine.connect() as connection:
+            return plex_settings.read_stored_settings(connection)
+
+    async def refresh(self) -> CatalogueSyncResult | None:
+        if self.lock.locked():
+            raise HTTPException(409, "A catalogue refresh is already running.")
+        async with self.lock:
+            return await self._refresh()
+
+    async def _refresh(self) -> CatalogueSyncResult | None:
+        stored = await to_thread.run_sync(self._settings)
         selection = stored.selection
-        token = request.app.state.plex_token_override or stored.token
+        token = self.token_override or stored.token
         if selection is None or token is None:
-            raise HTTPException(
-                409, "Choose Plex libraries before refreshing the catalogue."
-            )
+            return None
         try:
             items = await plex.fetch_catalogue(
                 token.get_secret_value(),
@@ -171,7 +224,7 @@ async def sync_catalogue(request: Request) -> CatalogueSyncResult:
                 server_id=selection.server_id,
                 server_url=selection.server_url,
                 library_ids=tuple(selection.library_ids),
-                transport=request.app.state.plex_transport,
+                transport=self.transport,
             )
         except plex.PlexSelectionError:
             raise HTTPException(
@@ -180,6 +233,19 @@ async def sync_catalogue(request: Request) -> CatalogueSyncResult:
         except plex.PlexProbeError:
             raise HTTPException(502, "Plex catalogue refresh failed.") from None
         await to_thread.run_sync(
-            _save_snapshot, request, selection, stored.revision, items
+            _save_snapshot, self.engine, selection, stored.revision, items
         )
-    return CatalogueSyncResult(items_seen=len(items))
+        return CatalogueSyncResult(items_seen=len(items))
+
+    async def maintain(self, interval: int) -> None:
+        while True:
+            await sleep(interval)
+            try:
+                await self.refresh()
+            except HTTPException as error:
+                if error.status_code != 409:
+                    _LOGGER.warning("Scheduled Plex catalogue refresh failed.")
+            except SQLAlchemyError:
+                _LOGGER.warning(
+                    "Scheduled Plex catalogue refresh could not use the cache."
+                )

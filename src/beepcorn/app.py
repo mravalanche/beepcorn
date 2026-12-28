@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
-from asyncio import Lock
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,7 +34,7 @@ def create_app(
         app.state.settings_overrides = settings.read_environment()
         app.state.plex_token_override = plex_settings.read_environment()
         app.state.plex_sign_in = PlexSignIn()
-        app.state.catalogue_sync_lock = Lock()
+        catalogue_interval = catalogue.read_sync_interval()
         suppress_wire_debug()
         engine = create_database_engine(
             get_data_dir() if data_dir is None else data_dir
@@ -43,8 +42,14 @@ def create_app(
         try:
             migrate_database(engine)
             app.state.database = engine
+            refresher = catalogue.CatalogueRefresher(
+                engine, app.state.plex_token_override, plex_transport
+            )
+            app.state.catalogue_refresher = refresher
             async with create_task_group() as tasks:
                 await tasks.start(activity.maintain_activity, engine)
+                if catalogue_interval:
+                    tasks.start_soon(refresher.maintain, catalogue_interval)
                 try:
                     yield
                 finally:

@@ -166,6 +166,10 @@ cached film and series metadata. The cache updates only after all selected
 libraries have been read and their pagination validated. The refresh reports
 the number of items seen.
 
+The service schedules a refresh every hour by default and shares one refresh
+lock with the manual endpoint. Set `BEEPCORN_CATALOGUE_SYNC_INTERVAL_SECONDS`
+to change the interval or to `0` to disable scheduled refreshes.
+
 GET `/api/v1/catalogue` searches the local cache and works while Plex is
 unavailable. Use `q` for a case-insensitive title substring and `kind` or
 `library_id` to filter. Use `limit` and the returned `next_offset` to page

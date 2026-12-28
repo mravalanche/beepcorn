@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from beepcorn import auth, plex_sign_in
+from beepcorn import auth, catalogue, plex_sign_in
 from beepcorn.app import create_app
 
 SETTINGS = "/api/v1/settings/plex"
@@ -41,6 +41,9 @@ class PlexFixture:
     catalogue_pages: dict[tuple[str, int], dict[str, object]] = field(
         default_factory=dict
     )
+    catalogue_started: asyncio.Event | None = None
+    catalogue_release: asyncio.Event | None = None
+    catalogue_outage: bool = False
 
     async def respond(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -66,6 +69,14 @@ class PlexFixture:
         token = request.headers.get("X-Plex-Token")
         if request.url.host == SERVER_HOST and request.url.path.endswith("/all"):
             assert token == SERVER_TOKEN
+            if (
+                self.catalogue_started is not None
+                and self.catalogue_release is not None
+            ):
+                self.catalogue_started.set()
+                await self.catalogue_release.wait()
+            if self.catalogue_outage:
+                return httpx.Response(503)
             library = request.url.path.split("/")[-2]
             start = int(request.url.params["X-Plex-Container-Start"])
             return httpx.Response(
@@ -623,3 +634,52 @@ async def test_interrupted_catalogue_sync_preserves_previous_snapshot(
         assert (
             await client.get("/api/v1/catalogue?include_missing=true")
         ).json() == before
+
+
+@pytest.mark.anyio
+async def test_scheduled_catalogue_refresh_shares_lock_and_preserves_offline_search(
+    tmp_path: Path, plex: PlexFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BEEPCORN_CATALOGUE_SYNC_INTERVAL_SECONDS", "60")
+    ticks: asyncio.Queue[float] = asyncio.Queue()
+    advance: asyncio.Queue[None] = asyncio.Queue()
+
+    async def wait_for_tick(interval: float) -> None:
+        ticks.put_nowait(interval)
+        await advance.get()
+
+    monkeypatch.setattr(catalogue, "sleep", wait_for_tick)
+    film = {"ratingKey": "31", "type": "movie", "title": "Available offline"}
+    plex.catalogue_pages = {("1", 0): page(0, 1, film), ("2", 0): page(0, 0)}
+    plex.catalogue_started = asyncio.Event()
+    plex.catalogue_release = asyncio.Event()
+    async with asyncio.timeout(5), settings_client(tmp_path, plex) as client:
+        assert await ticks.get() == 60
+        assert not plex.requests
+        assert (
+            await client.put(
+                SETTINGS, json=SELECTION | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+            )
+        ).status_code == 200
+        advance.put_nowait(None)
+        await plex.catalogue_started.wait()
+        conflicting = await client.post("/api/v1/catalogue/sync", headers=MUTATION)
+        assert conflicting.status_code == 409
+        assert "already running" in conflicting.json()["detail"]
+        plex.catalogue_release.set()
+        assert await ticks.get() == 60
+        initial = (await client.get("/api/v1/catalogue")).json()
+        assert initial["items"][0]["title"] == film["title"]
+
+        plex.catalogue_outage = True
+        advance.put_nowait(None)
+        assert await ticks.get() == 60
+        assert (await client.get("/api/v1/catalogue")).json() == initial
+        failed = await client.post("/api/v1/catalogue/sync", headers=MUTATION)
+        assert failed.status_code == 502
+        assert (await client.get("/api/v1/catalogue")).json() == initial
+
+        plex.catalogue_outage = False
+        advance.put_nowait(None)
+        assert await ticks.get() == 60
+        assert (await client.get("/api/v1/catalogue")).json() == initial

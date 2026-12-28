@@ -127,9 +127,15 @@
 - `uv run --offline --locked pytest -W error` passed 119 tests, including search and restart persistence, repeated refreshes, missing titles and incomplete pagination. Ruff lint and formatting, Pyright, `git diff --check` and `uv build --offline --no-sources` passed. Pyright initially found an invariant fixture annotation, which now accepts a read-only mapping.
 - Live Plex pagination and visibility remain unverified. Confirm them with a dedicated account and selected libraries before relying on the missing flags in a live catalogue.
 
+## Milestone 17 · 2026-12-28 · complete with scheduled refresh fixtures
+
+- Manual and scheduled catalogue refreshes use one lock and the same snapshot transaction. The scheduler defaults to one hour, waits for the configured interval after each attempt and can be disabled with `BEEPCORN_CATALOGUE_SYNC_INTERVAL_SECONDS=0`. It retries on later ticks after a failed attempt without blocking cached searches.
+- `uv run --offline --locked pytest -W error` passed 120 tests. The scheduled test controls each tick and verifies refusal of an overlapping manual refresh, preservation of offline search and a later successful tick. Ruff lint and formatting, Pyright, `git diff --check` and `uv build --offline --no-sources` passed.
+- Live Plex refresh duration, pagination and restricted-library visibility remain pending.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Complete as many ready hardware-free milestones as possible, starting with scheduled catalogue sync (17). Verify each slice with local checks and deterministic fixtures, record the exact outstanding live checks, then commit and push to `origin/feature/hardware-free-milestones`. Keep live credentials, devices and viewing history untouched.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md, ARCHITECTURE.md and design/DESIGN.md. Complete as many ready hardware-free milestones as possible, starting with the Plex setup wizard (33). Verify each slice with local checks and deterministic fixtures, record the exact outstanding live checks, then commit and push to `origin/feature/hardware-free-milestones`. Keep live credentials, devices and viewing history untouched.
 
 ## Append per session
 

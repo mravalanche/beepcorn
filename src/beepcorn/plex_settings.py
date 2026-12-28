@@ -128,7 +128,7 @@ class PlexSelectionRequest(_TokenRequest):
 
 
 @dataclass(frozen=True, slots=True)
-class _StoredSettings:
+class StoredPlexSettings:
     client_id: str
     token: SecretStr | None
     selection: PlexSelection | None
@@ -144,9 +144,9 @@ def read_environment() -> SecretStr | None:
     return SecretStr(value)
 
 
-def read_stored_settings(connection: Connection) -> _StoredSettings:
+def read_stored_settings(connection: Connection) -> StoredPlexSettings:
     row = connection.execute(select(plex_settings)).mappings().one()
-    return _StoredSettings(
+    return StoredPlexSettings(
         client_id=row["client_id"],
         token=SecretStr(row["token"]) if row["token"] is not None else None,
         selection=(
@@ -158,7 +158,7 @@ def read_stored_settings(connection: Connection) -> _StoredSettings:
     )
 
 
-def _view(stored: _StoredSettings, override: SecretStr | None) -> PlexSettingsView:
+def _view(stored: StoredPlexSettings, override: SecretStr | None) -> PlexSettingsView:
     return PlexSettingsView(
         token_configured=override is not None or stored.token is not None,
         locked={"token": TOKEN_VARIABLE} if override is not None else {},
@@ -166,7 +166,7 @@ def _view(stored: _StoredSettings, override: SecretStr | None) -> PlexSettingsVi
     )
 
 
-def get_stored_settings(request: Request) -> _StoredSettings:
+def get_stored_settings(request: Request) -> StoredPlexSettings:
     with request.app.state.database.connect() as connection:
         return read_stored_settings(connection)
 
@@ -177,7 +177,7 @@ async def _discover(
     server_id: str | None,
     server_url: str | None,
     guided_token: SecretStr | None,
-) -> tuple[_StoredSettings, plex.PlexDiscovery]:
+) -> tuple[StoredPlexSettings, plex.PlexDiscovery]:
     override = request.app.state.plex_token_override
     if override is not None and "token" in credentials.model_fields_set:
         raise HTTPException(409, "The Plex token is locked.")
@@ -206,7 +206,7 @@ async def _discover(
 
 def _save_selection(
     request: Request,
-    stored: _StoredSettings,
+    stored: StoredPlexSettings,
     selection: PlexSelection,
     token: SecretStr | None,
 ) -> PlexSettingsView:

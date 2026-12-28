@@ -2,6 +2,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { makeTransport, write } from "../api";
 import { Button, CardDesignPreview, Feedback, Loading, Page, SelectField } from "../ui";
+import { CardArtworkControls } from "./CardArtworkControls";
 
 type Design = {
   template: "borderless" | "framed" | "branded";
@@ -14,6 +15,7 @@ type Revision = {
   revision: number;
   design: Omit<Design, "font"> & { font?: Design["font"] };
   printed: boolean;
+  has_artwork?: boolean;
 };
 
 type Card = {
@@ -31,16 +33,19 @@ function DesignEditor({ path, card, request }: { path: string; card: Card; reque
   const [current, setCurrent] = useState(card.current_design);
   const [draft, setDraft] = useState(() => preferences(card.current_design));
   const [saving, setSaving] = useState(false);
+  const [artworkBusy, setArtworkBusy] = useState(false);
+  const [preview, setPreview] = useState<string>();
   const [notice, setNotice] = useState<"saved" | "error">();
   const pending = useRef<AbortController | undefined>(undefined);
   const saved = preferences(current);
   const changed = draft.template !== saved.template || draft.crop !== saved.crop || draft.font !== saved.font;
+  const disabled = saving || artworkBusy;
 
   useEffect(() => () => pending.current?.abort(), []);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!changed || pending.current) return;
+    if (!changed || disabled || pending.current) return;
 
     const controller = new AbortController();
     pending.current = controller;
@@ -65,37 +70,46 @@ function DesignEditor({ path, card, request }: { path: string; card: Card; reque
 
   return (
     <div className="ui-workspace">
-      <form className="ui-panel" onSubmit={save} aria-label="Design preferences">
-        <h2>Design preferences</h2>
-        <SelectField label="Template" value={draft.template} disabled={saving}
-          onChange={(event) => setDraft({ ...draft, template: event.target.value as Design["template"] })}>
-          <option value="borderless">Borderless</option>
-          <option value="framed">Framed</option>
-          <option value="branded">Branded</option>
-        </SelectField>
-        <SelectField label="Artwork crop" value={draft.crop} disabled={saving}
-          onChange={(event) => setDraft({ ...draft, crop: event.target.value as Design["crop"] })}>
-          <option value="fill">Fill the frame</option>
-          <option value="fit">Fit the whole image</option>
-        </SelectField>
-        <SelectField label="Title font" value={draft.font} disabled={saving}
-          onChange={(event) => setDraft({ ...draft, font: event.target.value as Design["font"] })}>
-          <option value="fredoka">Fredoka</option>
-          <option value="dm-sans">DM Sans</option>
-        </SelectField>
-        <div className="ui-page-actions">
-          <Button type="submit" disabled={saving || !changed}>{saving ? "Saving design…" : "Save design"}</Button>
-        </div>
-        {notice === "saved" && <Feedback tone="ready">Design saved.</Feedback>}
-        {notice === "error" && <Feedback tone="error">Could not save the design. Try again.</Feedback>}
-      </form>
+      <div className="grid gap-4 min-w-0">
+        <form className="ui-panel" onSubmit={save} aria-label="Design preferences">
+          <h2>Design preferences</h2>
+          <SelectField label="Template" value={draft.template} disabled={disabled}
+            onChange={(event) => setDraft({ ...draft, template: event.target.value as Design["template"] })}>
+            <option value="borderless">Borderless</option>
+            <option value="framed">Framed</option>
+            <option value="branded">Branded</option>
+          </SelectField>
+          <SelectField label="Artwork crop" value={draft.crop} disabled={disabled}
+            onChange={(event) => setDraft({ ...draft, crop: event.target.value as Design["crop"] })}>
+            <option value="fill">Fill the frame</option>
+            <option value="fit">Fit the whole image</option>
+          </SelectField>
+          <SelectField label="Title font" value={draft.font} disabled={disabled}
+            onChange={(event) => setDraft({ ...draft, font: event.target.value as Design["font"] })}>
+            <option value="fredoka">Fredoka</option>
+            <option value="dm-sans">DM Sans</option>
+          </SelectField>
+          <div className="ui-page-actions">
+            <Button type="submit" disabled={disabled || !changed}>{saving ? "Saving design…" : "Save design"}</Button>
+          </div>
+          {notice === "saved" && <Feedback tone="ready">Design saved.</Feedback>}
+          {notice === "error" && <Feedback tone="error">Could not save the design. Try again.</Feedback>}
+        </form>
+        <CardArtworkControls path={path} request={request} disabled={saving} onBusy={setArtworkBusy}
+          onPreview={setPreview} onSaved={(revision) => {
+            setCurrent({ ...revision, has_artwork: true });
+            setPreview(undefined);
+            setNotice(undefined);
+            if (!changed) setDraft(preferences(revision));
+          }} />
+      </div>
       <section className="ui-panel" aria-label="Card preview">
         <h2>Card preview</h2>
         <CardDesignPreview
           title={card.target.title}
           kind={card.target.kind}
           design={draft}
-          artwork={`/api/v1/${path}/design-revisions/${current.revision}/artwork`}
+          artwork={preview ?? (current.has_artwork ? `/api/v1/${path}/design-revisions/${current.revision}/artwork` : undefined)}
         />
       </section>
     </div>

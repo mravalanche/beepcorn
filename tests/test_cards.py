@@ -131,6 +131,7 @@ async def test_card_lifecycle_keeps_designs_immutable_and_print_state_separate(
                 "font": "fredoka",
             },
             "printed": False,
+            "has_artwork": False,
         }
         with engine.begin() as connection:
             connection.exec_driver_sql(
@@ -163,6 +164,7 @@ async def test_card_lifecycle_keeps_designs_immutable_and_print_state_separate(
                 "font": "dm-sans",
             },
             "printed": False,
+            "has_artwork": False,
         }
         assert (await client.get(design_url)).json() == [printed_original, latest]
 
@@ -447,6 +449,7 @@ async def test_artwork_is_frozen_per_revision_and_available_after_restart(
                 "font": "fredoka",
             },
             "printed": False,
+            "has_artwork": True,
         }
         rendered = await client.get(f"{revisions}/2/artwork")
         assert rendered.headers["content-type"] == "image/png"

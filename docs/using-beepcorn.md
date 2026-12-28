@@ -23,6 +23,8 @@ Open **Cards** to browse the saved collection. You can search by title and filte
 
 Open a saved card by its title in **Cards**. Choose a template, artwork crop and title font in **Design preferences**, then check the preview. **Save design** creates a new unprinted revision and carries forward any saved artwork. Earlier revisions retain their own layout, image and print status.
 
+In **Artwork**, choose **Load Plex posters** or pick a PNG, JPEG or WebP file. The browser previews your choice. **Save artwork** stores the image in its own revision using the saved layout. You can cancel the preview or keep editing your draft layout. Saved artwork appears on Cards and stays available when Plex is offline.
+
 ## Connect Home Assistant
 
 Open **Settings → Home Assistant**, enter the base URL and access token, and choose **Save connection settings**. Use HTTPS with a trusted certificate. With an HTTP base URL, the WebSocket sends the token without transport encryption.

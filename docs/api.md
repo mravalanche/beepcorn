@@ -111,7 +111,8 @@ unprinted. An edit to the layout carries its current artwork forward.
 
 GET `/api/v1/cards/{card_id}/design-revisions/{revision}/artwork` returns
 the PNG stored for that revision or 404 if it has no saved artwork.
-The image remains available offline.
+The image remains available offline. Card and revision responses include
+`has_artwork` so clients can check for a saved PNG before loading it.
 
 For Plex artwork, GET `/api/v1/cards/{card_id}/plex-artwork` to list the
 server's available poster choices. Each choice includes an opaque `id`

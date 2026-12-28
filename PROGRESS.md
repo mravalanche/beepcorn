@@ -168,11 +168,16 @@
 
 - Added the card designer route and an accessible preview of the three version 1 presets. The form saves crop and title font as an unprinted revision and preserves the previous layout and artwork. Older layouts without a saved font use Fredoka.
 - 130 backend tests and 52 frontend tests passed. Ruff, Pyright, TypeScript/Vite, local link and diff checks passed. The route test checks the numeric card path and rejects an unmatched path.
-- Milestone 36b connects Plex poster selection and upload to the form. Verify both artwork sources and the final layouts at phone and desktop sizes.
+
+## Milestone 36b · 2026-12-28 · designer complete with fixtures
+
+- Connected Plex and file artwork previews, cancellation and saving to the editor. Artwork saves use the current stored layout and preserve unsaved layout preferences in the form. Card and revision views now report whether a stored image is available, and Cards shows that image when present.
+- The local backend suite passed 130 tests, and the frontend suite passed 56. Ruff, Pyright, TypeScript/Vite, Storybook and the diff check passed. All 16 Chromium checks passed in the offline Playwright container, including artwork choice and save in both themes at 390 and 1440 px.
+- Live Plex artwork choices still need verification on a dedicated account and library. The next hardware-free slice is versioned PDF rendering (41).
 
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md, ARCHITECTURE.md and design/DESIGN.md. Continue with the card designer (36). Build and verify the preset and revision flow first, then connect artwork selection and upload. Record outstanding live checks and commit and push each verified slice to `origin/feature/hardware-free-milestones`.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Continue with digital PDF rendering (41) from immutable card revisions, then the print queue (42). Use local fixture artwork and compare sheet coordinates and paper size with the PDF. Record physical calibration separately and commit and push each verified slice to `origin/feature/hardware-free-milestones`.
 
 ## Append per session
 

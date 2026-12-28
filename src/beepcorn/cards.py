@@ -94,6 +94,7 @@ class DesignRevision(BaseModel):
     revision: int
     design: DesignSpec
     printed: bool
+    has_artwork: bool = False
 
 
 class CardView(BaseModel):
@@ -142,9 +143,10 @@ print_join = and_(
     print_states.c.revision == designs.c.revision,
 )
 printed = print_states.c.card_id.is_not(None).label("printed")
-revision_query = select(designs.c.revision, designs.c.spec, printed).select_from(
-    designs.outerjoin(print_states, print_join)
-)
+has_artwork = designs.c.artwork_png.is_not(None).label("has_artwork")
+revision_query = select(
+    designs.c.revision, designs.c.spec, printed, has_artwork
+).select_from(designs.outerjoin(print_states, print_join))
 latest_revision = (
     select(func.max(designs.c.revision))
     .where(designs.c.card_id == cards.c.id)
@@ -167,7 +169,9 @@ latest_spec = (
     .correlate(cards)
     .scalar_subquery()
 )
-card_query = select(cards, designs.c.revision, designs.c.spec, printed).select_from(
+card_query = select(
+    cards, designs.c.revision, designs.c.spec, printed, has_artwork
+).select_from(
     cards.join(
         designs,
         and_(designs.c.card_id == cards.c.id, designs.c.revision == latest_revision),
@@ -180,6 +184,7 @@ def _design_revision(row: RowMapping) -> DesignRevision:
         revision=row["revision"],
         design=DesignSpec.model_validate(row["spec"]),
         printed=row["printed"],
+        has_artwork=row["has_artwork"],
     )
 
 
@@ -377,7 +382,7 @@ def create_revision(
         _record_card_edit(
             connection, card_id, ActivityDetails(operation="design_added")
         )
-    return DesignRevision(revision=revision, design=design, printed=False)
+        return _read_revision(connection, card_id, revision)
 
 
 def save_artwork(

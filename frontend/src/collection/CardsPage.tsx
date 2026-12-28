@@ -9,7 +9,7 @@ const defaultQuery = { title: "", kind: "", printed: "", offset: 0 };
 type Card = {
   id: number;
   target: { title: string; kind: "film" | "series" };
-  current_design: { revision: number; printed: boolean };
+  current_design: { revision: number; printed: boolean; has_artwork?: boolean };
 };
 
 type Results = { cards: Card[]; next: boolean };
@@ -79,6 +79,9 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
           <MediaGrid>
             {results.cards.map((card) => (
               <MediaCard key={card.id} title={card.target.title} href={`/cards/${card.id}/design`}
+                poster={card.current_design.has_artwork ? {
+                  src: `/api/v1/cards/${card.id}/design-revisions/${card.current_design.revision}/artwork`,
+                } : undefined}
                 status={card.current_design.printed ? { label: "Printed", tone: "ready" } : { label: "Not printed", tone: "pending" }}
                 details={<span>{card.target.kind === "film" ? "Film" : "Series"}</span>} />
             ))}

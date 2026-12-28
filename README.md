@@ -132,6 +132,24 @@ requests and sends credentials in headers over HTTPS. See the
 
 Run `uv run --locked pytest tests/test_plex_probe.py` for the mocked checks.
 
+## Plex token onboarding API
+
+Plex discovery and settings require the same protected HTTPS access and
+request guard as the other settings routes.
+
+| Method and route | Request or result |
+| --- | --- |
+| `GET /api/v1/settings/plex` | Returns whether a token is configured, environment locks and the saved selection. |
+| `POST /api/v1/settings/plex/discover` | Send a token for preview or omit it to use effective settings. Returns profile IDs and available servers. Include both `server_id` and an advertised HTTPS `server_url` to list that server's film and series libraries. |
+| `PUT /api/v1/settings/plex` | Send `server_id`, `server_url` and an ordered list of unique `library_ids`. Include a token to save it with the selection or omit it to reuse the effective token. The service verifies all selections before saving. |
+
+`BEEPCORN_PLEX_TOKEN` overrides a saved token and locks the request's token
+field. The original saved token becomes effective again when the override is
+removed. The service keeps a client identifier in the data directory and
+stores supplied tokens with the same file permissions as other settings.
+The API never returns credentials. For restricted accounts, Plex Home
+profiles can be unavailable even when shared libraries are accessible.
+
 ## Cards API
 
 The protected `/api/v1/cards` collection accepts a `target` with a `kind`

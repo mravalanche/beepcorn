@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+
+import os
+from dataclasses import dataclass
+from typing import Annotated, Self
+
+from anyio import to_thread
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
+from sqlalchemy import (
+    JSON,
+    Column,
+    Connection,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    select,
+    update,
+)
+
+from beepcorn import plex
+from beepcorn.activity import ActivityDetails, ActivityEvent, record_activity
+
+TOKEN_VARIABLE = "BEEPCORN_PLEX_TOKEN"
+ServerId = Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,128}$")]
+LibraryId = Annotated[str, Field(pattern=r"^[0-9]{1,20}$")]
+LibraryIds = Annotated[list[LibraryId], Field(min_length=1, max_length=100)]
+ServerUrl = Annotated[str, Field(max_length=2048)]
+
+plex_settings = Table(
+    "plex_settings",
+    MetaData(),
+    Column("id", Integer, primary_key=True),
+    Column("client_id", String, nullable=False),
+    Column("token", Text),
+    Column("selection", JSON(none_as_null=True)),
+    Column("revision", Integer, nullable=False),
+)
+
+
+class PlexSelection(BaseModel):
+    account_profile_id: str
+    server_id: ServerId
+    server_url: ServerUrl
+    library_ids: LibraryIds
+
+
+class PlexSettingsView(BaseModel):
+    token_configured: bool
+    locked: dict[str, str]
+    selection: PlexSelection | None
+
+
+class _TokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    token: SecretStr | None = None
+
+    @field_validator("token")
+    @classmethod
+    def validate_token(cls, token: SecretStr | None) -> SecretStr:
+        if token is None or not plex.is_token(token.get_secret_value()):
+            raise ValueError("Supply a Plex token or omit the token field.")
+        return token
+
+
+def _validate_origin(value: str | None) -> str | None:
+    if value is None:
+        return None
+    origin = plex.normalize_origin(value)
+    if origin is None:
+        raise ValueError("Supply an HTTPS server origin.")
+    return origin
+
+
+class PlexDiscoveryRequest(_TokenRequest):
+    server_id: ServerId | None = None
+    server_url: ServerUrl | None = None
+
+    _origin = field_validator("server_url")(_validate_origin)
+
+    @model_validator(mode="after")
+    def validate_server(self) -> Self:
+        if (self.server_id is None) != (self.server_url is None):
+            raise ValueError("Supply both the Plex server ID and origin.")
+        return self
+
+
+class PlexSelectionRequest(_TokenRequest):
+    server_id: ServerId
+    server_url: ServerUrl
+    library_ids: LibraryIds
+
+    _origin = field_validator("server_url")(_validate_origin)
+
+    @field_validator("library_ids")
+    @classmethod
+    def validate_unique_library_ids(cls, library_ids: list[str]) -> list[str]:
+        if len(set(library_ids)) != len(library_ids):
+            raise ValueError("Select each Plex library once.")
+        return library_ids
+
+
+@dataclass(frozen=True, slots=True)
+class _StoredSettings:
+    client_id: str
+    token: SecretStr | None
+    selection: PlexSelection | None
+    revision: int
+
+
+def read_environment() -> SecretStr | None:
+    value = os.environ.get(TOKEN_VARIABLE)
+    if value is None:
+        return None
+    if not plex.is_token(value):
+        raise RuntimeError(f"Invalid setting in {TOKEN_VARIABLE}.")
+    return SecretStr(value)
+
+
+def _read_settings(connection: Connection) -> _StoredSettings:
+    row = connection.execute(select(plex_settings)).mappings().one()
+    return _StoredSettings(
+        client_id=row["client_id"],
+        token=SecretStr(row["token"]) if row["token"] is not None else None,
+        selection=(
+            PlexSelection.model_validate(row["selection"])
+            if row["selection"] is not None
+            else None
+        ),
+        revision=row["revision"],
+    )
+
+
+def _view(stored: _StoredSettings, override: SecretStr | None) -> PlexSettingsView:
+    return PlexSettingsView(
+        token_configured=override is not None or stored.token is not None,
+        locked={"token": TOKEN_VARIABLE} if override is not None else {},
+        selection=stored.selection,
+    )
+
+
+def _get_settings(request: Request) -> _StoredSettings:
+    with request.app.state.database.connect() as connection:
+        return _read_settings(connection)
+
+
+async def _discover(
+    request: Request,
+    credentials: _TokenRequest,
+    server_id: str | None,
+    server_url: str | None,
+) -> tuple[_StoredSettings, plex.PlexDiscovery]:
+    override = request.app.state.plex_token_override
+    if override is not None and "token" in credentials.model_fields_set:
+        raise HTTPException(409, "The Plex token is locked.")
+    stored = await to_thread.run_sync(_get_settings, request)
+    token = override or credentials.token or stored.token
+    if token is None:
+        raise HTTPException(409, "Supply a Plex token first.")
+    try:
+        discovery = await plex.discover(
+            token.get_secret_value(),
+            stored.client_id,
+            server_id=server_id,
+            server_url=server_url,
+            transport=request.app.state.plex_transport,
+        )
+    except plex.PlexAuthenticationError:
+        raise HTTPException(502, "Plex rejected the token.") from None
+    except plex.PlexSelectionError:
+        raise HTTPException(
+            422, "Choose an available Plex server and origin."
+        ) from None
+    except plex.PlexProbeError:
+        raise HTTPException(502, "Plex discovery failed.") from None
+    return stored, discovery
+
+
+def _save_selection(
+    request: Request,
+    stored: _StoredSettings,
+    selection: PlexSelection,
+    token: SecretStr | None,
+) -> PlexSettingsView:
+    values = {
+        "selection": selection.model_dump(mode="json"),
+        "revision": stored.revision + 1,
+    }
+    if token is not None:
+        values["token"] = token.get_secret_value()
+    with request.app.state.database.begin() as connection:
+        changed = connection.execute(
+            update(plex_settings)
+            .where(
+                plex_settings.c.id == 1,
+                plex_settings.c.revision == stored.revision,
+            )
+            .values(values)
+        )
+        if changed.rowcount != 1:
+            raise HTTPException(409, "Plex settings changed. Retry the selection.")
+        record_activity(
+            connection,
+            ActivityEvent(
+                kind="configuration_edit",
+                outcome="success",
+                details=ActivityDetails(operation="updated", integration="plex"),
+            ),
+        )
+        return _view(_read_settings(connection), request.app.state.plex_token_override)
+
+
+router = APIRouter(prefix="/api/v1/settings/plex")
+
+
+@router.get("")
+def get_plex_settings(request: Request) -> PlexSettingsView:
+    return _view(_get_settings(request), request.app.state.plex_token_override)
+
+
+@router.post("/discover")
+async def discover_plex(
+    candidate: PlexDiscoveryRequest, request: Request
+) -> plex.PlexDiscovery:
+    _, discovery = await _discover(
+        request, candidate, candidate.server_id, candidate.server_url
+    )
+    return discovery
+
+
+@router.put("")
+async def put_plex_settings(
+    chosen: PlexSelectionRequest, request: Request
+) -> PlexSettingsView:
+    stored, discovery = await _discover(
+        request, chosen, chosen.server_id, chosen.server_url
+    )
+    available = {library.id for library in discovery.libraries or ()}
+    if not available.issuperset(chosen.library_ids):
+        raise HTTPException(422, "Choose available film or series libraries.")
+    selection = PlexSelection(
+        account_profile_id=discovery.account_profile_id,
+        server_id=chosen.server_id,
+        server_url=chosen.server_url,
+        library_ids=chosen.library_ids,
+    )
+    return await to_thread.run_sync(
+        _save_selection, request, stored, selection, chosen.token
+    )

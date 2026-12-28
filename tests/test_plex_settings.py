@@ -1,0 +1,401 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import httpx
+import pytest
+
+from beepcorn import auth
+from beepcorn.app import create_app
+
+SETTINGS = "/api/v1/settings/plex"
+DISCOVER = f"{SETTINGS}/discover"
+MUTATION = {"X-Beepcorn-Request": "1"}
+TOKEN_VARIABLE = "BEEPCORN_PLEX_TOKEN"
+ACCOUNT_TOKEN = "fixture-plex-account-token"
+ENV_TOKEN = "fixture-plex-environment-token"
+REPLACEMENT_TOKEN = "fixture-plex-replacement-token"
+SERVER_TOKEN = "fixture-plex-server-token"
+ACCOUNT_HOST = "plex.tv"
+RESOURCE_HOST = "clients.plex.tv"
+SERVER_HOST = "plex-server.example.test"
+SERVER_URL = f"https://{SERVER_HOST}:32400"
+SERVER_ID = "fixture-plex-server"
+SERVER = {"server_id": SERVER_ID, "server_url": SERVER_URL}
+SELECTION = SERVER | {"library_ids": ["1", "2"]}
+
+
+@dataclass
+class PlexFixture:
+    requests: list[httpx.Request] = field(default_factory=list)
+    revoked: set[str] = field(default_factory=set)
+    home_status: int = 200
+    section_barrier: asyncio.Barrier | None = None
+
+    async def respond(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        assert request.method == "GET"
+        assert request.url.scheme == "https"
+        assert not request.content
+        assert "X-Plex-Token" not in request.url.params
+        token = request.headers.get("X-Plex-Token")
+        match request.url.host, request.url.path:
+            case "plex.tv", "/api/v2/user":
+                assert token in (ACCOUNT_TOKEN, ENV_TOKEN, REPLACEMENT_TOKEN)
+                if token in self.revoked:
+                    return httpx.Response(401, text=f"Rejected {token}")
+                account_id = 800 if token == ENV_TOKEN else 700
+                return httpx.Response(
+                    200,
+                    json={
+                        "id": account_id,
+                        "authToken": token,
+                        "email": "private@example.test",
+                    },
+                )
+            case "plex.tv", "/api/v2/home/users":
+                assert token in (ACCOUNT_TOKEN, ENV_TOKEN, REPLACEMENT_TOKEN)
+                if self.home_status != 200:
+                    return httpx.Response(self.home_status, text=f"Denied {token}")
+                return httpx.Response(
+                    200,
+                    text='<home><users><user id="700"/><user id="701"/></users></home>',
+                )
+            case "clients.plex.tv", "/api/v2/resources":
+                assert token in (ACCOUNT_TOKEN, ENV_TOKEN, REPLACEMENT_TOKEN)
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "clientIdentifier": "fixture-player",
+                            "name": "Player",
+                            "provides": "player",
+                        },
+                        {
+                            "clientIdentifier": SERVER_ID,
+                            "name": "Fixture Plex",
+                            "provides": "server",
+                            "accessToken": SERVER_TOKEN,
+                            "connections": [
+                                {"uri": SERVER_URL},
+                                {"uri": f"http://{SERVER_HOST}:32400"},
+                            ],
+                        },
+                    ],
+                )
+            case "plex-server.example.test", "/identity":
+                assert token is None
+                return httpx.Response(
+                    200, text=f'<MediaContainer machineIdentifier="{SERVER_ID}"/>'
+                )
+            case "plex-server.example.test", "/library/sections":
+                assert token == SERVER_TOKEN
+                if self.section_barrier is not None:
+                    await self.section_barrier.wait()
+                return httpx.Response(
+                    200,
+                    json={
+                        "MediaContainer": {
+                            "size": 3,
+                            "Directory": [
+                                {"key": "1", "type": "movie", "title": "Films"},
+                                {"key": "2", "type": "show", "title": "TV"},
+                                {"key": "3", "type": "artist", "title": "Music"},
+                            ],
+                        }
+                    },
+                )
+        raise AssertionError(f"Unexpected Plex request to {request.url.host}")
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+def plex(monkeypatch: pytest.MonkeyPatch) -> PlexFixture:
+    monkeypatch.delenv(TOKEN_VARIABLE, raising=False)
+    return PlexFixture()
+
+
+@asynccontextmanager
+async def settings_client(
+    data_dir: Path, plex: PlexFixture, *, setup: bool = True
+) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(data_dir, plex_transport=httpx.MockTransport(plex.respond))
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://beepcorn.test"
+        ) as client,
+    ):
+        if setup:
+            secret = auth.issue_bootstrap_secret(app.state.database)
+            assert secret is not None
+            claimed = await client.post(
+                "/api/v1/auth/setup",
+                json={"bootstrap_secret": secret, "mode": "disabled"},
+                headers=MUTATION,
+            )
+            assert claimed.status_code == 204
+        yield client
+
+
+@pytest.mark.anyio
+async def test_discovery_is_read_only_and_selection_survives_restart(
+    tmp_path: Path, plex: PlexFixture
+) -> None:
+    async with settings_client(tmp_path, plex) as client:
+        initial = await client.get(SETTINGS)
+        assert initial.status_code == 200
+        assert initial.json() == {
+            "token_configured": False,
+            "locked": {},
+            "selection": None,
+        }
+        assert not plex.requests
+
+        discovered = await client.post(
+            DISCOVER, json={"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert discovered.status_code == 200
+        assert discovered.headers["cache-control"] == "no-store"
+        assert discovered.json() == {
+            "account_profile_id": "700",
+            "home_profile_ids": ["700", "701"],
+            "servers": [
+                {"id": SERVER_ID, "name": "Fixture Plex", "https_origins": [SERVER_URL]}
+            ],
+            "libraries": None,
+        }
+        assert {request.url.host for request in plex.requests} == {
+            ACCOUNT_HOST,
+            RESOURCE_HOST,
+        }
+        assert (await client.get(SETTINGS)).json() == initial.json()
+
+        libraries = await client.post(
+            DISCOVER, json=SERVER | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert libraries.status_code == 200
+        assert libraries.json()["libraries"] == [
+            {"id": "1", "name": "Films", "kind": "film"},
+            {"id": "2", "name": "TV", "kind": "series"},
+        ]
+        local_requests = [
+            req.url.path for req in plex.requests if req.url.host == SERVER_HOST
+        ]
+        assert local_requests == ["/identity", "/library/sections"]
+
+        saved = await client.put(
+            SETTINGS, json=SELECTION | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert saved.status_code == 200
+        assert saved.json() == {
+            "token_configured": True,
+            "locked": {},
+            "selection": SELECTION | {"account_profile_id": "700"},
+        }
+        for response in (discovered, libraries, saved):
+            assert ACCOUNT_TOKEN not in response.text
+            assert SERVER_TOKEN not in response.text
+            assert "private@example.test" not in response.text
+
+    plex.requests.clear()
+    async with settings_client(tmp_path, plex, setup=False) as client:
+        assert (await client.get(SETTINGS)).json() == saved.json()
+        assert not plex.requests
+        refreshed = await client.post(DISCOVER, json=SERVER, headers=MUTATION)
+        assert refreshed.status_code == 200
+        assert refreshed.json() == libraries.json()
+        assert any(
+            req.url.host == ACCOUNT_HOST
+            and req.headers.get("X-Plex-Token") == ACCOUNT_TOKEN
+            for req in plex.requests
+        )
+
+
+@pytest.mark.anyio
+async def test_environment_token_locks_replacement_without_overwriting_saved_token(
+    tmp_path: Path, plex: PlexFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with settings_client(tmp_path, plex) as client:
+        saved = await client.put(
+            SETTINGS, json=SELECTION | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert saved.status_code == 200
+    plex.requests.clear()
+
+    with monkeypatch.context() as env:
+        env.setenv(TOKEN_VARIABLE, ENV_TOKEN)
+        async with settings_client(tmp_path, plex, setup=False) as client:
+            locked = await client.get(SETTINGS)
+            assert locked.json()["token_configured"] is True
+            assert locked.json()["locked"] == {"token": TOKEN_VARIABLE}
+            for response in (
+                await client.post(
+                    DISCOVER, json={"token": REPLACEMENT_TOKEN}, headers=MUTATION
+                ),
+                await client.put(
+                    SETTINGS,
+                    json=SELECTION | {"token": REPLACEMENT_TOKEN},
+                    headers=MUTATION,
+                ),
+            ):
+                assert response.status_code == 409
+                assert REPLACEMENT_TOKEN not in response.text
+                assert ENV_TOKEN not in response.text
+            assert not plex.requests
+            discovered = await client.post(DISCOVER, json={}, headers=MUTATION)
+            assert discovered.status_code == 200
+            assert discovered.json()["account_profile_id"] == "800"
+            assert ENV_TOKEN not in discovered.text
+
+    async with settings_client(tmp_path, plex, setup=False) as client:
+        assert (await client.get(SETTINGS)).json() == saved.json()
+        discovered = await client.post(DISCOVER, json={}, headers=MUTATION)
+        assert discovered.status_code == 200
+        assert discovered.json()["account_profile_id"] == "700"
+
+
+@pytest.mark.anyio
+async def test_discovery_can_list_libraries_when_home_profiles_are_restricted(
+    tmp_path: Path, plex: PlexFixture
+) -> None:
+    plex.home_status = 403
+    async with settings_client(tmp_path, plex) as client:
+        discovered = await client.post(
+            DISCOVER, json=SERVER | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert discovered.status_code == 200
+        assert discovered.json()["account_profile_id"] == "700"
+        assert discovered.json()["home_profile_ids"] is None
+        assert discovered.json()["libraries"]
+        assert ACCOUNT_TOKEN not in discovered.text
+
+
+@pytest.mark.anyio
+async def test_requests_require_setup_and_mutation_guard(
+    tmp_path: Path, plex: PlexFixture
+) -> None:
+    async with settings_client(tmp_path, plex, setup=False) as client:
+        assert (await client.get(SETTINGS)).status_code == 403
+        unclaimed = await client.post(
+            DISCOVER, json={"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert unclaimed.status_code == 403
+
+    async with settings_client(tmp_path, plex) as client:
+        absent = await client.post(DISCOVER, json={}, headers=MUTATION)
+        assert absent.status_code == 409
+        blocked = await client.put(SETTINGS, json=SELECTION | {"token": ACCOUNT_TOKEN})
+        assert blocked.status_code == 403
+        cross_origin = await client.post(
+            DISCOVER,
+            json={"token": ACCOUNT_TOKEN},
+            headers=MUTATION | {"Origin": "https://cross-origin.example.test"},
+        )
+        assert cross_origin.status_code == 403
+    assert not plex.requests
+
+
+@pytest.mark.anyio
+async def test_invalid_inputs_and_revoked_credentials_are_redacted(
+    tmp_path: Path, plex: PlexFixture, caplog: pytest.LogCaptureFixture
+) -> None:
+    plex.revoked.add(ACCOUNT_TOKEN)
+    async with settings_client(tmp_path, plex) as client:
+        invalid = await client.post(
+            DISCOVER, json={"token": [ACCOUNT_TOKEN]}, headers=MUTATION
+        )
+        assert invalid.status_code == 422
+        incomplete = await client.post(
+            DISCOVER,
+            json={"token": ACCOUNT_TOKEN, "server_id": SERVER_ID},
+            headers=MUTATION,
+        )
+        assert incomplete.status_code == 422
+        assert not plex.requests
+
+        revoked = await client.post(
+            DISCOVER, json={"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert revoked.status_code == 502
+        assert [request.url.path for request in plex.requests] == ["/api/v2/user"]
+        for response in (invalid, incomplete, revoked):
+            assert ACCOUNT_TOKEN not in response.text
+            assert response.headers["cache-control"] == "no-store"
+        assert ACCOUNT_TOKEN not in caplog.text
+
+
+@pytest.mark.anyio
+async def test_rejects_invalid_replacements_without_losing_settings(
+    tmp_path: Path, plex: PlexFixture
+) -> None:
+    async with settings_client(tmp_path, plex) as client:
+        saved = await client.put(
+            SETTINGS, json=SELECTION | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert saved.status_code == 200
+
+        for invalid in (
+            {"server_id": "another-server"},
+            {"server_url": "https://unadvertised.example.test"},
+            {"library_ids": ["3"]},
+            {"library_ids": ["99"]},
+        ):
+            rejected = await client.put(
+                SETTINGS,
+                json=SELECTION | {"token": REPLACEMENT_TOKEN} | invalid,
+                headers=MUTATION,
+            )
+            assert rejected.status_code == 422
+            assert REPLACEMENT_TOKEN not in rejected.text
+            assert (await client.get(SETTINGS)).json() == saved.json()
+        plex.requests.clear()
+        refreshed = await client.post(DISCOVER, json=SERVER, headers=MUTATION)
+        assert refreshed.status_code == 200
+        assert any(
+            request.url.path == "/api/v2/user"
+            and request.headers.get("X-Plex-Token") == ACCOUNT_TOKEN
+            for request in plex.requests
+        )
+
+
+@pytest.mark.anyio
+async def test_concurrent_validated_selections_cannot_overwrite_each_other(
+    tmp_path: Path, plex: PlexFixture
+) -> None:
+    async with settings_client(tmp_path, plex) as client:
+        plex.section_barrier = asyncio.Barrier(2)
+        async with asyncio.timeout(5):
+            first, second = await asyncio.gather(
+                client.put(
+                    SETTINGS,
+                    json=SERVER | {"token": ACCOUNT_TOKEN, "library_ids": ["1"]},
+                    headers=MUTATION,
+                ),
+                client.put(
+                    SETTINGS,
+                    json=SERVER | {"token": REPLACEMENT_TOKEN, "library_ids": ["2"]},
+                    headers=MUTATION,
+                ),
+            )
+        assert sorted([first.status_code, second.status_code]) == [200, 409]
+        winner, winner_token = (
+            (first, ACCOUNT_TOKEN)
+            if first.status_code == 200
+            else (second, REPLACEMENT_TOKEN)
+        )
+        assert (await client.get(SETTINGS)).json() == winner.json()
+
+        plex.requests.clear()
+        discovery = await client.post(DISCOVER, json={}, headers=MUTATION)
+        assert discovery.status_code == 200
+        assert plex.requests[0].url.path == "/api/v2/user"
+        assert plex.requests[0].headers.get("X-Plex-Token") == winner_token

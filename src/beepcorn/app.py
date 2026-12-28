@@ -8,16 +8,30 @@ from anyio import create_task_group
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
+from httpx import AsyncBaseTransport
 
-from beepcorn import activity, auth, cards, home_assistant_settings, readers, settings
+from beepcorn import (
+    activity,
+    auth,
+    cards,
+    home_assistant_settings,
+    plex_settings,
+    readers,
+    settings,
+)
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 from beepcorn.distribution import mount_distribution
+from beepcorn.plex import suppress_wire_debug
 
 
-def create_app(data_dir: Path | None = None) -> FastAPI:
+def create_app(
+    data_dir: Path | None = None, *, plex_transport: AsyncBaseTransport | None = None
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings_overrides = settings.read_environment()
+        app.state.plex_token_override = plex_settings.read_environment()
+        suppress_wire_debug()
         engine = create_database_engine(
             get_data_dir() if data_dir is None else data_dir
         )
@@ -35,10 +49,14 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     app = FastAPI(title="Beepcorn", lifespan=lifespan)
     app.state.auth_controls = auth.AuthControls()
+    app.state.plex_transport = plex_transport
     app.include_router(auth.router)
     app.include_router(settings.router, dependencies=[Depends(auth.require_access)])
     app.include_router(
         home_assistant_settings.router, dependencies=[Depends(auth.require_access)]
+    )
+    app.include_router(
+        plex_settings.router, dependencies=[Depends(auth.require_access)]
     )
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
     app.include_router(readers.router, dependencies=[Depends(auth.require_access)])

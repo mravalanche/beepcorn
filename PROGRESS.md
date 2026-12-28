@@ -108,9 +108,16 @@
 - `uv build --offline --no-sources` produced the source distribution and wheel from a clean source copy. Ad hoc offline pip resolution lacked cached index data. An isolated runtime populated by `uv sync --locked --offline --no-dev --no-install-project` accepted the wheel and reported a missing token without network access. The wheel includes the probe, HTTPX dependency and AGPL metadata.
 - Live Plex cloud and server compatibility remain unverified. Use a dedicated profile and redacted observations to confirm real resource discovery, profile IDs, item visibility and session count. The Shield session, profile attribution and watching limits still need separate device checks.
 
+## Milestone 14 · 2026-12-28 · complete with mocked Plex responses
+
+- Added protected Plex discovery and configuration routes. Preview reads profile IDs, Plex Home membership, advertised HTTPS servers and accessible film or series libraries. Saving validates the selection again and uses a settings revision to reject concurrent overwrites. The environment token locks replacements. SQLite migration 0007 stores the client ID, token and validated selection.
+- The service and CLI share credential-scoped requests with redirects disabled. The server's identity is checked before the server token is sent. Responses omit tokens and HTTP Core debug traces are suppressed at startup.
+- The full backend suite passed 113 tests with `uv run --offline --locked pytest -W error`. Ruff lint and formatting, Pyright and `git diff --check` passed. `uv build --offline --no-sources` built both archives. The source archive excluded caches and the wheel contained the adapter, routes and migration. The sandboxed pytest run stalled and sandboxed Pyright could not resolve imports. Both passed with automatic approval for the local checks.
+- Live Plex onboarding and library visibility for owner and restricted accounts remain unverified.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Complete as many ready hardware-free milestones as possible, starting with Plex onboarding and discovery (14). Verify each slice with local checks and deterministic fixtures, record the exact outstanding live checks and commit locally. Keep live credentials, devices and viewing history untouched.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Complete as many ready hardware-free milestones as possible, starting with guided Plex sign-in (15). Verify each slice with local checks and deterministic fixtures, record the exact outstanding live checks, then commit and push to `origin/feature/hardware-free-milestones`. Keep live credentials, devices and viewing history untouched.
 
 ## Append per session
 

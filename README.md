@@ -159,6 +159,20 @@ persists the credential only when the library selection is saved.
 An explicit refusal is reported as denial. A browser flow that never
 returns an authorization remains pending until expiry.
 
+## Catalogue API
+
+POST `/api/v1/catalogue/sync` after choosing Plex libraries to refresh the
+cached film and series metadata. The cache updates only after all selected
+libraries have been read and their pagination validated. The refresh reports
+the number of items seen.
+
+GET `/api/v1/catalogue` searches the local cache and works while Plex is
+unavailable. Use `q` for a case-insensitive title substring and `kind` or
+`library_id` to filter. Use `limit` and the returned `next_offset` to page
+through results. Set `include_missing=true` to show items absent from the
+latest completed refresh. Search is scoped to the saved account, server and
+library selection.
+
 ## Cards API
 
 The protected `/api/v1/cards` collection accepts a `target` with a `kind`

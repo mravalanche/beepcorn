@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,6 +38,9 @@ class PlexFixture:
     section_barrier: asyncio.Barrier | None = None
     pin_status: int = 200
     pin_token: str | None = None
+    catalogue_pages: dict[tuple[str, int], dict[str, object]] = field(
+        default_factory=dict
+    )
 
     async def respond(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -61,6 +64,13 @@ class PlexFixture:
         assert not request.content
         assert "X-Plex-Token" not in request.url.params
         token = request.headers.get("X-Plex-Token")
+        if request.url.host == SERVER_HOST and request.url.path.endswith("/all"):
+            assert token == SERVER_TOKEN
+            library = request.url.path.split("/")[-2]
+            start = int(request.url.params["X-Plex-Container-Start"])
+            return httpx.Response(
+                200, json={"MediaContainer": self.catalogue_pages[library, start]}
+            )
         match request.url.host, request.url.path:
             case "plex.tv", "/api/v2/user":
                 assert token in (ACCOUNT_TOKEN, ENV_TOKEN, REPLACEMENT_TOKEN)
@@ -519,3 +529,97 @@ async def test_guided_sign_in_cancellation_expiry_and_environment_lock(
     monkeypatch.setenv(TOKEN_VARIABLE, ENV_TOKEN)
     async with settings_client(tmp_path, plex, setup=False) as client:
         assert (await client.post(SIGN_IN, headers=MUTATION)).status_code == 409
+
+
+def page(offset: int, total: int, *entries: Mapping[str, object]) -> dict[str, object]:
+    return {
+        "offset": offset,
+        "totalSize": total,
+        "size": len(entries),
+        "Metadata": entries,
+    }
+
+
+@pytest.mark.anyio
+async def test_catalogue_repeat_sync_search_and_missing_items(
+    tmp_path: Path, plex: PlexFixture
+) -> None:
+    film = {"ratingKey": "31", "type": "movie", "title": "Straße 100%", "year": 2026}
+    second_film = {"ratingKey": "32", "type": "movie", "title": "Night"}
+    series = {
+        "ratingKey": "41",
+        "type": "show",
+        "title": "Evening News",
+        "guid": "plex://show/example",
+    }
+    plex.catalogue_pages = {
+        ("1", 0): page(0, 2, film),
+        ("1", 1): page(1, 2, second_film),
+        ("2", 0): page(0, 1, series),
+    }
+    async with settings_client(tmp_path, plex, setup=False) as client:
+        assert (await client.get("/api/v1/catalogue")).status_code == 403
+    async with settings_client(tmp_path, plex) as client:
+        assert (
+            await client.post("/api/v1/catalogue/sync", headers=MUTATION)
+        ).status_code == 409
+        assert (
+            await client.put(
+                SETTINGS, json=SELECTION | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+            )
+        ).status_code == 200
+        assert (await client.post("/api/v1/catalogue/sync")).status_code == 403
+        for _ in range(2):
+            synced = await client.post("/api/v1/catalogue/sync", headers=MUTATION)
+            assert synced.json() == {"items_seen": 3}
+        page_one = await client.get("/api/v1/catalogue?limit=2")
+        assert page_one.json()["next_offset"] == 2
+        assert [row["rating_key"] for row in page_one.json()["items"]] == ["41", "32"]
+        search = await client.get(
+            "/api/v1/catalogue", params={"q": "STRASSE 100%", "kind": "film"}
+        )
+        assert [row["rating_key"] for row in search.json()["items"]] == ["31"]
+        percent = await client.get("/api/v1/catalogue", params={"q": "%"})
+        assert len(percent.json()["items"]) == 1
+        plex.catalogue_pages["1", 0] = page(0, 1, second_film)
+        assert (
+            await client.post("/api/v1/catalogue/sync", headers=MUTATION)
+        ).json() == {"items_seen": 2}
+    plex.requests.clear()
+    async with settings_client(tmp_path, plex, setup=False) as client:
+        assert len((await client.get("/api/v1/catalogue")).json()["items"]) == 2
+        all_films = await client.get(
+            "/api/v1/catalogue?include_missing=true&library_id=1"
+        )
+        assert [
+            (row["rating_key"], row["missing"]) for row in all_films.json()["items"]
+        ] == [("32", False), ("31", True)]
+        assert not plex.requests
+
+
+@pytest.mark.anyio
+async def test_interrupted_catalogue_sync_preserves_previous_snapshot(
+    tmp_path: Path, plex: PlexFixture
+) -> None:
+    original = {"ratingKey": "31", "type": "movie", "title": "Original"}
+    plex.catalogue_pages = {("1", 0): page(0, 1, original), ("2", 0): page(0, 0)}
+    async with settings_client(tmp_path, plex) as client:
+        assert (
+            await client.put(
+                SETTINGS, json=SELECTION | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+            )
+        ).status_code == 200
+        assert (
+            await client.post("/api/v1/catalogue/sync", headers=MUTATION)
+        ).status_code == 200
+        before = (await client.get("/api/v1/catalogue?include_missing=true")).json()
+        changed = original | {"title": "Changed"}
+        # The first page is valid but the second would skip an unseen item.
+        plex.catalogue_pages["1", 0] = page(0, 2, changed)
+        plex.catalogue_pages["1", 1] = page(2, 2)
+        assert (
+            await client.post("/api/v1/catalogue/sync", headers=MUTATION)
+        ).status_code == 502
+        assert (
+            await client.get("/api/v1/catalogue?include_missing=true")
+        ).json() == before

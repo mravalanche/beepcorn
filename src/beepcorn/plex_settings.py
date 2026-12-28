@@ -144,7 +144,7 @@ def read_environment() -> SecretStr | None:
     return SecretStr(value)
 
 
-def _read_settings(connection: Connection) -> _StoredSettings:
+def read_stored_settings(connection: Connection) -> _StoredSettings:
     row = connection.execute(select(plex_settings)).mappings().one()
     return _StoredSettings(
         client_id=row["client_id"],
@@ -166,9 +166,9 @@ def _view(stored: _StoredSettings, override: SecretStr | None) -> PlexSettingsVi
     )
 
 
-def _get_settings(request: Request) -> _StoredSettings:
+def get_stored_settings(request: Request) -> _StoredSettings:
     with request.app.state.database.connect() as connection:
-        return _read_settings(connection)
+        return read_stored_settings(connection)
 
 
 async def _discover(
@@ -181,7 +181,7 @@ async def _discover(
     override = request.app.state.plex_token_override
     if override is not None and "token" in credentials.model_fields_set:
         raise HTTPException(409, "The Plex token is locked.")
-    stored = await to_thread.run_sync(_get_settings, request)
+    stored = await to_thread.run_sync(get_stored_settings, request)
     token = override or guided_token or credentials.token or stored.token
     if token is None:
         raise HTTPException(409, "Supply a Plex token first.")
@@ -235,7 +235,9 @@ def _save_selection(
                 details=ActivityDetails(operation="updated", integration="plex"),
             ),
         )
-        return _view(_read_settings(connection), request.app.state.plex_token_override)
+        return _view(
+            read_stored_settings(connection), request.app.state.plex_token_override
+        )
 
 
 router = APIRouter(prefix="/api/v1/settings/plex")
@@ -290,7 +292,7 @@ async def start_plex_sign_in(request: Request) -> StartedSignIn:
             current.expire()
             if current.status in ("pending", "authorized"):
                 raise HTTPException(409, "A Plex sign-in attempt is already open.")
-        stored = await to_thread.run_sync(_get_settings, request)
+        stored = await to_thread.run_sync(get_stored_settings, request)
         try:
             pin = await plex.create_pin(
                 stored.client_id, transport=request.app.state.plex_transport
@@ -313,7 +315,7 @@ async def check_plex_sign_in(attempt_id: UUID, request: Request) -> SignInView:
     async with sign_in.lock:
         attempt = _require_attempt(sign_in, request, attempt_id)
         if attempt.status == "pending":
-            stored = await to_thread.run_sync(_get_settings, request)
+            stored = await to_thread.run_sync(get_stored_settings, request)
             try:
                 outcome = await plex.check_pin(
                     stored.client_id,
@@ -342,7 +344,7 @@ async def cancel_plex_sign_in(attempt_id: UUID, request: Request) -> SignInView:
 
 @router.get("")
 def get_plex_settings(request: Request) -> PlexSettingsView:
-    return _view(_get_settings(request), request.app.state.plex_token_override)
+    return _view(get_stored_settings(request), request.app.state.plex_token_override)
 
 
 @router.post("/discover")

@@ -17,6 +17,9 @@ HOME_USERS = "https://plex.tv/api/v2/home/users"
 RESOURCES = "https://clients.plex.tv/api/v2/resources"
 _PINS = "https://plex.tv/api/v2/pins"
 _PIN_AUTHORIZATION_URL = "https://app.plex.tv/auth"
+_CATALOGUE_PAGE_SIZE = 100
+_MAX_CATALOGUE_ITEMS = 100_000
+_MAX_CATALOGUE_PAGES = 2_000
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 IDENTIFIER = re.compile(r"[A-Za-z0-9._-]{1,128}")
 NUMERIC_ID = re.compile(r"[0-9]{1,20}")
@@ -55,6 +58,16 @@ class PlexDiscovery:
     home_profile_ids: tuple[str, ...] | None
     servers: tuple[PlexServer, ...]
     libraries: tuple[PlexLibrary, ...] | None
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogueItem:
+    library_id: str
+    rating_key: str
+    title: str
+    kind: Literal["film", "series"]
+    year: int | None
+    guid: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,7 +215,7 @@ class _Connection:
         unavailable: tuple[int, ...] = (),
         params: dict[str, int] | None = None,
     ) -> bytes | None:
-        _, body = await self.request(
+        _, body, _ = await self.request(
             "GET",
             url,
             token=token,
@@ -222,7 +235,7 @@ class _Connection:
         unavailable: tuple[int, ...] = (),
         success: tuple[int, ...] = (200,),
         params: dict[str, int] | None = None,
-    ) -> tuple[int, bytes | None]:
+    ) -> tuple[int, bytes | None, httpx.Headers]:
         headers = {"Accept": accept, "Accept-Encoding": "identity"}
         if token is not None:
             headers["X-Plex-Token"] = token
@@ -234,7 +247,7 @@ class _Connection:
                 ) as response,
             ):
                 if response.status_code in unavailable:
-                    return response.status_code, None
+                    return response.status_code, None, response.headers
                 if response.status_code in (401, 403):
                     raise PlexAuthenticationError(
                         "Plex denied access for the supplied credentials."
@@ -257,7 +270,7 @@ class _Connection:
                             "The Plex response exceeded the probe size limit."
                         )
                     body.extend(chunk)
-                return response.status_code, bytes(body)
+                return response.status_code, bytes(body), response.headers
         except (httpx.HTTPError, TimeoutError):
             raise PlexProbeError(
                 "Could not reach the configured Plex endpoint securely."
@@ -318,7 +331,7 @@ async def create_pin(
     if not IDENTIFIER.fullmatch(client_id):
         raise PlexProbeError("A stable Plex client identifier is required.")
     async with _http_client(client_id, transport) as client:
-        _, raw = await _Connection(client).request(
+        _, raw, _ = await _Connection(client).request(
             "POST", f"{_PINS}?strong=true", success=(200, 201)
         )
     payload = _decode_json(raw)
@@ -350,7 +363,7 @@ async def check_pin(
     if not IDENTIFIER.fullmatch(client_id) or not NUMERIC_ID.fullmatch(pin_id):
         raise PlexProbeError("A valid Plex client and PIN identifier are required.")
     async with _http_client(client_id, transport) as client:
-        status, raw = await _Connection(client).request(
+        status, raw, _ = await _Connection(client).request(
             "GET", f"{_PINS}/{pin_id}", unavailable=(403, 404, 410)
         )
     if status == 403:
@@ -421,6 +434,146 @@ def _libraries(raw: bytes | None) -> tuple[PlexLibrary, ...]:
             library_id, name, "film" if media_type == "movie" else "series"
         )
     return tuple(libraries.values())
+
+
+def _catalogue_item(raw: object, library: PlexLibrary) -> CatalogueItem:
+    media_type = "movie" if library.kind == "film" else "show"
+    if not isinstance(raw, dict) or raw.get("type") != media_type:
+        raise PlexProbeError("Plex returned an unexpected catalogue item type.")
+    rating_key = _numeric_id(raw.get("ratingKey"), "rating key")
+    title, year, guid = raw.get("title"), raw.get("year"), raw.get("guid")
+    if not isinstance(title, str) or not title.strip() or len(title) > 1024:
+        raise PlexProbeError("Plex returned an invalid catalogue title.")
+    if year is not None and (type(year) is not int or not 0 <= year <= 9999):
+        raise PlexProbeError("Plex returned an invalid catalogue year.")
+    if guid is not None and (not isinstance(guid, str) or len(guid) > 1024):
+        raise PlexProbeError("Plex returned an invalid catalogue GUID.")
+    return CatalogueItem(
+        library.id, rating_key, title, library.kind, year or None, guid or None
+    )
+
+
+def _page_position(value: object, header: str | None) -> int | None:
+    if value is not None and (type(value) is not int or value < 0):
+        raise PlexProbeError("Plex returned invalid catalogue pagination.")
+    if header is not None:
+        if not NUMERIC_ID.fullmatch(header):
+            raise PlexProbeError("Plex returned invalid catalogue pagination.")
+        header_value = int(header)
+        if value is not None and value != header_value:
+            raise PlexProbeError("Plex returned conflicting catalogue pagination.")
+        return header_value
+    return value if type(value) is int else None
+
+
+async def _read_catalogue_library(
+    connection: _Connection,
+    origin: str,
+    server_token: str,
+    library: PlexLibrary,
+    items: dict[str, CatalogueItem],
+) -> None:
+    offset = 0
+    total: int | None = None
+    for _ in range(_MAX_CATALOGUE_PAGES):
+        _, raw, headers = await connection.request(
+            "GET",
+            f"{origin}/library/sections/{library.id}/all",
+            token=server_token,
+            params={
+                "type": 1 if library.kind == "film" else 2,
+                "X-Plex-Container-Start": offset,
+                "X-Plex-Container-Size": _CATALOGUE_PAGE_SIZE,
+            },
+        )
+        container = _container(raw)
+        size = container.get("size")
+        entries = container.get("Metadata", [])
+        if (
+            type(size) is not int
+            or not isinstance(entries, list)
+            or size != len(entries)
+        ):
+            raise PlexProbeError("Plex returned an invalid catalogue page size.")
+        start = _page_position(
+            container.get("offset"), headers.get("X-Plex-Container-Start")
+        )
+        reported_total = _page_position(
+            container.get("totalSize"), headers.get("X-Plex-Container-Total-Size")
+        )
+        if (start is not None or offset) and start != offset:
+            raise PlexProbeError("Plex returned an unexpected catalogue page offset.")
+        if reported_total is not None:
+            if total is not None and reported_total != total:
+                raise PlexProbeError("The Plex library changed during catalogue sync.")
+            total = reported_total
+        next_offset = offset + size
+        if total is not None and (next_offset > total or (not size and offset < total)):
+            raise PlexProbeError("Plex returned an incomplete catalogue page.")
+        if (total is not None and total > _MAX_CATALOGUE_ITEMS) or len(
+            items
+        ) + size > _MAX_CATALOGUE_ITEMS:
+            raise PlexProbeError("The Plex catalogue exceeds the sync item limit.")
+        for entry in entries:
+            item = _catalogue_item(entry, library)
+            if item.rating_key in items:
+                raise PlexProbeError("Plex returned a duplicate catalogue rating key.")
+            items[item.rating_key] = item
+        if not size or next_offset == total:
+            return
+        if start is None and total is None and size < _CATALOGUE_PAGE_SIZE:
+            return
+        offset = next_offset
+    raise PlexProbeError("The Plex catalogue exceeds the sync page limit.")
+
+
+async def fetch_catalogue(
+    token: str,
+    client_id: str,
+    *,
+    account_profile_id: str,
+    server_id: str,
+    server_url: str,
+    library_ids: tuple[str, ...],
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[CatalogueItem, ...]:
+    if not is_token(token):
+        raise PlexAuthenticationError("The Plex account token has an invalid format.")
+    if not IDENTIFIER.fullmatch(client_id):
+        raise PlexProbeError("A stable Plex client identifier is required.")
+    origin = normalize_origin(server_url)
+    if (
+        origin is None
+        or not IDENTIFIER.fullmatch(server_id)
+        or not NUMERIC_ID.fullmatch(account_profile_id)
+        or not library_ids
+        or len(set(library_ids)) != len(library_ids)
+        or not all(NUMERIC_ID.fullmatch(library_id) for library_id in library_ids)
+    ):
+        raise PlexSelectionError("A valid Plex catalogue selection is required.")
+    items: dict[str, CatalogueItem] = {}
+    try:
+        async with asyncio.timeout(120), _http_client(client_id, transport) as client:
+            connection = _Connection(client)
+            if await connection.account_profile(token) != account_profile_id:
+                raise PlexSelectionError(
+                    "The Plex account differs from the saved selection."
+                )
+            resources = await connection.resources(token)
+            server_token = await connection.server_token(resources, server_id, origin)
+            available = _libraries(
+                await connection.get(f"{origin}/library/sections", token=server_token)
+            )
+            libraries = {library.id: library for library in available}
+            if not libraries.keys() >= set(library_ids):
+                raise PlexSelectionError("A selected Plex library is unavailable.")
+            for library_id in library_ids:
+                await _read_catalogue_library(
+                    connection, origin, server_token, libraries[library_id], items
+                )
+    except TimeoutError:
+        raise PlexProbeError("The Plex catalogue sync timed out.") from None
+    return tuple(items.values())
 
 
 async def discover(

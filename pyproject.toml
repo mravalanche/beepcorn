@@ -11,6 +11,7 @@ dependencies = [
     "anyio",
     "argon2-cffi",
     "fastapi",
+    "httpx",
     "pydantic",
     "sqlalchemy",
     "uvicorn",
@@ -23,7 +24,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "httpx",
     "pytest",
     "ruff",
 ]

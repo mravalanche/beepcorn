@@ -101,9 +101,16 @@
 - Added a manual read-only release dry-run workflow that resolves an existing semantic tag to an immutable Git archive and builds a local OCI image index for amd64 and arm64. BuildKit uses native builder stages and locked target wheels, so it can assemble both runtimes without emulation.
 - The local two-platform build passed manifest, revision, version, licence, corresponding source checksum and native dependency architecture checks. A deliberately wrong version was rejected. The native amd64 image passed the source and runtime smoke check. Ruff, Pyright and workflow syntax checks passed. No arm64 runtime, hosted workflow or publication was exercised.
 
+## Milestone 02 · 2026-12-28 · complete with mocked Plex responses
+
+- Finished the read-only CLI in `src/beepcorn/plex_probe.py` and documented it in `README.md`. It resolves the account profile, Plex Home profiles and the selected server. It checks target visibility only for the token's profile and reports an active-session count. It requires an advertised HTTPS origin and checks server identity before sending the server token. HTTPX moved from development to runtime dependencies. Its installed BSD-3-Clause notice was checked.
+- `uv run --offline --locked pytest -W error` passed 106 tests, including 25 probe cases for request methods and token scope, profile mismatch, missing or denied credentials, redirects, malformed responses and redaction. Ruff lint and formatting, Pyright and the diff check passed.
+- `uv build --offline --no-sources` produced the source distribution and wheel from a clean source copy. Ad hoc offline pip resolution lacked cached index data. An isolated runtime populated by `uv sync --locked --offline --no-dev --no-install-project` accepted the wheel and reported a missing token without network access. The wheel includes the probe, HTTPX dependency and AGPL metadata.
+- Live Plex cloud and server compatibility remain unverified. Use a dedicated profile and redacted observations to confirm real resource discovery, profile IDs, item visibility and session count. The Shield session, profile attribution and watching limits still need separate device checks.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Continue with the read-only Plex probe (02) using mock responses and typed credential scope. Keep actual Plex accounts, device operations and viewing history untouched. Verify and commit each completed hardware-free slice locally.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Complete as many ready hardware-free milestones as possible, starting with Plex onboarding and discovery (14). Verify each slice with local checks and deterministic fixtures, record the exact outstanding live checks and commit locally. Keep live credentials, devices and viewing history untouched.
 
 ## Append per session
 

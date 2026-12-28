@@ -96,6 +96,42 @@ runs only when a caller starts the stream.
 Run the fake-server checks with `uv run --locked pytest tests/test_home_assistant.py`.
 They use loopback sockets and a fixture token.
 
+## Read-only Plex probe
+
+The probe resolves a selected Plex Media Server, the profile associated with
+the supplied token, and any Plex Home profile IDs the account can list. It
+checks optional target visibility and reports how many active sessions the
+server token can observe.
+
+Provide `BEEPCORN_PLEX_TOKEN` through the process environment and reuse a
+stable `BEEPCORN_PLEX_CLIENT_ID` for this installation. Supply the server's
+machine identifier and an HTTPS connection origin advertised by Plex for
+that server. The origin uses a trusted certificate and includes the port
+when needed. The probe verifies the server identity before sending the
+server access token.
+
+```sh
+uv run --locked python -m beepcorn.plex_probe \
+  --server-url https://server.example.test:32400 \
+  --server-id example-server \
+  --profile-id 700 --target 42
+```
+
+Omit `--profile-id` and `--target` for discovery alone. A target is a
+numeric Plex rating key. Visibility is `visible`, `not_visible`,
+`profile_mismatch`, or `not_requested`. For a different profile, use that
+profile's token. The probe makes no profile switch and cannot establish which
+profile is selected on the TV.
+
+The output has only identifiers, visibility and the active-session count.
+A `null` home list or session count means the corresponding read was
+unavailable. A count of zero means the read succeeded and found no active
+sessions. Keep the probe's output local to the operator. The probe uses GET
+requests and sends credentials in headers over HTTPS. See the
+[Plex API reference](https://developer.plex.tv/pms/).
+
+Run `uv run --locked pytest tests/test_plex_probe.py` for the mocked checks.
+
 ## Cards API
 
 The protected `/api/v1/cards` collection accepts a `target` with a `kind`

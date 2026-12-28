@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from sqlite3 import Connection as SQLiteConnection
 from typing import Annotated, Literal, cast
 
@@ -31,6 +33,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from beepcorn.activity import ActivityDetails, ActivityEvent, record_activity
 from beepcorn.artwork import MAX_IMAGE_BYTES, ArtworkError, normalize_artwork
 from beepcorn.playback_policy import PlaybackOverrides
+from beepcorn.plex_settings import plex_settings
 
 Identifier = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=256)
@@ -376,11 +379,24 @@ def create_revision(
     return DesignRevision(revision=revision, design=design, printed=False)
 
 
-def save_artwork(request: Request, card_id: int, image: bytes) -> DesignRevision:
+def save_artwork(
+    request: Request, card_id: int, image: bytes, settings_revision: int | None = None
+) -> DesignRevision:
     candidate = select(
         cards.c.id, latest_revision + 1, latest_spec, literal(image, LargeBinary)
     ).where(cards.c.id == card_id)
     with request.app.state.database.begin() as connection:
+        if settings_revision is not None:
+            matched = connection.execute(
+                update(plex_settings)
+                .where(
+                    plex_settings.c.id == 1,
+                    plex_settings.c.revision == settings_revision,
+                )
+                .values(revision=settings_revision)
+            )
+            if matched.rowcount != 1:
+                raise HTTPException(409, "Plex settings changed. Choose artwork again.")
         revision = connection.execute(
             insert(designs)
             .from_select(["card_id", "revision", "spec", "artwork_png"], candidate)
@@ -394,15 +410,23 @@ def save_artwork(request: Request, card_id: int, image: bytes) -> DesignRevision
         return _read_revision(connection, card_id, revision)
 
 
-@router.post("/{card_id}/artwork", status_code=201)
-async def upload_artwork(card_id: ResourceId, request: Request) -> DesignRevision:
+@contextmanager
+def artwork_slot() -> Iterator[None]:
     try:
         _artwork_uploads.acquire_nowait()
     except WouldBlock:
         raise HTTPException(
-            status_code=429, detail="Artwork uploads are busy."
+            status_code=429, detail="Artwork requests are busy."
         ) from None
     try:
+        yield
+    finally:
+        _artwork_uploads.release()
+
+
+@router.post("/{card_id}/artwork", status_code=201)
+async def upload_artwork(card_id: ResourceId, request: Request) -> DesignRevision:
+    with artwork_slot():
         content = bytearray()
         async for chunk in request.stream():
             if len(content) + len(chunk) > MAX_IMAGE_BYTES:
@@ -415,8 +439,6 @@ async def upload_artwork(card_id: ResourceId, request: Request) -> DesignRevisio
                 status_code=422, detail="Invalid or unsupported artwork."
             ) from None
         return await to_thread.run_sync(save_artwork, request, card_id, image)
-    finally:
-        _artwork_uploads.release()
 
 
 @router.get("/{card_id}/design-revisions/{revision}/artwork", response_class=Response)
@@ -431,6 +453,10 @@ def get_artwork(
         ).scalar_one_or_none()
     if image is None:
         raise HTTPException(status_code=404, detail="Artwork not found.")
+    return artwork_response(image)
+
+
+def artwork_response(image: bytes) -> Response:
     return Response(
         image, media_type="image/png", headers={"X-Content-Type-Options": "nosniff"}
     )

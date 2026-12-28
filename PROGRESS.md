@@ -157,11 +157,16 @@
 
 - Added bounded PNG, JPEG and WebP uploads and local PNG reads by card design revision. The upload copies the current layout into a new unprinted revision and strips source metadata. Layout revisions carry artwork forward. Migration 0009 keeps image bytes in SQLite so the existing volume backup includes them.
 - Added Pillow 12.3.0 through the locked dependencies and checked its bundled MIT-CMU notice and the locked Linux amd64 and arm64 wheels. `uv run --offline --locked pytest -W error` passed 124 tests, including request protection, invalid and oversized images, and immutable snapshots across restarts. Ruff, Pyright, the offline Python build, the link checker and the diff check passed.
-- Milestone 19b remains open. Offer Plex artwork for the selected item, use the same local store and verify that a chosen image survives upstream changes and outages.
+
+## Milestone 19b · 2026-12-28 · artwork milestone complete with Plex fixtures
+
+- Added protected Plex poster listing, preview and selection for saved cards. The adapter checks the saved account and server and offers eligible Plex-local image paths as opaque IDs. Previews are temporary. Saving adds an unprinted local design revision and rejects a settings change during the fetch.
+- `uv run --offline --locked pytest -W error` passed 130 tests, including cross-origin path rejection, changed upstream choices, and local artwork reads across an outage and restart. Ruff, Pyright, the offline Python build, a local amd64 Docker build and the existing image smoke check passed.
+- Live Plex poster response compatibility and visibility remain pending. External-only poster URLs are outside the trusted server scope. Physical rendering and printing remain later milestones.
 
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Continue with Plex artwork selection (19b) using deterministic image fixtures and the local snapshot store from 19a. Record outstanding live checks and commit and push the verified slice to `origin/feature/hardware-free-milestones`.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md, ARCHITECTURE.md and design/DESIGN.md. Continue with the card designer (36). Build and verify the preset and revision flow first, then connect artwork selection and upload. Record outstanding live checks and commit and push each verified slice to `origin/feature/hardware-free-milestones`.
 
 ## Append per session
 

@@ -4,10 +4,12 @@ import asyncio
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from io import BytesIO
 from pathlib import Path
 
 import httpx
 import pytest
+from PIL import Image
 
 from beepcorn import auth, catalogue, plex_sign_in
 from beepcorn.app import create_app
@@ -44,6 +46,9 @@ class PlexFixture:
     catalogue_started: asyncio.Event | None = None
     catalogue_release: asyncio.Event | None = None
     catalogue_outage: bool = False
+    poster_version: int = 1
+    poster_png: bytes = b""
+    posters_offline: bool = False
 
     async def respond(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -130,6 +135,25 @@ class PlexFixture:
                 assert token is None
                 return httpx.Response(
                     200, text=f'<MediaContainer machineIdentifier="{SERVER_ID}"/>'
+                )
+            case "plex-server.example.test", "/library/metadata/42/posters":
+                assert token == SERVER_TOKEN
+                if self.posters_offline:
+                    return httpx.Response(503)
+                return httpx.Response(
+                    200,
+                    text=(
+                        '<MediaContainer size="1">'
+                        f'<Photo thumb="/library/metadata/42/thumb/{self.poster_version}" selected="1"/>'
+                        "</MediaContainer>"
+                    ),
+                )
+            case "plex-server.example.test", path if (
+                path == f"/library/metadata/42/thumb/{self.poster_version}"
+            ):
+                assert token == SERVER_TOKEN
+                return httpx.Response(
+                    200, content=self.poster_png, headers={"Content-Type": "image/png"}
                 )
             case "plex-server.example.test", "/library/sections":
                 assert token == SERVER_TOKEN
@@ -683,3 +707,66 @@ async def test_scheduled_catalogue_refresh_shares_lock_and_preserves_offline_sea
         advance.put_nowait(None)
         assert await ticks.get() == 60
         assert (await client.get("/api/v1/catalogue")).json() == initial
+
+
+def poster_fixture(colour: str) -> bytes:
+    output = BytesIO()
+    Image.new("RGB", (20, 30), colour).save(output, "PNG")
+    return output.getvalue()
+
+
+@pytest.mark.anyio
+async def test_selected_plex_artwork_is_local_when_upstream_changes_or_disappears(
+    tmp_path: Path,
+    plex: PlexFixture,
+) -> None:
+    plex.poster_png = poster_fixture("red")
+    async with settings_client(tmp_path, plex) as client:
+        settings = await client.put(
+            SETTINGS, json=SELECTION | {"token": ACCOUNT_TOKEN}, headers=MUTATION
+        )
+        assert settings.status_code == 200
+        created = await client.post(
+            "/api/v1/cards",
+            json={
+                "target": {
+                    "kind": "film",
+                    "title": "Fixture film",
+                    "media_key": "42",
+                    "server_id": SERVER_ID,
+                }
+            },
+            headers=MUTATION,
+        )
+        base = f"/api/v1/cards/{created.json()['id']}"
+        options = f"{base}/plex-artwork"
+        listed = await client.get(options)
+        assert listed.status_code == 200
+        (choice,) = listed.json()
+        assert choice["selected"] is True
+        assert set(choice) == {"id", "selected"}
+        option = f"{options}/{choice['id']}"
+        preview = await client.get(option)
+        assert preview.status_code == 200
+        assert preview.headers["content-type"] == "image/png"
+        count = len(plex.requests)
+        assert (await client.post(option)).status_code == 403
+        assert len(plex.requests) == count
+        selected = await client.post(option, headers=MUTATION)
+        assert selected.status_code == 201
+        assert selected.json()["revision"] == 2
+        frozen = f"{base}/design-revisions/2/artwork"
+
+        plex.poster_version = 2
+        plex.poster_png = poster_fixture("blue")
+        assert (await client.post(option, headers=MUTATION)).status_code == 404
+        (next_choice,) = (await client.get(options)).json()
+        assert next_choice["id"] != choice["id"]
+        assert (await client.get(frozen)).content == preview.content
+
+    plex.posters_offline = True
+    async with settings_client(tmp_path, plex, setup=False) as client:
+        assert (await client.get(options)).status_code == 502
+        count = len(plex.requests)
+        assert (await client.get(frozen)).content == preview.content
+        assert len(plex.requests) == count

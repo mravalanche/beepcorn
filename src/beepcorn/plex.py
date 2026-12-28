@@ -5,12 +5,17 @@ import json
 import logging
 import re
 from collections import Counter
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from hashlib import sha256
 from typing import Any, Literal
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from xml.etree import ElementTree
 
 import httpx
+
+from beepcorn.artwork import MAX_IMAGE_BYTES
 
 ACCOUNT_USER = "https://plex.tv/api/v2/user"
 HOME_USERS = "https://plex.tv/api/v2/home/users"
@@ -24,6 +29,10 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 IDENTIFIER = re.compile(r"[A-Za-z0-9._-]{1,128}")
 NUMERIC_ID = re.compile(r"[0-9]{1,20}")
 _TOKEN = re.compile(r"[!-~]{1,8192}")
+_POSTER_BUNDLE_URL = re.compile(
+    r"(?:metadata|media|upload)://posters/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,191}"
+)
+_POSTER_ID = re.compile(r"[0-9a-f]{64}")
 
 
 class PlexProbeError(RuntimeError):
@@ -36,6 +45,10 @@ class PlexAuthenticationError(PlexProbeError):
 
 class PlexSelectionError(PlexProbeError):
     """The selected Plex server or origin could not be verified."""
+
+
+class PlexPosterUnavailableError(PlexProbeError):
+    """The requested Plex poster or media item is unavailable."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +94,12 @@ class PlexPin:
 class PlexPinStatus:
     status: Literal["pending", "authorized", "denied", "expired"]
     token: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True, slots=True)
+class PlexPoster:
+    id: str
+    selected: bool
 
 
 def suppress_wire_debug() -> None:
@@ -574,6 +593,160 @@ async def fetch_catalogue(
     except TimeoutError:
         raise PlexProbeError("The Plex catalogue sync timed out.") from None
     return tuple(items.values())
+
+
+@asynccontextmanager
+async def _poster_connection(
+    token: str,
+    client_id: str,
+    account_profile_id: str,
+    server_id: str,
+    server_url: str,
+    rating_key: str,
+    transport: httpx.AsyncBaseTransport | None,
+) -> AsyncIterator[tuple[httpx.AsyncClient, _Connection, str, str]]:
+    if not is_token(token):
+        raise PlexAuthenticationError("The Plex account token has an invalid format.")
+    if not IDENTIFIER.fullmatch(client_id):
+        raise PlexProbeError("A stable Plex client identifier is required.")
+    origin = normalize_origin(server_url)
+    if (
+        origin is None
+        or not IDENTIFIER.fullmatch(server_id)
+        or not NUMERIC_ID.fullmatch(account_profile_id)
+        or not NUMERIC_ID.fullmatch(rating_key)
+    ):
+        raise PlexSelectionError("A valid Plex artwork selection is required.")
+
+    async with _http_client(client_id, transport) as client:
+        connection = _Connection(client)
+        if await connection.account_profile(token) != account_profile_id:
+            raise PlexSelectionError(
+                "The Plex account differs from the saved selection."
+            )
+        resources = await connection.resources(token)
+        server_token = await connection.server_token(resources, server_id, origin)
+        yield client, connection, origin, server_token
+
+
+def _poster_path(rating_key: str, thumb: str | None) -> str | None:
+    if thumb is None or len(thumb) > 1024 or not thumb.isascii():
+        return None
+    if any(not "!" <= char <= "~" for char in thumb) or "#" in thumb:
+        return None
+
+    item_path = f"/library/metadata/{rating_key}"
+    if re.fullmatch(rf"{item_path}/(?:thumb|poster)(?:/[0-9]{{1,20}})?", thumb):
+        return thumb
+    path, _, query = thumb.partition("?")
+    if path != f"{item_path}/file":
+        return None
+    try:
+        parameters = parse_qs(query, strict_parsing=True, max_num_fields=1)
+    except ValueError:
+        return None
+    sources = parameters.get("url", [])
+    if len(sources) != 1 or not _POSTER_BUNDLE_URL.fullmatch(sources[0]):
+        return None
+    # Rebuild the query so only a recognised Plex-local bundle URL is sent.
+    return f"{path}?{urlencode({'url': sources[0]})}"
+
+
+async def _poster_options(
+    connection: _Connection,
+    origin: str,
+    server_token: str,
+    server_id: str,
+    rating_key: str,
+) -> dict[str, tuple[PlexPoster, str]]:
+    raw = await connection.get(
+        f"{origin}/library/metadata/{rating_key}/posters",
+        token=server_token,
+        accept="application/xml",
+        unavailable=(404,),
+    )
+    if raw is None:
+        raise PlexPosterUnavailableError("Plex artwork is unavailable for this item.")
+    root = _xml(raw)
+    if root.tag != "MediaContainer":
+        raise PlexProbeError("Plex returned an invalid artwork list.")
+
+    options: dict[str, tuple[PlexPoster, str]] = {}
+    for row in root.findall("Photo"):
+        path = _poster_path(rating_key, row.get("thumb")) or _poster_path(
+            rating_key, row.get("key")
+        )
+        if path is None:
+            continue
+        poster_id = sha256(f"{server_id}\0{path}".encode()).hexdigest()
+        selected = row.get("selected") in ("1", "true")
+        if poster_id not in options or selected:
+            options[poster_id] = PlexPoster(poster_id, selected), path
+    return options
+
+
+async def fetch_posters(
+    token: str,
+    client_id: str,
+    *,
+    account_profile_id: str,
+    server_id: str,
+    server_url: str,
+    rating_key: str,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> tuple[PlexPoster, ...]:
+    async with _poster_connection(
+        token,
+        client_id,
+        account_profile_id,
+        server_id,
+        server_url,
+        rating_key,
+        transport,
+    ) as (_, connection, origin, server_token):
+        options = await _poster_options(
+            connection, origin, server_token, server_id, rating_key
+        )
+        return tuple(poster for poster, _ in options.values())
+
+
+async def fetch_poster(
+    token: str,
+    client_id: str,
+    *,
+    account_profile_id: str,
+    server_id: str,
+    server_url: str,
+    rating_key: str,
+    poster_id: str,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> bytes:
+    if not _POSTER_ID.fullmatch(poster_id):
+        raise PlexPosterUnavailableError("The selected Plex poster is unavailable.")
+    async with _poster_connection(
+        token,
+        client_id,
+        account_profile_id,
+        server_id,
+        server_url,
+        rating_key,
+        transport,
+    ) as (client, connection, origin, server_token):
+        options = await _poster_options(
+            connection, origin, server_token, server_id, rating_key
+        )
+        choice = options.get(poster_id)
+        if choice is None:
+            raise PlexPosterUnavailableError("The selected Plex poster is unavailable.")
+        raw = await _Connection(client, MAX_IMAGE_BYTES).get(
+            f"{origin}{choice[1]}",
+            token=server_token,
+            accept="image/png, image/jpeg, image/webp",
+            unavailable=(404,),
+        )
+        if not raw:
+            raise PlexPosterUnavailableError("The selected Plex poster is unavailable.")
+        return raw
 
 
 async def discover(

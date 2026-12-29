@@ -236,9 +236,14 @@
 - Updated src/beepcorn/episode_queue.py, tests/test_episode_queue.py and ARCHITECTURE.md. Also updated plex_playback.py and its tests (19 passed alongside the queue cases). Use one-item grants only with a verified autoplay constraint. Limits one and two close on manual stop, uncertainty or exhaustion. No live post-play evidence.
 - `.venv/bin/pytest -q -W error tests/test_episode_queue.py` passed (13 cases) and `.venv/bin/ruff check` passed.
 
+## Milestone 26 · simulated · 2026-12-29
+
+- Updated src/beepcorn/playback.py, tests/test_playback.py and ARCHITECTURE.md. Connected media selection to power, profile and stream checks. Changed android_tv.py to recheck before each command. Corrected import ordering and a fixture tuple annotation. Pyright and uv build --no-sources passed. Real destination ports remain pending.
+- `.venv/bin/pytest -q -W error tests/test_playback.py` passed (9 cases) and `.venv/bin/ruff check` passed.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Implement 26 with injected destination adapters and profile-scoped progress. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 27 and guard automatic continuation and delayed end actions against intervention. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

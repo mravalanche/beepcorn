@@ -30,6 +30,7 @@ async def prepare_tv(
     tv: AndroidTV,
     *,
     timeout: float = 30,
+    before_command: Callable[[], Awaitable[None]] | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> bool:
@@ -60,6 +61,10 @@ async def prepare_tv(
                 return initially_off and "wake_tv" in sent
 
             if missing and missing not in sent:
+                if before_command:
+                    await before_command()
+                    if clock() >= deadline:
+                        raise TimeoutError
                 await tv.send(missing)
                 sent.add(missing)
             else:

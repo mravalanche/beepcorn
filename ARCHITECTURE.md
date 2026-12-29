@@ -112,3 +112,9 @@ no client autoplay. The budget in the selection includes that item. Only
 Beepcorn may issue the next grant after a natural end. The simulated matrix
 for limits one and two rejects extra starts including after manual stops.
 Keep the capability disabled until the live post-play matrix above passes.
+
+`playback.play` resolves profile-scoped progress inside the dispatcher lock
+and checks the expected playback snapshot before each TV command. The
+snapshot revision describes competing playback or intervention, excluding
+the adapter's own expected power transitions. Pause, resume and restart
+require a fresh observation of the same session and budget.

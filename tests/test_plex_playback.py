@@ -31,6 +31,11 @@ class Player:
     allowed = True
     switches = 0
 
+    bounded = True
+
+    async def single_item_supported(self):
+        return self.bounded
+
     async def active_profile(self):
         return self.profile
 
@@ -119,3 +124,18 @@ def test_fail_closed_before_playback(initial, allowed, reason):
         asyncio.run(start_verified(player, REQUEST))
     assert not player.starts
     assert player.switches == int(reason == "profile_mismatch")
+
+
+@pytest.mark.parametrize(
+    ("budget", "bounded"), [(0, True), (-1, True), (1, False), (2, False)]
+)
+def test_no_uncontrolled_autoplay(budget, bounded):
+    player = Player()
+    player.bounded = bounded
+    with pytest.raises(PlaybackError, match="unbounded_queue"):
+        asyncio.run(
+            start_verified(
+                player, replace(REQUEST, selection=PlaybackSelection("film", 0, budget))
+            )
+        )
+    assert not player.starts

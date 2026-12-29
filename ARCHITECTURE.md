@@ -106,3 +106,9 @@ Read the active profile from the client, switch explicitly if needed and
 verify again. Unknown identity or a blocked switch ends the attempt. The
 adapter must recheck identity when submitting the command. Test actual
 watch history separately with a dedicated account and permission.
+
+Episode playback requires a player that can guarantee a single item with
+no client autoplay. The budget in the selection includes that item. Only
+Beepcorn may issue the next grant after a natural end. The simulated matrix
+for limits one and two rejects extra starts including after manual stops.
+Keep the capability disabled until the live post-play matrix above passes.

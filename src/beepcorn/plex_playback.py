@@ -30,6 +30,7 @@ class StreamEvidence:
 class PlexPlayer(Protocol):
     """Bound to a server and player. Reject stale state at command time."""
 
+    async def single_item_supported(self) -> bool: ...
     async def active_profile(self) -> str | None: ...
     async def switch_profile(self, profile_id: str) -> None: ...
     async def visible(self, profile_id: str, media_key: str) -> bool: ...
@@ -51,6 +52,13 @@ async def start_verified(player: PlexPlayer, request: StreamRequest) -> Observed
     ):
         raise PlaybackError("invalid_request")
     async with asyncio.timeout(15):
+        budget = request.selection.episode_budget
+        if budget is not None and (
+            type(budget) is not int
+            or budget <= 0
+            or not await player.single_item_supported()
+        ):
+            raise PlaybackError("unbounded_queue")
         if not await player.visible(request.profile_id, request.selection.media_key):
             raise PlaybackError("item_unavailable")
         active = await player.active_profile()

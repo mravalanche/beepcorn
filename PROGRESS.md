@@ -231,9 +231,14 @@
 - Updated src/beepcorn/plex_playback.py, tests/test_plex_playback.py and ARCHITECTURE.md. Checked visibility, blocked switches and selected user before start. No real profile or history touched. Live attribution and PIN handling are pending.
 - `.venv/bin/pytest -q -W error tests/test_plex_playback.py` passed (15 cases) and `.venv/bin/ruff check` passed.
 
+## Milestone 05 · simulated · 2026-12-29
+
+- Updated src/beepcorn/episode_queue.py, tests/test_episode_queue.py and ARCHITECTURE.md. Also updated plex_playback.py and its tests (19 passed alongside the queue cases). Use one-item grants only with a verified autoplay constraint. Limits one and two close on manual stop, uncertainty or exhaustion. No live post-play evidence.
+- `.venv/bin/pytest -q -W error tests/test_episode_queue.py` passed (13 cases) and `.venv/bin/ruff check` passed.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 05 and bound episode queues with post-play and manual-stop fixtures. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Implement 26 with injected destination adapters and profile-scoped progress. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

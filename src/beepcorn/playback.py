@@ -60,6 +60,7 @@ async def play(
     request_id: str,
     policy: PlaybackPolicy,
     *,
+    after_key: str | None = None,
     choose: Callable[[tuple[str, ...]], str] = random.choice,
 ) -> PlaybackResult:
     """Called inside the dispatcher lock. Never retry ambiguous commands."""
@@ -94,10 +95,12 @@ async def play(
             selection = select_film(items[0], policy, intent.card.overrides)
         else:
             if intent.action == "next_episode" and current:
+                after_key = current.media_key
+            if after_key is not None:
                 keys = [item.media_key for item in items]
-                if current.media_key not in keys:
+                if after_key not in keys:
                     raise PlaybackError("session_mismatch")
-                items = items[keys.index(current.media_key) + 1 :]
+                items = items[keys.index(after_key) + 1 :]
             selection = select_episode(
                 items, policy, intent.card.overrides, choose=choose
             )

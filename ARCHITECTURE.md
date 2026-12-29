@@ -118,3 +118,10 @@ and checks the expected playback snapshot before each TV command. The
 snapshot revision describes competing playback or intervention, excluding
 the adapter's own expected power transitions. Pause, resume and restart
 require a fresh observation of the same session and budget.
+
+`playback_session.SessionOwner` tracks verified sessions in memory. A
+natural end must follow the owned stream immediately with an idle revision.
+Manual stops and uncertain ends revoke ownership. The adapter must advance
+the revision on intervention and recheck it when applying an end action.
+Call `cancel()` on loss of state or a new start. Never restore timers after
+a restart. A delayed off is eligible only after an explicit TV wake.

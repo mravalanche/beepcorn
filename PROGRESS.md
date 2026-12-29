@@ -241,9 +241,14 @@
 - Updated src/beepcorn/playback.py, tests/test_playback.py and ARCHITECTURE.md. Connected media selection to power, profile and stream checks. Changed android_tv.py to recheck before each command. Corrected import ordering and a fixture tuple annotation. Pyright and uv build --no-sources passed. Real destination ports remain pending.
 - `.venv/bin/pytest -q -W error tests/test_playback.py` passed (9 cases) and `.venv/bin/ruff check` passed.
 
+## Milestone 27 · simulated · 2026-12-29
+
+- Updated src/beepcorn/playback_session.py, tests/test_playback_session.py and ARCHITECTURE.md. Added continuation after a given key in playback.py. Real idle transitions and cancellation on the Shield remain open. Backend suite passed (242 tests), as did format, Pyright and build after correcting fixture literal types.
+- `.venv/bin/pytest -q -W error tests/test_playback_session.py` passed (9 cases) and `.venv/bin/ruff check` passed.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 27 and guard automatic continuation and delayed end actions against intervention. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 08 with one repeatable command from simulated tap through completion. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

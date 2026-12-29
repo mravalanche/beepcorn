@@ -221,9 +221,14 @@
 - Backend checks for this and following entries are `uv run --locked pytest -q -W error`, `uv run --locked ruff check`, `uv run --locked ruff format --check`, `uvx --offline --from pyright==1.1.408 pyright --pythonpath "$PWD/.venv/bin/python" src tests` and `uv build --no-sources`. All passed (192 tests). Initial sandboxed uv cache access and Pyright import discovery failed and passed with approved execution.
 - Work in order through 03 (direct stream verification), 04 (profile selection), 05 (bounded queue), 26 (orchestration), 27 (ownership), 08 (combined probe), 28 (shared pipeline) and 38 (settings and controls).
 
+## Milestone 03 · simulated · 2026-12-29
+
+- Updated src/beepcorn/plex_playback.py, tests/test_plex_playback.py and ARCHITECTURE.md. Verified an awake player against fresh server evidence. Live correlation and account attribution remain open. Moved a fixture default after Ruff flagged it.
+- `.venv/bin/pytest -q -W error tests/test_plex_playback.py` passed (10 cases) and `.venv/bin/ruff check` passed.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Implement 03 with an awake player fixture and matching server observation. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 04 and reject ambiguous or unavailable profiles before starting playback. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

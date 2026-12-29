@@ -145,3 +145,8 @@ Protected `POST /api/v1/play` takes `reader_id` and `card_id`. A `confirm`
 outcome includes a one-use `confirmation` UUID. Send it with the same IDs
 only after explicit approval. Physical taps and browser actions cannot confirm
 each other. Activity correlates requests and outcomes without recording tag IDs.
+
+Protected `GET` and `PUT /api/v1/settings/playback` read and replace the
+global defaults. Migration 0012 stores a validated preferences document.
+Saving replaces outstanding switch confirmations and revokes automatic
+continuation and end actions. The destination locks remain in place.

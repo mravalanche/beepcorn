@@ -20,6 +20,7 @@ from beepcorn import (
     pairing,
     pairing_api,
     playback_api,
+    playback_settings,
     plex_settings,
     print_pdf,
     print_queue,
@@ -88,6 +89,9 @@ def create_app(
     )
     app.include_router(pairing_api.router, dependencies=[Depends(auth.require_access)])
     app.include_router(playback_api.router, dependencies=[Depends(auth.require_access)])
+    app.include_router(
+        playback_settings.router, dependencies=[Depends(auth.require_access)]
+    )
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
     app.include_router(print_pdf.router, dependencies=[Depends(auth.require_access)])
     app.include_router(print_queue.router, dependencies=[Depends(auth.require_access)])

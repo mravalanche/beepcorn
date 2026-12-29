@@ -120,6 +120,19 @@ class ScanDispatcher:
         self._held_tags: dict[str, tuple[str, str]] = {}
         self._pending: dict[str, _Confirmation] = {}
 
+    def configure(
+        self,
+        policy: PlaybackPolicy,
+        same_card: SameCardActions,
+        confirmation_seconds: int,
+    ):
+        if confirmation_seconds <= 0:
+            raise ValueError("Invalid confirmation window.")
+        self._policy = policy
+        self._same_card = same_card
+        self._confirmation_seconds = confirmation_seconds
+        self._pending.clear()
+
     def lock(self, destination_id: str) -> asyncio.Lock:
         return self._locks.setdefault(destination_id, asyncio.Lock())
 
@@ -179,8 +192,8 @@ class ScanDispatcher:
                 del self._pending[scan.destination_id]
             return DispatchResult("unknown_tag")
 
-        pending = self._pending.pop(scan.destination_id, None)
         snapshot = await observe(scan.destination_id)
+        pending = self._pending.pop(scan.destination_id, None)
         if not snapshot.available:
             return DispatchResult("unavailable")
         if confirmation is not None and (

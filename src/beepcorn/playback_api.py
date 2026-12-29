@@ -20,13 +20,15 @@ from beepcorn.activity import (
 from beepcorn.cards import bindings, cards
 from beepcorn.pairing import Pairing
 from beepcorn.playback import Destination, SeriesExhausted, play
-from beepcorn.playback_policy import PlaybackOverrides, PlaybackPolicy
-from beepcorn.playback_session import EndPolicy, EndPort, SessionOwner
+from beepcorn.playback_policy import PlaybackOverrides
+from beepcorn.playback_session import EndPort, SessionOwner
+from beepcorn.playback_settings import Preferences, load
 from beepcorn.plex_playback import PlaybackError
 from beepcorn.readers import ReaderView, readers
 from beepcorn.scan_dispatcher import (
     DestinationSnapshot,
     PlaybackIntent,
+    SameCardActions,
     ScanCard,
     ScanDispatcher,
     TagScan,
@@ -74,10 +76,19 @@ class Pipeline:
         self.pairing = pairing
         self.ports = ports
         self.feedback = feedback
-        self.policy = PlaybackPolicy()
-        self.end = EndPolicy()
-        self.dispatcher = ScanDispatcher(policy=self.policy)
+        self.dispatcher = ScanDispatcher()
         self.owners: dict[str, SessionOwner] = {}
+        self.configure(load(engine))
+
+    def configure(self, preferences: Preferences):
+        self.preferences = preferences
+        self.dispatcher.configure(
+            preferences.policy,
+            SameCardActions(preferences.film_rescan, preferences.series_rescan),
+            preferences.confirmation_seconds,
+        )
+        for owner in self.owners.values():
+            owner.cancel()
 
     async def scan(self, payload: object) -> Outcome:
         event = parse_tag_event(payload)
@@ -160,7 +171,7 @@ class Pipeline:
                 )
 
         async def cue(value: Cue):
-            if self.feedback and tag:
+            if self.feedback and tag and self.preferences.feedback:
                 try:
                     async with asyncio.timeout(2):
                         await self.feedback(reader.ha_device_id, value)
@@ -208,8 +219,13 @@ class Pipeline:
             if intent.action in ("start", "switch", "next_episode"):
                 owner.cancel()
             try:
-                result = await play(port, intent, str(request_id), self.policy)
-                owner.accept(intent, result, await observe(key), self.end)
+                prefs = self.preferences
+                result = await play(port, intent, str(request_id), prefs.policy)
+                observed = await observe(key)
+                if prefs is self.preferences:
+                    owner.accept(intent, result, observed, prefs.end)
+                elif observed != DestinationSnapshot(result.revision, result.session):
+                    raise PlaybackError("session_mismatch")
             except BaseException:
                 owner.cancel()
                 raise
@@ -295,7 +311,11 @@ class Pipeline:
             record("playback_request", "pending")
             try:
                 result = await play(
-                    port, intent, str(request_id), self.policy, after_key=after_key
+                    port,
+                    intent,
+                    str(request_id),
+                    self.preferences.policy,
+                    after_key=after_key,
                 )
                 if await port.snapshot() != DestinationSnapshot(
                     result.revision, result.session

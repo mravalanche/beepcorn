@@ -256,9 +256,14 @@
 - Independent QA found stale revision, configuration and continuation races. Rechecked ownership, bindings and cancellation, passed expected state into profile selection, logged continuations and handled early exhaustion. Corrected lint findings. Backend checks from 07 passed (257 tests). Actual device subscriptions, cues, session correlation and timing remain pending.
 - Split 38 into 38a (persisted defaults and live policy application), 38b (settings, per-card preferences and Play on… controls) and 38c (browser and combined journey verification).
 
+## Milestone 38a · saved defaults · 2026-12-29
+
+- Added playback_settings.py, migration 0012 and tests/test_playback_settings.py. Updated app.py, playback_api.py, scan_dispatcher.py and ARCHITECTURE.md. A settings save clears confirmations and cancels automatic actions without replacing locks. Applied global defaults, independent rescans, feedback preference and card overrides. The confirmation range is 1–300 seconds and end delay is 0–86400 seconds.
+- `uv run --locked pytest -q -W error tests/test_playback_settings.py tests/test_db.py` passed 15 cases including restart and invalid values. `.venv/bin/ruff check` passed after import cleanup. Device behaviour remains simulated.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Implement 38a. Validate global settings and apply changes without replacing destination locks. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Read design/DESIGN.md and implement 38b in Settings, Cards and the card designer. Cover defaults, overrides, reader choice, explicit confirmation and recovery. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -17,6 +17,8 @@ from beepcorn import (
     cards,
     catalogue,
     home_assistant_settings,
+    pairing,
+    pairing_api,
     plex_settings,
     print_pdf,
     print_queue,
@@ -30,7 +32,10 @@ from beepcorn.plex_sign_in import PlexSignIn
 
 
 def create_app(
-    data_dir: Path | None = None, *, plex_transport: AsyncBaseTransport | None = None
+    data_dir: Path | None = None,
+    *,
+    plex_transport: AsyncBaseTransport | None = None,
+    pairing_ports: Mapping[str, pairing.ReaderPort] | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -45,6 +50,7 @@ def create_app(
         try:
             migrate_database(engine)
             app.state.database = engine
+            app.state.pairing = pairing.Pairing(engine, pairing_ports or {})
             refresher = catalogue.CatalogueRefresher(
                 engine, app.state.plex_token_override, plex_transport
             )
@@ -71,6 +77,7 @@ def create_app(
     app.include_router(
         plex_settings.router, dependencies=[Depends(auth.require_access)]
     )
+    app.include_router(pairing_api.router, dependencies=[Depends(auth.require_access)])
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
     app.include_router(print_pdf.router, dependencies=[Depends(auth.require_access)])
     app.include_router(print_queue.router, dependencies=[Depends(auth.require_access)])

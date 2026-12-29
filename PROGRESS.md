@@ -201,9 +201,16 @@
 - Added `src/beepcorn/tag_events.py` and `tests/test_tag_events.py`. Parse direct and wrapped Home Assistant events using device and tag IDs. Require a positive removal observation after presentation or disconnect, even if the ID changes. No hardware UID fallback or timer-based guesses.
 - `.venv/bin/pytest -q -W error tests/test_tag_events.py` passed 27 cases and targeted Ruff checks passed. The isolated type check could not discover pytest in the sandbox. Full backend checks follow with 22. Live Apollo held, lift and retap capture remains pending.
 
+## Milestones 22 and 23 · 2026-12-29 · pairing service verified with injected readers
+
+- Added migration 0011, tag bindings and independent `paired` filtering in cards.py. Added pairing.py, pairing_api.py, app.py wiring and tests/test_pairing.py. A single-process service reserves a reader and one to 100 distinct cards. Chose a five-minute deadline per card. Only verified bindings survive restart. Sessions and write commands are never replayed.
+- Generated a fresh UUID URL for each attempt. A writer reports a result for one session version. Phone verification requires removal and a matching return scan. Known bindings require explicit confirmation and change in the same transaction as the new binding and activity record. More than one tag can refer to a card, but each tag has one owner.
+- Review prompted extra checks for expiry during preflight, deleted owners, duplicate or cross-reader replacement of reserved cards, programming-only playback suppression and transaction rollback. Browser requests cannot inject scans or writes. No live port is registered. Milestone 10 and live parts of 09 and 23 still need hardware.
+- Ran `uv run --offline --locked pytest -W error -q` (181 passed), `uv run --offline --locked ruff check`, `uv run --offline --locked ruff format --check`, `uvx --offline --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests` and `uv build --offline --no-sources`. All passed, including event fixture typing. Updated docs/api.md. Next is 37.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take only the fixture-based part of milestone 09. Normalise simulated Home Assistant tag events and test held, repeated and disconnected sequences without live devices. Leave Apollo event capture and physical removal detection explicitly pending. Update the handover with the results.
+Read AGENTS.md and PROGRESS.md. Finish milestone 37 with the fixture-driven wizard, keeping unverified reader capabilities disabled. Check both themes and viewport sizes and document the physical tests still needed.
 
 ## Append per session
 

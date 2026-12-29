@@ -88,9 +88,11 @@ up to 1,024 characters. GET lists cards by ID with `limit` and `offset`, or
 reads one at `/api/v1/cards/{card_id}`. List filters apply before pagination.
 Use `q` for a case-insensitive title substring, `kind` for film or series, and
 `printed=true` or `printed=false` to filter the current design's print state.
+Use `paired=true` or `paired=false` to filter by whether the card has at
+least one verified tag. The `paired` field is independent of design revisions.
 PATCH at the individual route replaces `playback_overrides`. Pass null or
 an empty overrides object to inherit defaults. DELETE removes the card and
-its design and print records.
+its design, print and tag binding records.
 
 Design history is available under `/api/v1/cards/{card_id}/design-revisions`.
 POST there appends a revision specifying the `template` preset,
@@ -168,6 +170,33 @@ Deleting a card removes its queued copies.
 POST `cards` and a boolean `printed` to `/api/v1/print/printed` to update
 one to 100 references in a single transaction. The server returns 204 on
 success. A missing revision returns 404 and leaves all statuses unchanged.
+
+## Pairing sessions
+
+GET `/api/v1/pairing/readers` lists programming and dual-role readers with
+their saved `id`, `name` and available `methods`. The shipped application
+returns empty method lists until a hardware adapter is available. The
+following workflow is tested with injected reader fixtures.
+
+- POST `/api/v1/pairing/sessions` with a saved `reader_id`, an ordered
+  `card_ids` array of one to 100 distinct card IDs and an advertised
+  `method` (`writer` or `phone`). Success returns 201 and the session.
+  A missing reader or card returns 404. An unavailable method, busy
+  reader, held tag or reserved card returns 409.
+- GET `/api/v1/pairing/sessions/{id}` for the latest `version`, `status`
+  and number of `completed` cards. Start at `present`. A known tag needs
+  `confirm` and shows `replace_title`. Only the `phone` step exposes a
+  `tag_url`. A writer waits in `verify`. After readback, `remove` waits
+  for a lift before the next card. The final successful step is `complete`.
+- POST to that session URL with `/confirm`, `/retry` or `/cancel` appended.
+  Send the current version, for example `{"version":2}`. Retry a `mismatch`
+  after lifting the tag. On 409, fetch the current session before acting.
+  The browser cannot submit tag IDs, reader events or verification results.
+- Each session reserves its reader and cards. The five-minute timeout
+  restarts after each verified card. Polling does not extend it. States
+  `cancelled`, `expired`, `disconnected` and `failed` end the session.
+  A restart discards sessions. If a session returns 404, check the saved
+  cards before starting another batch. Earlier verified bindings persist.
 
 ## Reader and destination configuration
 

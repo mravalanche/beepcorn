@@ -102,6 +102,7 @@ class CardView(BaseModel):
     target: MediaTarget
     playback_overrides: PlaybackOverrides
     current_design: DesignRevision
+    paired: bool = False
 
 
 metadata = MetaData()
@@ -116,6 +117,15 @@ cards = Table(
     Column("playback_overrides", JSON, nullable=False),
     sqlite_autoincrement=True,
 )
+bindings = Table(
+    "tag_binding",
+    metadata,
+    Column("tag_id", Text, primary_key=True),
+    Column(
+        "card_id", Integer, ForeignKey("card.id", ondelete="CASCADE"), nullable=False
+    ),
+)
+has_binding = select(bindings.c.tag_id).where(bindings.c.card_id == cards.c.id).exists()
 designs = Table(
     "card_design_revision",
     metadata,
@@ -170,7 +180,12 @@ latest_spec = (
     .scalar_subquery()
 )
 card_query = select(
-    cards, designs.c.revision, designs.c.spec, printed, has_artwork
+    cards,
+    designs.c.revision,
+    designs.c.spec,
+    printed,
+    has_artwork,
+    has_binding.label("paired"),
 ).select_from(
     cards.join(
         designs,
@@ -199,6 +214,7 @@ def _card_view(row: RowMapping) -> CardView:
         ),
         playback_overrides=PlaybackOverrides.model_validate(row["playback_overrides"]),
         current_design=_design_revision(row),
+        paired=row["paired"],
     )
 
 
@@ -277,11 +293,14 @@ def list_cards(
     q: Annotated[str, Query(max_length=200)] = "",
     kind: Literal["film", "series"] | None = None,
     printed: bool | None = None,
+    paired: bool | None = None,
 ) -> list[CardView]:
     statement = card_query
     query = q.strip().casefold()
     if kind is not None:
         statement = statement.where(cards.c.kind == kind)
+    if paired is not None:
+        statement = statement.where(has_binding == paired)
     if printed is not None:
         statement = statement.where(print_states.c.card_id.is_not(None) == printed)
     with request.app.state.database.connect() as connection:

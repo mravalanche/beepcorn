@@ -189,6 +189,18 @@
 - Repeated the Python checks above (139 passed, Ruff, Pyright and both builds passed). `npm test --prefix frontend` passed 62 tests. `npm run build --prefix frontend` and `npm run build-storybook --prefix frontend` passed with a large Storybook chunk warning. Offline Playwright `npm run test:visual -- --reporter=list --output=/tmp/results` passed all 20 Chromium cases at 390 and 1440 px in both themes. `docker build -q -t beepcorn:print-check .` and `bash scripts/smoke-image.sh beepcorn:print-check` passed locally, including a branded PDF with both fonts.
 - Pending hardware checks are a 100% calibration print with both rulers measured and a real insert checked for size and seal clearance. Pairing before and after printing needs a reader and the later pairing workflow. No live Plex, Home Assistant or device calls were made.
 
+## Pairing implementation slices
+
+1. 09 — normalise fixture tag reports and guard against ambiguous repeats, reconnects and held scans.
+2. 22 — enforce exclusive reader and card leases, timeout, cancellation and playback suppression. Persist verified bindings only.
+3. 23 — exercise writer and phone paths with test adapters, including mismatch, replacement confirmation and ordered advancement.
+4. 37 — connect an accessible wizard to the protected API, test both themes and screen widths with fixtures, and document hardware limits.
+
+## Milestone 09 · 2026-12-29 · event fixtures complete
+
+- Added `src/beepcorn/tag_events.py` and `tests/test_tag_events.py`. Parse direct and wrapped Home Assistant events using device and tag IDs. Require a positive removal observation after presentation or disconnect, even if the ID changes. No hardware UID fallback or timer-based guesses.
+- `.venv/bin/pytest -q -W error tests/test_tag_events.py` passed 27 cases and targeted Ruff checks passed. The isolated type check could not discover pytest in the sandbox. Full backend checks follow with 22. Live Apollo held, lift and retap capture remains pending.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take only the fixture-based part of milestone 09. Normalise simulated Home Assistant tag events and test held, repeated and disconnected sequences without live devices. Leave Apollo event capture and physical removal detection explicitly pending. Update the handover with the results.

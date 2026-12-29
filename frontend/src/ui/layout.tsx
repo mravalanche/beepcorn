@@ -103,7 +103,8 @@ export function ActivityList({ label = "Activity entries", children }: {
   return <ol className="ui-activity-list" role="list" aria-label={label}>{children}</ol>;
 }
 
-export function PrintWorkspace({ settings, preview, ...heading }: PageHeaderProps & {
+export function PrintWorkspace({ queue, settings, preview, ...heading }: PageHeaderProps & {
+  queue?: ReactNode;
   settings: ReactNode;
   preview: ReactNode;
 }) {
@@ -111,6 +112,7 @@ export function PrintWorkspace({ settings, preview, ...heading }: PageHeaderProp
   const previewId = useId();
   return (
     <Page {...heading}>
+      {queue}
       <div className="ui-workspace">
         <section aria-labelledby={settingsId} className="ui-panel">
           <h2 id={settingsId}>Sheet settings</h2>

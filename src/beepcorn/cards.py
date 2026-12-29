@@ -473,29 +473,35 @@ def set_print_state(
     card_id: ResourceId, revision: ResourceId, state: PrintState, request: Request
 ) -> DesignRevision:
     with request.app.state.database.begin() as connection:
-        if state.printed:
-            candidate = select(designs.c.card_id, designs.c.revision).where(
-                designs.c.card_id == card_id, designs.c.revision == revision
+        return update_print_state(connection, card_id, revision, state.printed)
+
+
+def update_print_state(
+    connection: Connection, card_id: int, revision: int, is_printed: bool
+) -> DesignRevision:
+    if is_printed:
+        candidate = select(designs.c.card_id, designs.c.revision).where(
+            designs.c.card_id == card_id, designs.c.revision == revision
+        )
+        changed = connection.execute(
+            sqlite_insert(print_states)
+            .from_select(["card_id", "revision"], candidate)
+            .on_conflict_do_nothing()
+        )
+    else:
+        changed = connection.execute(
+            delete(print_states).where(
+                print_states.c.card_id == card_id,
+                print_states.c.revision == revision,
             )
-            changed = connection.execute(
-                sqlite_insert(print_states)
-                .from_select(["card_id", "revision"], candidate)
-                .on_conflict_do_nothing()
-            )
-        else:
-            changed = connection.execute(
-                delete(print_states).where(
-                    print_states.c.card_id == card_id,
-                    print_states.c.revision == revision,
-                )
-            )
-        result = _read_revision(connection, card_id, revision)
-        if changed.rowcount:
-            _record_card_edit(
-                connection,
-                card_id,
-                ActivityDetails(
-                    operation="print_marked" if state.printed else "print_cleared"
-                ),
-            )
-        return result
+        )
+    result = _read_revision(connection, card_id, revision)
+    if changed.rowcount:
+        _record_card_edit(
+            connection,
+            card_id,
+            ActivityDetails(
+                operation="print_marked" if is_printed else "print_cleared"
+            ),
+        )
+    return result

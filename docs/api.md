@@ -153,6 +153,22 @@ rulers on the selected paper. Each paper dimension must be at least 120 mm.
 The rulers meet 10 mm from the left and 15 mm from the top, independently
 of card offsets. Check that the viewer prints at actual size.
 
+POST the same body as a PDF export to `/api/v1/print/preview` for the
+paper dimensions, capacity (`count`), rotation, occupied first-sheet slots
+and cut marks per slot. Coordinates are in millimetres from the top left.
+Reuse the slots on subsequent pages. Preview calculates geometry only.
+
+GET `/api/v1/print/queue` for the shared queue. PUT replaces it atomically
+using the PDF body with a required `sheet` and an additional `unit` value of
+`mm` or `in`. The unit controls display. Measurements always use millimetres.
+An empty `cards` array clears the queue. Both responses include an ordered
+`items` array with title, kind, design, artwork availability and print state.
+Deleting a card removes its queued copies.
+
+POST `cards` and a boolean `printed` to `/api/v1/print/printed` to update
+one to 100 references in a single transaction. The server returns 204 on
+success. A missing revision returns 404 and leaves all statuses unchanged.
+
 ## Reader and destination configuration
 
 Use GET to list and POST to create resources at the protected

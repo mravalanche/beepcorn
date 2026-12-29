@@ -180,7 +180,7 @@ def _draw_card(
     if branded:
         mark_size = min(_points(8.8), width / 6, footer - inset)
         canvas.drawImage(
-            str(_ASSETS / "brand-mark.png"),
+            ImageReader(str(_ASSETS / "brand-mark.png")),
             inset,
             (footer - mark_size) / 2,
             mark_size,

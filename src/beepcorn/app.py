@@ -19,6 +19,7 @@ from beepcorn import (
     home_assistant_settings,
     plex_settings,
     print_pdf,
+    print_queue,
     readers,
     settings,
 )
@@ -72,6 +73,7 @@ def create_app(
     )
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
     app.include_router(print_pdf.router, dependencies=[Depends(auth.require_access)])
+    app.include_router(print_queue.router, dependencies=[Depends(auth.require_access)])
     app.include_router(card_artwork.router, dependencies=[Depends(auth.require_access)])
     app.include_router(catalogue.router, dependencies=[Depends(auth.require_access)])
     app.include_router(readers.router, dependencies=[Depends(auth.require_access)])

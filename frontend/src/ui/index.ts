@@ -5,3 +5,4 @@ export * from "./composites";
 export * from "./card-design-preview";
 export * from "./layout";
 export * from "./primitives";
+export * from "./sheet-preview";

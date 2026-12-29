@@ -25,6 +25,18 @@ Open a saved card by its title in **Cards**. Choose a template, artwork crop and
 
 In **Artwork**, choose **Load Plex posters** or pick a PNG, JPEG or WebP file. The browser previews your choice. **Save artwork** stores the image in its own revision using the saved layout. You can cancel the preview or keep editing your draft layout. Saved artwork appears on Cards and stays available when Plex is offline.
 
+## Print card inserts
+
+Open **Print**, search for a card and choose **Add card**. Use **Design revision** to reprint an earlier version. Add it again for a second copy. Each entry keeps the design revision you picked, even if you edit the card later. Choose **Save queue and settings** before leaving the page to keep the batch on this Beepcorn server. Everyone using the server shares the saved queue.
+
+Measure the **insert** separately from the pouch. The default 58 × 87 mm insert is intended for a 65 × 95 mm pouch. Check the seal allowance with the pouch maker. With 5 mm margins and 2 mm gaps, nine inserts fit on A4 or US Letter. Use **Best fit** to try both paper orientations, or choose one yourself. Rotation can fit more cards without shrinking them.
+
+Check each sheet in the preview. **Download PDF** uses your current choices, including unsaved edits. Check the final title wrapping and colours in the PDF. The bundled fonts cover Latin text and unsupported characters appear as question marks. Print single-sided at **actual size (100%)** with page scaling off.
+
+For a test sheet, choose **Download calibration PDF**. Both rulers should measure 100 mm. If the length is wrong, check the paper size and print scaling first. The rulers should meet 10 mm from the left and 15 mm from the top. If they meet 12 mm from the left, for example, enter −2 mm in **Shift right**. Use **Shift down** to correct the vertical position. Negative values move inserts left or up.
+
+After printing, choose **Mark printed** for one revision or **Mark all printed** for the batch. All copies of the same revision share that status. Downloading, clearing the queue and reprinting leave it unchanged. You can clear the status if needed. Printing works independently of tag pairing.
+
 ## Connect Home Assistant
 
 Open **Settings → Home Assistant**, enter the base URL and access token, and choose **Save connection settings**. Use HTTPS with a trusted certificate. With an HTTP base URL, the WebSocket sends the token without transport encryption.

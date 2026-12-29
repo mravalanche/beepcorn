@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from anyio import CapacityLimiter, WouldBlock, to_thread
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 from sqlalchemy import Connection, func, select
 
 from beepcorn import cards
@@ -20,9 +20,21 @@ from beepcorn.sheet_geometry import (
 
 router = APIRouter(prefix="/api/v1/print")
 Id = Annotated[int, Field(strict=True, ge=1, le=cards.MAX_SQLITE_INTEGER)]
-Length = Annotated[Decimal, Field(ge=0, le=2000, decimal_places=7)]
-PositiveLength = Annotated[Decimal, Field(gt=0, le=2000, decimal_places=7)]
-Offset = Annotated[Decimal, Field(ge=-50, le=50, decimal_places=7)]
+Length = Annotated[
+    Decimal,
+    PlainSerializer(float, return_type=float, when_used="json"),
+    Field(ge=0, le=2000, decimal_places=7),
+]
+PositiveLength = Annotated[
+    Decimal,
+    PlainSerializer(float, return_type=float, when_used="json"),
+    Field(gt=0, le=2000, decimal_places=7),
+]
+Offset = Annotated[
+    Decimal,
+    PlainSerializer(float, return_type=float, when_used="json"),
+    Field(ge=-50, le=50, decimal_places=7),
+]
 _MAX_ARTWORK_TOTAL = 48 * 1024 * 1024
 _exports = CapacityLimiter(1)
 

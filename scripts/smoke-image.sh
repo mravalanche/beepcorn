@@ -54,6 +54,19 @@ with client.open(base_url + "/") as response:
 with client.open(base_url + script[1]) as response:
     assert response.read(), "The built JavaScript could not be served"
 
+with client.open(base_url + "/print") as response:
+    assert response.read().decode() == html
+
+from beepcorn.cards import DesignSpec
+from beepcorn.pdf_render import PrintableCard, render_pdf
+from beepcorn.sheet_geometry import Size, layout_sheet
+
+cards = [
+    PrintableCard("Orbit", "film", DesignSpec(template="branded", font=font), None)
+    for font in ("fredoka", "dm-sans")
+]
+assert render_pdf(cards, layout_sheet(Size(58, 87))).startswith(b"%PDF-")
+
 with client.open(base_url + "/license") as response:
     license_text = response.read()
     assert b"GNU AFFERO GENERAL PUBLIC LICENSE" in license_text
@@ -69,6 +82,8 @@ with tarfile.open(fileobj=source, mode="r:gz") as archive:
         "docs/using-beepcorn.md", "docs/plex-setup.png",
         "frontend/package-lock.json", "frontend/src/main.tsx",
         "src/beepcorn/app.py", "src/beepcorn/migrations/env.py",
+        "scripts/prepare-print-fonts.py", "frontend/src/ui/brand-mark.svg",
+        "src/beepcorn/fonts/LICENSE-dm-sans.txt", "src/beepcorn/fonts/LICENSE-fredoka.txt",
     }
     missing = {name for name in expected if PurePosixPath(name) not in files}
     assert not missing, f"Missing source files: {sorted(missing)}"
@@ -87,5 +102,5 @@ with tarfile.open(fileobj=source, mode="r:gz") as archive:
     archived_license = archive.extractfile(files[PurePosixPath("LICENSE")])
     assert archived_license is not None and archived_license.read() == license_text
 
-print("Image smoke passed: non-root, health, SPA, licence and public source archive.")
+print("Image smoke passed: non-root, health, SPA, PDF, licence and public source archive.")
 PY

@@ -181,14 +181,17 @@
 - Tests in test_cards.py and test_pdf_render.py measure PDF operators for size, placement, rotation, marks, crop, pagination and calibration. A prior revision reprints byte-for-byte after new artwork and restart. Unsupported Latin-subset glyphs use a question mark. Physical printer alignment remains unverified.
 - Ran `uv run --offline --locked pytest -W error -q` (137 passed), Ruff check and format --check, `uvx --offline --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests` and `uv build --offline --no-sources`. The pinned Pyright needed an initial download. Fixed import order, exception type and two typing failures. Checked the wheel for fonts, notices and brand mark.
 
-## Milestone 42 · implementation slices
+## Milestone 42 · 2026-12-29 · print workspace complete with local fixtures
 
-1. Persist ordered revision references and sheet preferences. Share PDF coordinates with preview and update revision print state atomically.
-2. Connect Print to those APIs, check keyboard and small-screen behaviour with fixtures, and update the user guide.
+- Added migration 0010 and the protected shared queue, sheet preview and atomic print status routes in `print_queue.py`, `print_pdf.py`, `app.py` and `cards.py`. The queue stores ordered revision references, including duplicates, and preferences. Card deletion cascades to its entries. `pdf_render.py` now reads the brand mark by content for stable PDF resources.
+- Connected `frontend/src/print/`, `main.tsx`, `api.ts` and shared UI components. Explicit saves persist across browsers. Downloads use current edits and do not mark revisions printed. Preview shares PDF placement and cut geometry. Check the PDF for final colours and title wrapping. Updated README, docs/api.md, docs/using-beepcorn.md and scripts/smoke-image.sh.
+- Independent review prompted historical revision selection, rejecting clipped non-empty queue saves and path-independent brand rendering. Added coverage in tests/test_cards.py, PrintPage.test.tsx and frontend/visual/print.pw.ts. A preview name error after validation refactoring was caught and fixed. The original Playwright output directory was unwritable, so the container used a read-only checkout and temporary reports.
+- Repeated the Python checks above (139 passed, Ruff, Pyright and both builds passed). `npm test --prefix frontend` passed 62 tests. `npm run build --prefix frontend` and `npm run build-storybook --prefix frontend` passed with a large Storybook chunk warning. Offline Playwright `npm run test:visual -- --reporter=list --output=/tmp/results` passed all 20 Chromium cases at 390 and 1440 px in both themes. `docker build -q -t beepcorn:print-check .` and `bash scripts/smoke-image.sh beepcorn:print-check` passed locally, including a branded PDF with both fonts.
+- Pending hardware checks are a 100% calibration print with both rulers measured and a real insert checked for size and seal clearance. Pairing before and after printing needs a reader and the later pairing workflow. No live Plex, Home Assistant or device calls were made.
 
 ## Next prompt
 
-Read AGENTS.md and PROGRESS.md. Complete milestone 42 with local fixtures, checking preview against exported PDF coordinates and independent print state. Leave physical printer checks pending.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take only the fixture-based part of milestone 09. Normalise simulated Home Assistant tag events and test held, repeated and disconnected sequences without live devices. Leave Apollo event capture and physical removal detection explicitly pending. Update the handover with the results.
 
 ## Append per session
 

@@ -565,3 +565,148 @@ async def test_calibration_export_requires_a_usable_sheet(tmp_path: Path) -> Non
             headers=MUTATION,
         )
         assert tiny.status_code == 422
+
+
+QUEUE = "/api/v1/print/queue"
+PRINTED = "/api/v1/print/printed"
+PREVIEW = "/api/v1/print/preview"
+
+
+@pytest.mark.anyio
+async def test_queue_pins_revisions_and_saves_atomically(tmp_path: Path) -> None:
+    async with card_client(tmp_path) as (client, engine):
+        assert (await client.get(QUEUE)).status_code != 200
+        await claim(client, engine)
+        initial = (await client.get(QUEUE)).json()
+        assert initial["cards"] == initial["items"] == []
+        assert initial["sheet"]["insert_width_mm"] == 58
+        refs = []
+        for target in (FILM, SERIES):
+            card = (
+                await client.post(CARDS, json={"target": target}, headers=MUTATION)
+            ).json()
+            refs.append({"card_id": card["id"], "revision": 1})
+        first, second = refs
+        body = {
+            "cards": [second, first, second],
+            "unit": "in",
+            "sheet": {
+                "paper": {"width_mm": 215.9, "height_mm": 279.4},
+                "offset_x_mm": 1.25,
+            },
+        }
+        assert (await client.put(QUEUE, json=body)).status_code == 403
+        saved = (await client.put(QUEUE, json=body, headers=MUTATION)).json()
+        assert saved["cards"] == body["cards"]
+        assert saved["unit"] == "in"
+        assert saved["sheet"]["paper"] == body["sheet"]["paper"]
+        assert [item["kind"] for item in saved["items"]] == ["series", "film", "series"]
+        card_path = f"{CARDS}/{first['card_id']}"
+        newer = await client.post(
+            f"{card_path}/design-revisions",
+            json={"template": "branded"},
+            headers=MUTATION,
+        )
+        assert newer.status_code == 201
+        clipped = await client.put(
+            QUEUE, json=body | {"sheet": {"offset_x_mm": -6}}, headers=MUTATION
+        )
+        assert clipped.status_code == 422
+        bad = [first, second | {"revision": 999}]
+        assert (
+            await client.put(
+                QUEUE, json=body | {"cards": bad, "unit": "mm"}, headers=MUTATION
+            )
+        ).status_code == 404
+        assert (
+            await client.put(
+                QUEUE, json=body | {"cards": [first] * 101}, headers=MUTATION
+            )
+        ).status_code == 422
+        assert (
+            await client.post(
+                PRINTED, json={"cards": bad, "printed": True}, headers=MUTATION
+            )
+        ).status_code == 404
+
+    async with card_client(tmp_path) as (client, _):
+        assert (await client.get(QUEUE)).json() == saved
+        state = {"cards": body["cards"], "printed": True}
+        assert (
+            await client.post(PRINTED, json=state, headers=MUTATION)
+        ).status_code == 204
+        assert all(
+            item["printed"] for item in (await client.get(QUEUE)).json()["items"]
+        )
+        assert not (await client.get(card_path)).json()["current_design"]["printed"]
+        assert (
+            await client.post(
+                PRINTED, json=state | {"printed": False}, headers=MUTATION
+            )
+        ).status_code == 204
+        assert (await client.get(QUEUE)).json() == saved
+        assert (await client.delete(card_path, headers=MUTATION)).status_code == 204
+        assert (await client.get(QUEUE)).json()["cards"] == [second, second]
+        cleared = await client.put(QUEUE, json=body | {"cards": []}, headers=MUTATION)
+        assert cleared.json()["items"] == []
+
+
+@pytest.mark.anyio
+async def test_preview_matches_pdf_transforms_and_marks(tmp_path: Path) -> None:
+    from pypdf import PdfReader
+
+    async with card_client(tmp_path) as (client, engine):
+        await claim(client, engine)
+        card = (
+            await client.post(CARDS, json={"target": FILM}, headers=MUTATION)
+        ).json()
+        selection = [{"card_id": card["id"], "revision": 1}] * 10
+        sheet = {"orientation": "landscape", "offset_x_mm": 1.25, "offset_y_mm": -2}
+        body = {"cards": selection, "sheet": sheet}
+        preview = (await client.post(PREVIEW, json=body, headers=MUTATION)).json()
+        assert preview["count"] == len(preview["placements"]) == 9
+        assert preview["rotated"]
+        assert preview["width_mm"] == 297 and preview["height_mm"] == 210
+        pdf = await client.post("/api/v1/print/pdf", json=body, headers=MUTATION)
+        pages = PdfReader(BytesIO(pdf.content)).pages
+        for page, count in zip(pages, [9, 1], strict=True):
+            stream = page.get_contents()
+            assert stream is not None
+            matrices = [
+                [float(v) for v in args]
+                for args, op in stream.operations
+                if op == b"cm"
+            ][1:]
+            pt = 72 / 25.4
+            for matrix, slot in zip(
+                matrices, preview["placements"][:count], strict=True
+            ):
+                assert matrix == pytest.approx(
+                    [
+                        0,
+                        1,
+                        -1,
+                        0,
+                        (slot["x_mm"] + slot["width_mm"]) * pt,
+                        (210 - slot["y_mm"] - slot["height_mm"]) * pt,
+                    ]
+                )
+            for op, index in [(b"m", 1), (b"l", 2)]:
+                points = [
+                    [float(v) for v in args]
+                    for args, operator in stream.operations
+                    if operator == op
+                ]
+                marks = [
+                    mark for group in preview["cut_marks"][:count] for mark in group
+                ]
+                for point, mark in zip(points, marks, strict=True):
+                    assert point == pytest.approx(
+                        [mark[f"x{index}"] * pt, (210 - mark[f"y{index}"]) * pt]
+                    )
+        for path in [PREVIEW, "/api/v1/print/pdf"]:
+            assert (
+                await client.post(
+                    path, json=body | {"sheet": {"offset_x_mm": -6}}, headers=MUTATION
+                )
+            ).status_code == 422

@@ -246,9 +246,13 @@
 - Updated src/beepcorn/playback_session.py, tests/test_playback_session.py and ARCHITECTURE.md. Added continuation after a given key in playback.py. Real idle transitions and cancellation on the Shield remain open. Backend suite passed (242 tests), as did format, Pyright and build after correcting fixture literal types.
 - `.venv/bin/pytest -q -W error tests/test_playback_session.py` passed (9 cases) and `.venv/bin/ruff check` passed.
 
+## Milestone 08 · combined simulation · 2026-12-29
+
+- Added tests/test_sleeping_shield.py and documented the command in ARCHITECTURE.md. `.venv/bin/pytest -q -W error tests/test_sleeping_shield.py` passed both cases and `.venv/bin/ruff check` passed. One simulated tap from standby plays one episode and powers down. Wrong-user evidence prevents ownership. All physical checks remain pending.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 08 with one repeatable command from simulated tap through completion. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 28 with injected destinations and feedback. Connect pairing-gated scans and protected web play to the dispatcher and Activity. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

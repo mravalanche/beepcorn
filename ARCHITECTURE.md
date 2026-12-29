@@ -125,3 +125,8 @@ Manual stops and uncertain ends revoke ownership. The adapter must advance
 the revision on intervention and recheck it when applying an end action.
 Call `cancel()` on loss of state or a new start. Never restore timers after
 a restart. A delayed off is eligible only after an explicit TV wake.
+
+Run `uv run --locked pytest tests/test_sleeping_shield.py` for the combined
+standby-to-episode simulation. It includes a wrong-user run. Before live use,
+establish reliable readiness, profile switching, request correlation, autoplay
+containment and idle revision signals with the device matrix above.

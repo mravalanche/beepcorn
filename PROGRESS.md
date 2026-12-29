@@ -215,9 +215,15 @@
 - `docker build -q -t beepcorn:pairing-check .` and `bash scripts/smoke-image.sh beepcorn:pairing-check` passed locally. The image serves /pair. No real device, Home Assistant instance, Plex account or viewing history was used.
 - Hardware follow-up for 09 and 10 needs captured held, lifted, repeated and reconnected observations, plus a disposable tag to check generated ID round trips, phone writing and feedback capabilities. A failed physical write could leave a tag different from its saved binding. No hardware claims follow from simulated success.
 
+## Milestone 07 · simulated TV preparation · 2026-12-29
+
+- Added src/beepcorn/android_tv.py, tests/test_android_tv.py and the adapter contract in ARCHITECTURE.md. One deadline covers wake, input, launch and readiness. Automatic wake cannot authorise power-off. Live HA mapping and Shield timing remain unverified.
+- Backend checks for this and following entries are `uv run --locked pytest -q -W error`, `uv run --locked ruff check`, `uv run --locked ruff format --check`, `uvx --offline --from pyright==1.1.408 pyright --pythonpath "$PWD/.venv/bin/python" src tests` and `uv build --no-sources`. All passed (192 tests). Initial sandboxed uv cache access and Pyright import discovery failed and passed with approved execution.
+- Work in order through 03 (direct stream verification), 04 (profile selection), 05 (bounded queue), 26 (orchestration), 27 (ownership), 08 (combined probe), 28 (shared pipeline) and 38 (settings and controls).
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. If Apollo hardware and permission are available, finish the observation part of 09 by comparing held, lifted, repeated and disconnected events with the fixture parser. Do not write tags. Otherwise take the hardware-free part of 07 with a fake Android TV adapter and clock. Verify power, input and launch ordering, readiness timeout and already-on behaviour. Keep physical evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Implement 03 with an awake player fixture and matching server observation. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

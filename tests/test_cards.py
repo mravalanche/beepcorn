@@ -495,3 +495,73 @@ async def test_invalid_artwork_never_appends_a_revision(tmp_path: Path) -> None:
             f"{CARDS}/999/artwork", content=artwork_fixture("red"), headers=MUTATION
         )
         assert missing.status_code == 404
+
+
+@pytest.mark.anyio
+async def test_pdf_export_uses_frozen_revisions_without_marking_printed(
+    tmp_path: Path,
+) -> None:
+    from pypdf import PdfReader
+
+    async with card_client(tmp_path) as (client, engine):
+        await claim(client, engine)
+        created = await client.post(CARDS, json={"target": FILM}, headers=MUTATION)
+        identifier = created.json()["id"]
+        card = f"{CARDS}/{identifier}"
+        artwork = await client.post(
+            f"{card}/artwork", content=artwork_fixture("red"), headers=MUTATION
+        )
+        assert artwork.status_code == 201
+        revision = {"card_id": identifier, "revision": artwork.json()["revision"]}
+        body = {"cards": [revision] * 10}
+        assert (await client.post("/api/v1/print/pdf", json=body)).status_code == 403
+        exported = await client.post("/api/v1/print/pdf", json=body, headers=MUTATION)
+        assert exported.status_code == 200
+        assert exported.headers["content-type"] == "application/pdf"
+        assert (
+            exported.headers["content-disposition"]
+            == 'attachment; filename="beepcorn-cards.pdf"'
+        )
+        pdf = PdfReader(BytesIO(exported.content))
+        assert len(pdf.pages) == 2
+        assert float(pdf.pages[0].mediabox.width) == pytest.approx(210 * 72 / 25.4)
+        assert float(pdf.pages[0].mediabox.height) == pytest.approx(297 * 72 / 25.4)
+
+        newer = await client.post(
+            f"{card}/artwork", content=artwork_fixture("blue"), headers=MUTATION
+        )
+        assert newer.json()["revision"] == revision["revision"] + 1
+        assert not (await client.get(f"{card}/design-revisions")).json()[1]["printed"]
+        absent = await client.post(
+            "/api/v1/print/pdf",
+            json={"cards": [revision | {"revision": 1000}]},
+            headers=MUTATION,
+        )
+        assert absent.status_code == 404
+        invalid = await client.post(
+            "/api/v1/print/pdf",
+            json=body | {"sheet": {"margin_mm": 160}},
+            headers=MUTATION,
+        )
+        assert invalid.status_code == 422
+
+    async with card_client(tmp_path) as (client, _):
+        repeat = await client.post("/api/v1/print/pdf", json=body, headers=MUTATION)
+        assert repeat.content == exported.content
+
+
+@pytest.mark.anyio
+async def test_calibration_export_requires_a_usable_sheet(tmp_path: Path) -> None:
+    async with card_client(tmp_path) as (client, engine):
+        await claim(client, engine)
+        response = await client.post(
+            "/api/v1/print/calibration", json={"paper": "Letter"}, headers=MUTATION
+        )
+        assert response.status_code == 200
+        assert response.content.startswith(b"%PDF-")
+        tiny = await client.post(
+            "/api/v1/print/calibration",
+            json={"paper": {"width_mm": 25, "height_mm": 50}},
+            headers=MUTATION,
+        )
+        assert tiny.status_code == 422

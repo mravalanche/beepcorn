@@ -122,6 +122,37 @@ in a new unprinted design revision. Only eligible image paths on the
 saved Plex server are offered. A choice removed from Plex returns 404.
 Previews need Plex access and do not store the image.
 
+## Print sheets
+
+POST to `/api/v1/print/pdf` with one to 100 saved revisions in print order.
+Repeat a reference for multiple copies. The response is a PDF attachment.
+Export reads local artwork and leaves the print status unchanged.
+
+```json
+{
+  "cards": [{"card_id": 1, "revision": 2}],
+  "sheet": {
+    "paper": "A4", "orientation": "auto",
+    "insert_width_mm": 58, "insert_height_mm": 87,
+    "margin_mm": 5, "gap_mm": 2,
+    "allow_rotation": true, "cut_marks": true,
+    "offset_x_mm": 0, "offset_y_mm": 0
+  }
+}
+```
+
+The example shows the defaults for the optional `sheet`. Paper can also be
+`A3`, `Letter`, `Legal` or an object with `width_mm` and `height_mm`.
+Use `portrait` or `landscape` to force orientation. Positive offsets move
+inserts right and down. Offsets are limited to ±50 mm. An impossible fit
+or clipped insert returns 422. Missing revisions return 404. A batch over
+48 MiB of stored artwork returns 413. A concurrent PDF request returns 429.
+
+POST the sheet object alone to `/api/v1/print/calibration` for two 100 mm
+rulers on the selected paper. Each paper dimension must be at least 120 mm.
+The rulers meet 10 mm from the left and 15 mm from the top, independently
+of card offsets. Check that the viewer prints at actual size.
+
 ## Reader and destination configuration
 
 Use GET to list and POST to create resources at the protected

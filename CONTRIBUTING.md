@@ -87,6 +87,21 @@ requests and sends credentials in headers over HTTPS. See the
 
 Run `uv run --locked pytest tests/test_plex_probe.py` for the mocked checks.
 
+## Rebuild print fonts
+
+The PDF renderer uses static bold Latin subsets derived from the locked
+Fontsource packages. To regenerate them, install the frontend dependencies
+and run the font preparation script.
+
+```sh
+npm ci --prefix frontend
+uv run --locked --with 'fonttools[woff]>=4,<5' scripts/prepare-print-fonts.py
+```
+
+The script retains the bundled SIL Open Font License notices. The print
+brand mark is a transparent 192 px raster of the shared Beepcorn SVG in
+`frontend/src/ui/brand-mark.svg`.
+
 ## Project references
 
 - [Product decisions](SPEC.md) describe the intended app and future behaviour.

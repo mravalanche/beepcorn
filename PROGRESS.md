@@ -175,9 +175,20 @@
 - The local backend suite passed 130 tests, and the frontend suite passed 56. Ruff, Pyright, TypeScript/Vite, Storybook and the diff check passed. All 16 Chromium checks passed in the offline Playwright container, including artwork choice and save in both themes at 390 and 1440 px.
 - Live Plex artwork choices still need verification on a dedicated account and library. The next hardware-free slice is versioned PDF rendering (41).
 
+## Milestone 41 · 2026-12-29 · digital PDF export complete
+
+- Finished the in-progress renderer and protected PDF and calibration routes in `pdf_render.py`, `print_pdf.py` and `app.py`. Packaged two OFL fonts and the brand mark, documented regeneration in CONTRIBUTING.md and endpoints in docs/api.md. Updated pyproject.toml and uv.lock for ReportLab (BSD), charset-normalizer (MIT) and test-only pypdf (BSD-3-Clause).
+- Tests in test_cards.py and test_pdf_render.py measure PDF operators for size, placement, rotation, marks, crop, pagination and calibration. A prior revision reprints byte-for-byte after new artwork and restart. Unsupported Latin-subset glyphs use a question mark. Physical printer alignment remains unverified.
+- Ran `uv run --offline --locked pytest -W error -q` (137 passed), Ruff check and format --check, `uvx --offline --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests` and `uv build --offline --no-sources`. The pinned Pyright needed an initial download. Fixed import order, exception type and two typing failures. Checked the wheel for fonts, notices and brand mark.
+
+## Milestone 42 · implementation slices
+
+1. Persist ordered revision references and sheet preferences. Share PDF coordinates with preview and update revision print state atomically.
+2. Connect Print to those APIs, check keyboard and small-screen behaviour with fixtures, and update the user guide.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Continue with digital PDF rendering (41) from immutable card revisions, then the print queue (42). Use local fixture artwork and compare sheet coordinates and paper size with the PDF. Record physical calibration separately and commit and push each verified slice to `origin/feature/hardware-free-milestones`.
+Read AGENTS.md and PROGRESS.md. Complete milestone 42 with local fixtures, checking preview against exported PDF coordinates and independent print state. Leave physical printer checks pending.
 
 ## Append per session
 

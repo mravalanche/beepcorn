@@ -70,6 +70,33 @@ A playback destination groups the television entity, input entity and source, an
 
 In **Settings → Readers**, enter a reader name, its Home Assistant device ID and a role. A programming-only reader has no playback destination. For playback or combined roles, choose a saved destination and enter the Plex profile ID. Multiple readers may share a destination. The form saves identifiers and configuration for later operation. It does not establish physical playback or pairing support.
 
+## Set playback preferences
+
+You can save preferences now. The distributed app has no live playback
+driver yet, so **Play on…** reports that playback is unavailable. The
+following behaviour is covered by simulated players and readers.
+
+In **Settings → Playback defaults**, choose whether films resume and what
+happens when every episode has been watched. The episode limit includes a
+resumed episode and defaults to one. To override a setting, open a card by
+its title and use **Card playback**. Choose **Use global setting** or clear
+the episode limit to inherit the default. Saving card playback leaves the
+design and print status unchanged.
+
+Choose a repeat action separately for films and series. Pause and resume
+keep the current budget. **Next episode** starts a new budget. After a
+natural end, leave Plex open, return home or switch off a TV that Beepcorn
+explicitly woke. Set a delay of up to 86,400 seconds. A manual stop or loss
+of control cancels automatic actions. Saving new global defaults also cancels
+pending switches, automatic continuation and end actions.
+
+In **Cards**, choose **Play on…**, check the reader, destination and profile,
+then choose **Play**. To interrupt another title, choose **Confirm switch**.
+With a reader, lift the new card and tap it again. The confirmation window
+defaults to five seconds and accepts 1–300 seconds. If a request times out,
+check the TV and Activity before trying again. A read cue only acknowledges
+the tag. Success requires a matching playback observation.
+
 ## Inspect activity
 
 Use **Activity** to filter and page through recent events, watch live updates and change history retention. Events are retained for 30 days by default. Reducing retention immediately removes entries older than the new cutoff. Edit activity can be explored without any physical devices.

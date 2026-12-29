@@ -15,9 +15,16 @@ const cards = catalogue.slice(0, 2).map((item, index) => ({
   current_design: { revision: 1, printed: index === 0 },
 }));
 
-const request: typeof fetch = async (input) => {
+const request: typeof fetch = async (input, options) => {
   const url = new URL(String(input), "https://beepcorn.example");
   switch (url.pathname) {
+    case "/api/v1/readers":
+      return Response.json([{ id: "reader", name: "Desk", role: "both", plex_profile_id: "Alex", destination_id: "room" }]);
+    case "/api/v1/playback-destinations":
+      return Response.json([{ id: "room", name: "Living room" }]);
+    case "/api/v1/play":
+      return Response.json(JSON.parse(String(options?.body)).confirmation === "fixture"
+        ? { outcome: "submitted" } : { outcome: "confirm", confirmation: "fixture" });
     case "/api/v1/cards": {
       const printed = url.searchParams.get("printed");
       const paired = url.searchParams.get("paired");

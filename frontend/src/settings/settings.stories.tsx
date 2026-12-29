@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { defaults } from "../playback/fixtures";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ThemeProvider, type Theme } from "../theme";
 import { AppShell } from "../ui";
@@ -6,6 +7,8 @@ import { SettingsPage } from ".";
 
 const demoRequest: typeof fetch = async (input) => {
   switch (String(input)) {
+      case "/api/v1/settings/playback":
+        return Response.json(defaults);
     case "/api/v1/settings/plex":
       return Response.json({ token_configured: false, locked: {}, selection: null });
     case "/api/v1/settings":

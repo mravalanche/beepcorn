@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { PlaybackPreferences } from "../playback/Preferences";
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { Button, CheckboxField, Feedback, Loading, Page, SelectField, TextField } from "../ui";
 import { PlexWizard } from "./PlexWizard";
@@ -270,6 +271,7 @@ export function SettingsPage({ request = fetch }: { request?: typeof fetch }) {
         <>
           <PlexWizard request={request} />
           <ConfigurationPanels config={configuration} send={makeTransport(request)} />
+          <PlaybackPreferences request={request} />
         </>
       ) : <Loading label="Loading settings" />}
     </Page>

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { PlayDialog } from "../playback/PlayDialog";
 import { useEffect, useState } from "react";
 import { makeTransport } from "../api";
 import { Button, CollectionPage, Feedback, Loading, MediaCard, MediaGrid, SearchFilters, SelectField, StatusLabel, TextField } from "../ui";
@@ -17,6 +18,7 @@ type Results = { cards: Card[]; next: boolean };
 
 export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
   const [query, setQuery] = useState(defaultQuery);
+  const [playing, setPlaying] = useState<Card>();
   const [results, setResults] = useState<Results>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -97,6 +99,7 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
                 details={<>
                   <StatusLabel tone={card.paired ? "ready" : "pending"}>{card.paired ? "Paired" : "Needs pairing"}</StatusLabel>
                   <span>{card.target.kind === "film" ? "Film" : "Series"}</span>
+                  <Button variant="secondary" aria-label={`Play on… ${card.target.title}`} onClick={() => setPlaying(card)}>Play on…</Button>
                 </>} />
             ))}
           </MediaGrid>
@@ -113,6 +116,7 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
           </nav>
         )}
       </>}
+      {playing && <PlayDialog card={playing} request={request} onClose={() => setPlaying(undefined)} />}
     </CollectionPage>
   );
 }

@@ -4,7 +4,7 @@
 
 Beepcorn is a self-hosted app in development for making physical film and TV cards and starting playback with a tap. You can set up the app, configure Plex libraries, connect Home Assistant, save reader and destination settings, and inspect the Activity screen.
 
-Use Library to browse cached Plex titles and create cards in batches. Cards shows separate print and [pairing](docs/using-beepcorn.md#pair-cards) statuses. In [Print](docs/using-beepcorn.md#print-card-inserts), you can preview sheets and download a PDF using saved artwork, even when Plex is offline. Physical tag pairing is disabled pending reader verification. Live Plex sign-in and TV playback still need testing.
+Use Library to browse cached Plex titles and create cards in batches. Cards shows separate print and [pairing](docs/using-beepcorn.md#pair-cards) statuses. In [Print](docs/using-beepcorn.md#print-card-inserts), you can preview sheets and download a PDF using saved artwork, even when Plex is offline. You can save [playback preferences](docs/using-beepcorn.md#set-playback-preferences) and per-card overrides. Physical pairing and TV playback remain disabled pending device verification. Live Plex sign-in still needs testing.
 
 ![Plex setup in Beepcorn Settings, with the example Film library selected and the TV library unchecked](docs/plex-setup.png)
 

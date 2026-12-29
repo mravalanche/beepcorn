@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { defaults } from "../playback/fixtures";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { SettingsPage } from ".";
@@ -14,6 +15,8 @@ const home = {
 function fixture(locked: Record<string, string> = {}, checkStatus = 200, discovery?: object) {
   return vi.fn<typeof fetch>(async (input, options) => {
     switch (String(input)) {
+      case "/api/v1/settings/playback":
+        return Response.json(defaults);
       case "/api/v1/settings/plex":
         return Response.json({ token_configured: false, locked: {}, selection: null });
       case "/api/v1/settings":

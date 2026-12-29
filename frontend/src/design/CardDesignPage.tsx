@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { CardPreferences, type Overrides } from "../playback/Preferences";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { makeTransport, write } from "../api";
 import { Button, CardDesignPreview, Feedback, Loading, Page, SelectField } from "../ui";
@@ -19,6 +20,7 @@ type Revision = {
 };
 
 type Card = {
+  playback_overrides?: Overrides;
   target: { title: string; kind: "film" | "series" };
   current_design: Revision;
 };
@@ -102,6 +104,7 @@ function DesignEditor({ path, card, request }: { path: string; card: Card; reque
             setNotice(undefined);
             if (!changed) setDraft(preferences(revision));
           }} />
+        <CardPreferences path={path} request={request} kind={card.target.kind} policy={card.playback_overrides ?? {}} />
       </div>
       <section className="ui-panel" aria-label="Card preview">
         <h2>Card preview</h2>

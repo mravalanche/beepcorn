@@ -261,9 +261,14 @@
 - Added playback_settings.py, migration 0012 and tests/test_playback_settings.py. Updated app.py, playback_api.py, scan_dispatcher.py and ARCHITECTURE.md. A settings save clears confirmations and cancels automatic actions without replacing locks. Applied global defaults, independent rescans, feedback preference and card overrides. The confirmation range is 1–300 seconds and end delay is 0–86400 seconds.
 - `uv run --locked pytest -q -W error tests/test_playback_settings.py tests/test_db.py` passed 15 cases including restart and invalid values. `.venv/bin/ruff check` passed after import cleanup. Device behaviour remains simulated.
 
+## Milestone 38b · playback controls · 2026-12-29
+
+- Added frontend/src/playback/ and updated collection/CardsPage.tsx, design/CardDesignPage.tsx, settings/index.tsx, settings test and settings and collection stories. Updated README.md and docs/using-beepcorn.md. The reader picker displays the destination and Plex profile. Confirmation requires a separate click and resets on reader changes. Physical playback stays disabled by default.
+- `npm test --prefix frontend` passed 75 tests. `npm run build --prefix frontend` and `npm run build-storybook --prefix frontend` passed with the existing large Storybook chunk warning.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Read design/DESIGN.md and implement 38b in Settings, Cards and the card designer. Cover defaults, overrides, reader choice, explicit confirmation and recovery. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 38c. Verify controls in Chromium at 390 and 1440 px in both themes and exercise a complete simulated library-to-playback journey. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

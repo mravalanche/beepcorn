@@ -266,9 +266,14 @@
 - Added frontend/src/playback/ and updated collection/CardsPage.tsx, design/CardDesignPage.tsx, settings/index.tsx, settings test and settings and collection stories. Updated README.md and docs/using-beepcorn.md. The reader picker displays the destination and Plex profile. Confirmation requires a separate click and resets on reader changes. Physical playback stays disabled by default.
 - `npm test --prefix frontend` passed 75 tests. `npm run build --prefix frontend` and `npm run build-storybook --prefix frontend` passed with the existing large Storybook chunk warning.
 
+## Milestone 38c · complete simulated journey · 2026-12-29
+
+- Added frontend/visual/playback.pw.ts, tests/test_playback_journey.py and the playback contract in docs/api.md. The journey runs from mock catalogue search to design, PDF export, restart, pairing, lift and verified episode completion. No physical print, device or viewing history was involved.
+- All four new Chromium runs initially lost focus on Escape. Updated frontend/src/ui/primitives.tsx to close the dialog before unmount and adjusted the DOM fixture in frontend/src/playback/playback.test.tsx. Rebuilt Storybook and ran `npm run test:visual -- --reporter=list --output=/tmp/results` in the offline Playwright container. All 28 Chromium cases passed. Frontend tests (75), TypeScript/Vite, Storybook (existing chunk warning) and backend checks from 07 (268 tests) passed.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 38c. Verify controls in Chromium at 390 and 1440 px in both themes and exercise a complete simulated library-to-playback journey. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take the simulated part of 45 with two readers sharing a destination and outage recovery. Keep household acceptance open. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

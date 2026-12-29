@@ -173,6 +173,10 @@ export function Dialog({ title, open, onClose, children, actions }: {
     if (!element) return;
     if (open && !element.open) element.showModal();
     else if (!open && element.open) element.close();
+    return () => {
+      // Closing before unmount lets the browser restore focus to the opener.
+      if (element.open) element.close();
+    };
   }, [open]);
 
   return (

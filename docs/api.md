@@ -218,6 +218,38 @@ POST `/api/v1/settings/home-assistant/check` uses effective saved settings
 to discover device names and IDs and entity IDs. The response omits raw
 entity states and credentials. See [device settings](using-beepcorn.md#connect-home-assistant).
 
+## Playback
+
+GET and PUT `/api/v1/settings/playback` read and replace the global
+[playback preferences](using-beepcorn.md#set-playback-preferences).
+Omitted values revert to these defaults.
+
+```json
+{
+  "policy": {"film_start":"start","exhaustion":"random","episode_limit":1},
+  "film_rescan":"pause_resume",
+  "series_rescan":"pause_resume",
+  "confirmation_seconds":5,
+  "end":{"action":"leave","delay_seconds":0},
+  "feedback":true
+}
+```
+
+Use `start` or `resume` for films. Exhaustion accepts `random`,
+`least_recently_watched` or `stop`. An episode limit must be a positive
+integer. Each rescan action accepts `pause_resume`, `ignore` or `restart`.
+Series also accept `next_episode`. End actions are `leave`, `home` and
+`off`. The last requires a TV explicitly woken by Beepcorn.
+
+POST `/api/v1/play` with a saved playback reader UUID in `reader_id` and
+a positive integer `card_id`. Check the response's `outcome`. The standard
+installation returns `unavailable` without an enabled destination adapter.
+A `confirm` response includes a one-use `confirmation` UUID. After the
+viewer approves, send it with the same IDs before the window expires.
+A changed session invalidates the confirmation. Only `submitted` indicates
+a verified action. Other outcomes are `ignored`, `unknown_tag`, `timeout`,
+`mismatch` and `failed`. Inspect Activity and the player before retrying.
+
 ## Activity
 
 GET `/api/v1/activity` lists recent activity, newest first. Filters include

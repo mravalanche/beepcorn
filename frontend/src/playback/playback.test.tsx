@@ -6,6 +6,9 @@ import { CardPreferences, PlaybackPreferences } from "./Preferences";
 import { defaults } from "./fixtures";
 
 beforeEach(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, "close", {
+    configurable: true, value(this: HTMLDialogElement) { this.open = false; },
+  });
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
     configurable: true, value(this: HTMLDialogElement) { this.open = true; },
   });
@@ -13,6 +16,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
 });
 
 test("saves independent repeated taps, feedback and guarded power actions", async () => {

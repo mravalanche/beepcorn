@@ -11,7 +11,7 @@ const catalogue = [
   { server_id: "demo", rating_key: "362", title: "Bridge of Lanterns", kind: "film", year: 2024, missing: true },
 ];
 const cards = catalogue.slice(0, 2).map((item, index) => ({
-  id: index + 1, target: { title: item.title, kind: item.kind },
+  id: index + 1, paired: index === 1, target: { title: item.title, kind: item.kind },
   current_design: { revision: 1, printed: index === 0 },
 }));
 
@@ -20,7 +20,9 @@ const request: typeof fetch = async (input) => {
   switch (url.pathname) {
     case "/api/v1/cards": {
       const printed = url.searchParams.get("printed");
-      return Response.json(cards.filter((card) => printed === null || String(card.current_design.printed) === printed));
+      const paired = url.searchParams.get("paired");
+      return Response.json(cards.filter((card) => (printed === null || String(card.current_design.printed) === printed)
+        && (paired === null || String(card.paired) === paired)));
     }
     case "/api/v1/catalogue":
       return Response.json({ items: catalogue.filter((item) => !item.missing || url.searchParams.get("include_missing") === "true"), next_offset: null });

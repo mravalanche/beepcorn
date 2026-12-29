@@ -6,6 +6,7 @@ import { AuthGate } from "./auth/AuthGate";
 import { CardsPage } from "./collection/CardsPage";
 import { LibraryPage } from "./collection/LibraryPage";
 import { CardDesignPage } from "./design/CardDesignPage";
+import { PairingPage } from "./pairing/PairingPage";
 import { PrintPage } from "./print/PrintPage";
 import { SettingsPage } from "./settings";
 import { ThemePicker, ThemeProvider } from "./theme";
@@ -17,6 +18,7 @@ function currentPage(path: string) {
   if (cardDesign) return <CardDesignPage key={cardDesign[1]} cardId={cardDesign[1]} />;
   if (path === "/" || path === "/cards") return <CardsPage />;
   if (path === "/library") return <LibraryPage />;
+  if (path === "/pair") return <PairingPage />;
   if (path === "/print") return <PrintPage />;
   if (path === "/activity") return <ActivityPage />;
   if (path === "/settings") return <SettingsPage />;

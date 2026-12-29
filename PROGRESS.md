@@ -208,9 +208,16 @@
 - Review prompted extra checks for expiry during preflight, deleted owners, duplicate or cross-reader replacement of reserved cards, programming-only playback suppression and transaction rollback. Browser requests cannot inject scans or writes. No live port is registered. Milestone 10 and live parts of 09 and 23 still need hardware.
 - Ran `uv run --offline --locked pytest -W error -q` (181 passed), `uv run --offline --locked ruff check`, `uv run --offline --locked ruff format --check`, `uvx --offline --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests` and `uv build --offline --no-sources`. All passed, including event fixture typing. Updated docs/api.md. Next is 37.
 
+## Milestone 37 · 2026-12-29 · pairing wizard verified with fixtures
+
+- Added `frontend/src/pairing/`, Cards actions and independent filters in collection/, and the /pair route in main.tsx, ui/layout.tsx and distribution.py. The wizard uses StepFlow, displays saved artwork, tracks ordered choices and supports replacement, cancellation, retries, lost sessions and phone guidance. Only Storybook and tests simulate capabilities. Physical pairing remains disabled in the shipped app.
+- Updated README.md, docs/using-beepcorn.md, tests/test_distribution.py, scripts/smoke-image.sh and frontend/visual/pairing.pw.ts. `npm test --prefix frontend` passed 70 tests. `npm run build --prefix frontend` and `npm run build-storybook --prefix frontend` passed with the existing large Storybook chunk warning. The offline Playwright container ran `npm run test:visual -- --reporter=list --output=/tmp/results` with 24 passing Chromium cases including keyboard selection, confirmation and phone completion at 390 and 1440 px in both themes.
+- `docker build -q -t beepcorn:pairing-check .` and `bash scripts/smoke-image.sh beepcorn:pairing-check` passed locally. The image serves /pair. No real device, Home Assistant instance, Plex account or viewing history was used.
+- Hardware follow-up for 09 and 10 needs captured held, lifted, repeated and reconnected observations, plus a disposable tag to check generated ID round trips, phone writing and feedback capabilities. A failed physical write could leave a tag different from its saved binding. No hardware claims follow from simulated success.
+
 ## Next prompt
 
-Read AGENTS.md and PROGRESS.md. Finish milestone 37 with the fixture-driven wizard, keeping unverified reader capabilities disabled. Check both themes and viewport sizes and document the physical tests still needed.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. If Apollo hardware and permission are available, finish the observation part of 09 by comparing held, lifted, repeated and disconnected events with the fixture parser. Do not write tags. Otherwise take the hardware-free part of 07 with a fake Android TV adapter and clock. Verify power, input and launch ordering, readiness timeout and already-on behaviour. Keep physical evidence separate and update the handover.
 
 ## Append per session
 

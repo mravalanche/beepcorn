@@ -12,7 +12,7 @@ const destinations = [
 
 function selectedPath(activePath: string, href: string) {
   const path = activePath.replace(/\/$/, "") || "/";
-  if (href === "/") return path === "/" || path === "/cards" || path.startsWith("/cards/");
+  if (href === "/") return path === "/" || path === "/cards" || path === "/pair" || path.startsWith("/cards/");
   return path === href || path.startsWith(`${href}/`);
 }
 

@@ -13,6 +13,7 @@ SPA_ROUTES = (
     "/cards/{card_id:int}/design",
     "/library",
     "/print",
+    "/pair",
     "/activity",
     "/settings",
     "/sign-in",

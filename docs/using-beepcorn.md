@@ -1,6 +1,6 @@
 # Use Beepcorn
 
-[Install and claim the instance](install.md) first. The browser interface covers Cards, Library, Settings and Activity. Integration clients can also use the [HTTP API](api.md).
+[Install and claim the instance](install.md) first. The browser interface covers Cards, Library, Print, Settings and Activity. Integration clients can also use the [HTTP API](api.md).
 
 ## Connect Plex and choose libraries
 
@@ -17,7 +17,7 @@ Open **Library** and choose **Refresh library** to import the selected Plex libr
 
 Search by title or filter by media type. **Show unavailable** reveals titles that disappeared from Plex. These entries cannot be selected for new cards. Select up to 100 available titles across pages and choose **Create cards** to save them together. A successful manual refresh clears the selection so you can choose from the updated results.
 
-Open **Cards** to browse the saved collection. You can search by title and filter by media type and current print status. Cards remain in the collection if their titles disappear from Plex.
+Open **Cards** to browse the saved collection. You can search by title and filter by media type, pairing status and current print status. Cards remain in the collection if their titles disappear from Plex.
 
 ## Edit a card design
 
@@ -36,6 +36,27 @@ Check each sheet in the preview. **Download PDF** uses your current choices, inc
 For a test sheet, choose **Download calibration PDF**. Both rulers should measure 100 mm. If the length is wrong, check the paper size and print scaling first. The rulers should meet 10 mm from the left and 15 mm from the top. If they meet 12 mm from the left, for example, enter −2 mm in **Shift right**. Use **Shift down** to correct the vertical position. Negative values move inserts left or up.
 
 After printing, choose **Mark printed** for one revision or **Mark all printed** for the batch. All copies of the same revision share that status. Downloading, clearing the queue and reprinting leave it unchanged. You can clear the status if needed. Printing works independently of tag pairing.
+
+## Pair cards
+
+**Physical pairing is pending.** Open **Cards → Pair cards** to see saved
+readers with a programming role. The current build keeps pairing disabled
+because it has no verified reader adapter. The wizard has been tested with
+simulated readers, including both reader and phone writing.
+
+In the wizard, choose a reader and select cards in the order you want to
+pair them. Check each title and picture before presenting its tag. For a
+known tag, check the existing title before choosing **Replace pairing**.
+The phone workflow asks you to lift the tag, write the supplied address
+as an NDEF URL and return it for verification. A reader must report the
+expected ID before the app saves the link.
+
+Keep the page open and lift each verified tag before presenting the next.
+If verification fails, lift the tag and choose **Retry card**. **Cancel
+pairing** ends the session and keeps earlier verified links. Each card
+has a five-minute window. After an interruption, check **Pairing status**
+in Cards. A saved link cannot tell you whether an interrupted physical
+write changed the sticker.
 
 ## Connect Home Assistant
 

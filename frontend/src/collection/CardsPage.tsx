@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState } from "react";
 import { makeTransport } from "../api";
-import { Button, CollectionPage, Feedback, Loading, MediaCard, MediaGrid, SearchFilters, SelectField, TextField } from "../ui";
+import { Button, CollectionPage, Feedback, Loading, MediaCard, MediaGrid, SearchFilters, SelectField, StatusLabel, TextField } from "../ui";
 
 const pageSize = 25;
-const defaultQuery = { title: "", kind: "", printed: "", offset: 0 };
+const defaultQuery = { title: "", kind: "", printed: "", paired: "", offset: 0 };
 
 type Card = {
   id: number;
+  paired: boolean;
   target: { title: string; kind: "film" | "series" };
   current_design: { revision: number; printed: boolean; has_artwork?: boolean };
 };
@@ -27,6 +28,7 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
     if (query.title.trim()) params.set("q", query.title.trim());
     if (query.kind) params.set("kind", query.kind);
     if (query.printed) params.set("printed", query.printed);
+    if (query.paired) params.set("paired", query.paired);
     makeTransport(request)<Card[]>(`cards?${params}`, { signal }).then((cards) => {
       if (!signal.aborted) {
         setResults({ cards: cards.slice(0, pageSize), next: cards.length > pageSize });
@@ -43,11 +45,14 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
     setQuery(next);
   }
 
-  const filtered = Boolean(query.title.trim() || query.kind || query.printed);
+  const filtered = Boolean(query.title.trim() || query.kind || query.printed || query.paired);
   return (
     <CollectionPage
       title="Cards"
-      actions={<a className="ui-button" href="/library">Browse library</a>}
+      actions={<>
+        <a className="ui-button" data-variant="secondary" href="/pair">Pair cards</a>
+        <a className="ui-button" href="/library">Browse library</a>
+      </>}
       filters={
         <SearchFilters
           label="Card filters"
@@ -66,6 +71,12 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
               <option value="true">Printed</option>
               <option value="false">Not printed</option>
             </SelectField>
+            <SelectField label="Pairing status" value={query.paired}
+              onChange={(event) => update({ ...query, paired: event.target.value, offset: 0 })}>
+              <option value="">All states</option>
+              <option value="true">Paired</option>
+              <option value="false">Needs pairing</option>
+            </SelectField>
             {filtered && <Button variant="secondary" onClick={() => update(defaultQuery)}>Clear filters</Button>}
           </>}
         />
@@ -83,7 +94,10 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
                   src: `/api/v1/cards/${card.id}/design-revisions/${card.current_design.revision}/artwork`,
                 } : undefined}
                 status={card.current_design.printed ? { label: "Printed", tone: "ready" } : { label: "Not printed", tone: "pending" }}
-                details={<span>{card.target.kind === "film" ? "Film" : "Series"}</span>} />
+                details={<>
+                  <StatusLabel tone={card.paired ? "ready" : "pending"}>{card.paired ? "Paired" : "Needs pairing"}</StatusLabel>
+                  <span>{card.target.kind === "film" ? "Film" : "Series"}</span>
+                </>} />
             ))}
           </MediaGrid>
         ) : (

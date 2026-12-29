@@ -42,6 +42,7 @@ async def test_package_serves_app_and_source_before_setup(
             "/",
             "/cards",
             "/cards/1/design",
+            "/pair",
             "/library",
             "/sign-in",
             "/activity",

@@ -54,6 +54,9 @@ with client.open(base_url + "/") as response:
 with client.open(base_url + script[1]) as response:
     assert response.read(), "The built JavaScript could not be served"
 
+with client.open(base_url + "/pair") as response:
+    assert response.read().decode() == html
+
 with client.open(base_url + "/print") as response:
     assert response.read().decode() == html
 

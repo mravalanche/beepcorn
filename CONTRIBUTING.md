@@ -51,6 +51,19 @@ docker build -t beepcorn:ci .
 bash scripts/smoke-image.sh beepcorn:ci
 ```
 
+To check first use in Chromium, install the frontend dependencies and make
+sure the Playwright image above is available locally. Run this from the
+repository root after building the application image.
+
+```sh
+bash scripts/smoke-browser.sh beepcorn:ci
+```
+
+The check creates a disposable app container with no external network,
+shares its loopback with Chromium and simulates the HTTPS proxy. It claims
+the empty installation, signs in and checks that playback defaults survive
+a page reload. It does not test your proxy, certificate or real devices.
+
 ## Probe Plex access
 
 The probe resolves a selected Plex Media Server, the profile associated with

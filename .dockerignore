@@ -23,6 +23,7 @@ docs/**
 !docs/api.md
 !docs/install.md
 !docs/plex-setup.png
+!docs/playback-confirmation.png
 !docs/using-beepcorn.md
 !design/
 design/**

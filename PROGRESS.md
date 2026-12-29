@@ -276,9 +276,16 @@
 - Updated playback_api.py, scan_dispatcher.py, tests/test_playback_api.py and ARCHITECTURE.md. Reader disconnects, failed observation and destination loss invalidate pending confirmations. Reject queued scans after a disconnect, drop ownership and require lift after reconnect. Two readers cannot supply each other's second tap.
 - `uv run --locked pytest -q -W error tests/test_playback_api.py -x` passed all 14 cases, and `.venv/bin/ruff check` passed. Physical tap acceptance still requires the Shield, TV, Plex test profile and reader.
 
+## Milestone 46 · isolated first use and device guide · 2026-12-29
+
+- Added scripts/smoke-browser.sh and scripts/smoke-browser.mjs. Extended scripts/smoke-image.sh and .dockerignore, documented first-use checks in CONTRIBUTING.md and added a fixture screenshot (docs/playback-confirmation.png), device matrix and troubleshooting guidance to docs/using-beepcorn.md.
+- `docker compose config --quiet`, `docker build -q -t beepcorn:playback-check .`, `bash scripts/smoke-image.sh beepcorn:playback-check` and `bash scripts/smoke-browser.sh beepcorn:playback-check` passed. The isolated image served the SPA, licence and public archive including the new sources. Chromium claimed an empty installation, signed in and saved settings across a reload using simulated HTTPS. No external service, real TLS proxy or household volume was used.
+- Backend checks from 07 passed (271 tests). Frontend checks in 38c passed (75 unit tests, 28 Chromium cases). The documentation skill's check-links.py passed for README.md, docs/*.md, ARCHITECTURE.md, CONTRIBUTING.md and PROGRESS.md. No external link audit, hosted CI, new multi-platform dry run or publication.
+- All currently ready hardware-free slices have been exercised. 02–10 still need live evidence. The production app has no registered playback or pairing driver. Real HA subscriptions, Plex command and session correlation, Apollo capabilities, history attribution, autoplay containment, physical 45 and 46, printer calibration, household usability and release 48 remain open. Keep the untracked roadmap PROGRESS-2026-12-29.md as the original snapshot at 4104538.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take the hardware-free portion of 46. Exercise a clean local image, verify public source and installed routes, and document the device matrix and troubleshooting. Do not deploy or publish. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Resume with live evidence for 09 only if the user has authorised observing an Apollo reader. Compare held, removed, repeated and reconnected events with tag_events.py using redacted samples. Do not write tags or start playback. If hardware access is unavailable, report the blocker and any newly ready independent milestone. Keep live evidence separate from fixtures and update the handover.
 
 ## Append per session
 

@@ -27,7 +27,7 @@ import re
 import tarfile
 import time
 from pathlib import PurePosixPath
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, build_opener
 
 assert os.getuid() != 0, "The container runs as root"
@@ -54,11 +54,20 @@ with client.open(base_url + "/") as response:
 with client.open(base_url + script[1]) as response:
     assert response.read(), "The built JavaScript could not be served"
 
-with client.open(base_url + "/pair") as response:
-    assert response.read().decode() == html
+for route in ("/pair", "/print", "/settings", "/cards/1/design"):
+    with client.open(base_url + route) as response:
+        assert response.read().decode() == html
 
-with client.open(base_url + "/print") as response:
-    assert response.read().decode() == html
+with client.open(base_url + "/openapi.json") as response:
+    paths = json.load(response)["paths"]
+    assert "post" in paths["/api/v1/play"]
+    assert {"get", "put"} <= paths["/api/v1/settings/playback"].keys()
+try:
+    client.open(base_url + "/api/v1/settings/playback")
+except HTTPError as error:
+    assert error.code == 403
+else:
+    raise AssertionError("Unclaimed playback preferences were exposed")
 
 from beepcorn.cards import DesignSpec
 from beepcorn.pdf_render import PrintableCard, render_pdf
@@ -82,10 +91,13 @@ with tarfile.open(fileobj=source, mode="r:gz") as archive:
     expected = {
         "Dockerfile", "LICENSE", "pyproject.toml", "uv.lock",
         "README.md", "CONTRIBUTING.md", "docs/api.md", "docs/install.md",
-        "docs/using-beepcorn.md", "docs/plex-setup.png",
+        "docs/using-beepcorn.md", "docs/plex-setup.png", "docs/playback-confirmation.png",
+        "frontend/src/playback/PlayDialog.tsx", "src/beepcorn/playback_api.py",
+        "src/beepcorn/migrations/versions/0012_playback_settings.py",
         "frontend/package-lock.json", "frontend/src/main.tsx",
         "src/beepcorn/app.py", "src/beepcorn/migrations/env.py",
         "scripts/prepare-print-fonts.py", "frontend/src/ui/brand-mark.svg",
+        "scripts/smoke-browser.sh", "scripts/smoke-browser.mjs",
         "src/beepcorn/fonts/LICENSE-dm-sans.txt", "src/beepcorn/fonts/LICENSE-fredoka.txt",
     }
     missing = {name for name in expected if PurePosixPath(name) not in files}

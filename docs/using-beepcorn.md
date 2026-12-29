@@ -97,10 +97,31 @@ defaults to five seconds and accepts 1–300 seconds. If a request times out,
 check the TV and Activity before trying again. A read cue only acknowledges
 the tag. Success requires a matching playback observation.
 
+![Switch confirmation with the Desk reader, Living room destination and Alex profile](playback-confirmation.png)
+
+This example uses a simulated player. Closing the dialog dismisses the prompt.
+If you already sent a command, closing the window cannot recall it.
+
 ## Inspect activity
 
 Use **Activity** to filter and page through recent events, watch live updates and change history retention. Events are retained for 30 days by default. Reducing retention immediately removes entries older than the new cutoff. Edit activity can be explored without any physical devices.
 
 ## Integration status
 
-Current automated checks use fixtures for Plex, Home Assistant and playback decisions. Live Plex browser authorisation and library visibility, Home Assistant connectivity with real equipment, NFC pairing and physical playback remain to be checked.
+No household device or client version has been verified yet.
+
+| Equipment | What you can check now | What remains unverified |
+| --- | --- | --- |
+| Plex Media Server and Plex Home | Configure the server and libraries, then check cached titles | Live authorisation, profile switching, viewing progress and episode limits |
+| Home Assistant | Run **Check saved connection** and review the suggested IDs | Live entity discovery, service calls and feedback |
+| Nvidia Shield and TV | Save the destination, input and reader profile | Wake, input selection, Plex launch, playback and power control |
+| Apollo NFC-1, generic readers and phones | Save a reader and check its role in the pairing wizard | Removal detection, writing, readback and repeat taps |
+| Printer and pouches | Preview the sheet and download a calibration PDF | Actual size, alignment and seal clearance on your equipment |
+
+### Troubleshooting
+
+- **No reader in Play on…** Check that the role includes playback, the destination still exists and the reader has a Plex profile. A programming-only reader cannot start playback.
+- **Playback unavailable** The current build has no live player driver. Saving a destination alone cannot send commands. In a test installation with an adapter, check for a recent disconnect in Activity and start a fresh request after reconnecting.
+- **Playback could not be verified** Check the active profile, player and title before sending another request. If playback started under the wrong account, stop the test and check profile access. Never use a household member’s watch history for testing.
+- **A reader appears but cannot pair** The reader needs a verified writing or phone-verification method. Changing its role cannot add a missing capability.
+- **The insert does not fit** Check both [calibration rulers](#print-card-inserts) before changing the design. An offset adjustment moves the print without resizing it.

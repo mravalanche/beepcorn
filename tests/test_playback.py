@@ -84,7 +84,7 @@ class Screen:
     async def active_profile(self):
         return self.profile
 
-    async def switch_profile(self, profile_id: str):
+    async def switch_profile(self, profile_id: str, expected: DestinationSnapshot):
         self.commands.append("switch")
         self.profile = profile_id
 

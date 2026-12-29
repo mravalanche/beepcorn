@@ -8,7 +8,8 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from beepcorn.episode_queue import EpisodeQueue
-from beepcorn.playback import PlaybackResult
+from beepcorn.playback import PlaybackResult, SeriesExhausted
+from beepcorn.plex_playback import PlaybackError
 from beepcorn.scan_dispatcher import DestinationSnapshot, PlaybackIntent
 
 
@@ -56,8 +57,8 @@ class SessionOwner:
     ):
         previous = self.current
         self.cancel()
-        if not observed.available or observed.session != result.session:
-            return
+        if observed != DestinationSnapshot(result.revision, result.session):
+            raise PlaybackError("session_mismatch")
         if result.selection is None:
             if previous and previous.observed == intent.expected:
                 self.current = replace(previous, observed=observed)
@@ -74,6 +75,7 @@ class SessionOwner:
         reason: Literal["completed", "stopped", "unknown"],
         advance: Callable[[PlaybackIntent, str], Awaitable[PlaybackResult]],
         *,
+        lock: asyncio.Lock | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ):
         owned = self.current
@@ -94,20 +96,30 @@ class SessionOwner:
                     expected=idle,
                     episode_budget=queue.remaining,
                 )
-                result = await advance(intent, prior.session.media_key)
-                observed = await port.snapshot()
-                if self._generation == generation:
-                    self.accept(
-                        intent,
-                        replace(result, woke_tv=owned.woke_tv or result.woke_tv),
-                        observed,
-                        owned.policy,
-                    )
-                return
+                async with lock or asyncio.Lock():
+                    if self._generation != generation:
+                        return
+                    try:
+                        result = await advance(intent, prior.session.media_key)
+                    except SeriesExhausted:
+                        pass
+                    else:
+                        observed = await port.snapshot()
+                        if self._generation == generation:
+                            self.accept(
+                                intent,
+                                replace(
+                                    result, woke_tv=owned.woke_tv or result.woke_tv
+                                ),
+                                observed,
+                                owned.policy,
+                            )
+                        return
         action = owned.policy.action
         if action == "leave" or (action == "off" and not owned.woke_tv):
             return
         if owned.policy.delay_seconds:
             await sleep(owned.policy.delay_seconds)
-        if await port.snapshot() == idle and self._generation == generation:
-            await port.end_action(action, idle)
+        async with lock or asyncio.Lock():
+            if await port.snapshot() == idle and self._generation == generation:
+                await port.end_action(action, idle)

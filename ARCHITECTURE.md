@@ -130,3 +130,18 @@ Run `uv run --locked pytest tests/test_sleeping_shield.py` for the combined
 standby-to-episode simulation. It includes a wrong-user run. Before live use,
 establish reliable readiness, profile switching, request correlation, autoplay
 containment and idle revision signals with the device matrix above.
+
+### Shared playback pipeline
+
+Inject destination ports keyed by saved destination UUID string and an optional
+feedback callback into `create_app`. With no port, playback is unavailable.
+Route trusted tag events to `app.state.playback.scan` and explicit removals
+and disconnects to the pairing service. Send verified session transitions
+to `playback.ended`. Drivers must invalidate observations on lost state,
+respect disabled cues and device volume, and never retry ambiguous commands.
+No live event subscription or device driver is enabled.
+
+Protected `POST /api/v1/play` takes `reader_id` and `card_id`. A `confirm`
+outcome includes a one-use `confirmation` UUID. Send it with the same IDs
+only after explicit approval. Physical taps and browser actions cannot confirm
+each other. Activity correlates requests and outcomes without recording tag IDs.

@@ -37,7 +37,7 @@ async def journey(
     )
 
     async def advance(follow: PlaybackIntent, key: str):
-        assert follow.episode_budget == 1
+        assert follow.episode_budget is not None and 0 < follow.episode_budget < limit
         return await play(device, follow, "second", policy, after_key=key)
 
     async def sleep(seconds: float):
@@ -102,3 +102,35 @@ def test_duplicate_completion_cannot_claim_delay_twice():
         assert device.commands.count("off") == 1
 
     asyncio.run(exercise())
+
+
+def test_revoke_queued_advance_while_waiting_for_lock():
+    async def exercise():
+        device = Device()
+        owner = SessionOwner()
+        policy = PlaybackPolicy(episode_limit=2)
+        intent = replace(INTENT, episode_budget=2)
+        result = await play(device, intent, "first", policy)
+        prior = device.state
+        owner.accept(intent, result, prior, EndPolicy())
+        device.state = DestinationSnapshot(prior.revision + 1)
+
+        async def unexpected(intent, key):
+            raise AssertionError
+
+        lock = asyncio.Lock()
+        async with lock:
+            task = asyncio.create_task(
+                owner.finish(
+                    device, prior, device.state, "completed", unexpected, lock=lock
+                )
+            )
+            await asyncio.sleep(0)
+            owner.cancel()
+        await task
+
+    asyncio.run(exercise())
+
+
+def test_end_of_series_before_budget():
+    assert asyncio.run(journey(3))[-3:] == ["one", "two", "off"]

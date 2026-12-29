@@ -250,9 +250,15 @@
 
 - Added tests/test_sleeping_shield.py and documented the command in ARCHITECTURE.md. `.venv/bin/pytest -q -W error tests/test_sleeping_shield.py` passed both cases and `.venv/bin/ruff check` passed. One simulated tap from standby plays one episode and powers down. Wrong-user evidence prevents ownership. All physical checks remain pending.
 
+## Milestone 28 · simulated shared playback · 2026-12-29
+
+- Added playback_api.py and tests/test_playback_api.py. Updated app.py, scan_dispatcher.py, playback.py, plex_playback.py, playback_session.py, related tests and ARCHITECTURE.md. Routed pairing-gated presentations and protected browser requests through one destination lock with separate confirmations, Activity and optional feedback.
+- Independent QA found stale revision, configuration and continuation races. Rechecked ownership, bindings and cancellation, passed expected state into profile selection, logged continuations and handled early exhaustion. Corrected lint findings. Backend checks from 07 passed (257 tests). Actual device subscriptions, cues, session correlation and timing remain pending.
+- Split 38 into 38a (persisted defaults and live policy application), 38b (settings, per-card preferences and Play on… controls) and 38c (browser and combined journey verification).
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take 28 with injected destinations and feedback. Connect pairing-gated scans and protected web play to the dispatcher and Activity. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Implement 38a. Validate global settings and apply changes without replacing destination locks. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

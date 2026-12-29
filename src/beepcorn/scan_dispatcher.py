@@ -6,6 +6,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal
+from uuid import UUID, uuid4
 
 from beepcorn.playback_policy import (
     PlaybackOverrides,
@@ -84,6 +85,7 @@ class DispatchResult:
     outcome: ScanOutcome
     intent: PlaybackIntent | None = None
     confirmation_deadline: float | None = None
+    confirmation: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +96,7 @@ class _Confirmation:
     card_id: int
     snapshot: DestinationSnapshot
     deadline: float
+    token: UUID | None
 
 
 class ScanDispatcher:
@@ -117,6 +120,22 @@ class ScanDispatcher:
         self._held_tags: dict[str, tuple[str, str]] = {}
         self._pending: dict[str, _Confirmation] = {}
 
+    def lock(self, destination_id: str) -> asyncio.Lock:
+        return self._locks.setdefault(destination_id, asyncio.Lock())
+
+    async def tap(
+        self,
+        scan: TagScan,
+        observe: Callable[[str], Awaitable[DestinationSnapshot]],
+        submit: Callable[[PlaybackIntent], Awaitable[None]],
+        *,
+        web: bool = False,
+        confirmation: UUID | None = None,
+    ) -> DispatchResult:
+        """One discrete UI action or a fresh presentation gated by Pairing."""
+        async with self.lock(scan.destination_id):
+            return await self._tap_locked(scan, observe, submit, web, confirmation)
+
     async def dispatch(
         self,
         scan: TagScan,
@@ -124,7 +143,7 @@ class ScanDispatcher:
         submit: Callable[[PlaybackIntent], Awaitable[None]],
     ) -> DispatchResult:
         """Submit within the lock. The callback must make the next observation current."""
-        lock = self._locks.setdefault(scan.destination_id, asyncio.Lock())
+        lock = self.lock(scan.destination_id)
         async with lock:
             return await self._dispatch_locked(scan, observe, submit)
 
@@ -143,6 +162,16 @@ class ScanDispatcher:
             return DispatchResult("held")
         self._held_tags[scan.reader_id] = presence
 
+        return await self._tap_locked(scan, observe, submit, False, None)
+
+    async def _tap_locked(
+        self,
+        scan: TagScan,
+        observe: Callable[[str], Awaitable[DestinationSnapshot]],
+        submit: Callable[[PlaybackIntent], Awaitable[None]],
+        web: bool,
+        confirmation: UUID | None,
+    ) -> DispatchResult:
         card = scan.card
         if card is None:
             pending = self._pending.get(scan.destination_id)
@@ -153,6 +182,17 @@ class ScanDispatcher:
         pending = self._pending.pop(scan.destination_id, None)
         snapshot = await observe(scan.destination_id)
         if not snapshot.available:
+            return DispatchResult("unavailable")
+        if confirmation is not None and (
+            not web
+            or not pending
+            or pending.token != confirmation
+            or pending.snapshot != snapshot
+            or pending.card_id != card.id
+            or pending.reader_id != scan.reader_id
+            or pending.profile_id != scan.profile_id
+            or pending.deadline <= self._clock()
+        ):
             return DispatchResult("unavailable")
         session = snapshot.session
         if session is None:
@@ -171,6 +211,8 @@ class ScanDispatcher:
             now = self._clock()
             if (
                 pending is None
+                or pending.token != confirmation
+                or (web and confirmation is None)
                 or pending.deadline <= now
                 or pending.reader_id != scan.reader_id
                 or pending.tag_id != scan.tag_id
@@ -179,6 +221,7 @@ class ScanDispatcher:
                 or pending.snapshot != snapshot
             ):
                 deadline = now + self._confirmation_seconds
+                token = uuid4() if web else None
                 self._pending[scan.destination_id] = _Confirmation(
                     scan.reader_id,
                     scan.tag_id,
@@ -186,8 +229,11 @@ class ScanDispatcher:
                     card.id,
                     snapshot,
                     deadline,
+                    token,
                 )
-                return DispatchResult("confirm", confirmation_deadline=deadline)
+                return DispatchResult(
+                    "confirm", confirmation_deadline=deadline, confirmation=token
+                )
             action = "switch"
 
         budget = None

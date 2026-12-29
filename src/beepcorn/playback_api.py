@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+
+import asyncio
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Literal, Protocol
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import Engine, select
+
+from beepcorn.activity import (
+    ActivityDetails,
+    ActivityEvent,
+    ActivityKind,
+    ActivityOutcome,
+    PositiveId,
+    record_activity,
+)
+from beepcorn.cards import bindings, cards
+from beepcorn.pairing import Pairing
+from beepcorn.playback import Destination, SeriesExhausted, play
+from beepcorn.playback_policy import PlaybackOverrides, PlaybackPolicy
+from beepcorn.playback_session import EndPolicy, EndPort, SessionOwner
+from beepcorn.plex_playback import PlaybackError
+from beepcorn.readers import ReaderView, readers
+from beepcorn.scan_dispatcher import (
+    DestinationSnapshot,
+    PlaybackIntent,
+    ScanCard,
+    ScanDispatcher,
+    TagScan,
+)
+from beepcorn.tag_events import parse_tag_event
+
+
+class PlayerPort(Destination, EndPort, Protocol): ...
+
+
+class WebPlay(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reader_id: UUID
+    card_id: PositiveId
+    confirmation: UUID | None = None
+
+
+class Outcome(BaseModel):
+    outcome: Literal[
+        "submitted",
+        "confirm",
+        "unknown_tag",
+        "ignored",
+        "unavailable",
+        "failed",
+        "timeout",
+        "mismatch",
+    ]
+    confirmation: UUID | None = None
+
+
+Cue = Literal["read", "success", "confirm", "unknown_tag", "failure"]
+Feedback = Callable[[str, Cue], Awaitable[None]]
+
+
+class Pipeline:
+    def __init__(
+        self,
+        engine: Engine,
+        pairing: Pairing,
+        ports: Mapping[str, PlayerPort],
+        feedback: Feedback | None,
+    ):
+        self.engine = engine
+        self.pairing = pairing
+        self.ports = ports
+        self.feedback = feedback
+        self.policy = PlaybackPolicy()
+        self.end = EndPolicy()
+        self.dispatcher = ScanDispatcher(policy=self.policy)
+        self.owners: dict[str, SessionOwner] = {}
+
+    async def scan(self, payload: object) -> Outcome:
+        event = parse_tag_event(payload)
+        if not self.pairing.present(event.device_id, event.tag_id):
+            return Outcome(outcome="ignored")
+        with self.engine.connect() as db:
+            reader = db.scalar(
+                select(readers.c.id).where(readers.c.ha_device_id == event.device_id)
+            )
+            card_id = db.scalar(
+                select(bindings.c.card_id).where(bindings.c.tag_id == event.tag_id)
+            )
+        if not reader:
+            return Outcome(outcome="ignored")
+        return await self.route(UUID(reader), card_id, tag=event.tag_id)
+
+    async def route(
+        self,
+        reader_id: UUID,
+        card_id: int | None,
+        *,
+        tag: str | None = None,
+        confirmation: UUID | None = None,
+    ) -> Outcome:
+        with self.engine.connect() as db:
+            row = (
+                db.execute(select(readers).where(readers.c.id == str(reader_id)))
+                .mappings()
+                .one_or_none()
+            )
+            if not row:
+                return Outcome(outcome="unavailable")
+            reader = ReaderView.model_validate(row)
+            if not reader.destination_id or not reader.plex_profile_id:
+                return Outcome(outcome="unavailable")
+            item = (
+                db.execute(select(cards).where(cards.c.id == card_id))
+                .mappings()
+                .one_or_none()
+            )
+        card = (
+            ScanCard(
+                item["id"],
+                item["kind"],
+                PlaybackOverrides.model_validate(item["playback_overrides"]),
+            )
+            if item
+            else None
+        )
+        key = str(reader.destination_id)
+        port = self.ports.get(key)
+        request_id = uuid4()
+        owner = self.owners.setdefault(key, SessionOwner())
+        scan = TagScan(
+            str(reader.id),
+            key,
+            reader.plex_profile_id,
+            tag or f"web:{card_id}",
+            True,
+            card,
+        )
+
+        def log(
+            kind: ActivityKind,
+            outcome: ActivityOutcome,
+            details: ActivityDetails | None = None,
+        ):
+            with self.engine.begin() as db:
+                record_activity(
+                    db,
+                    ActivityEvent(
+                        kind=kind,
+                        outcome=outcome,
+                        reader_id=reader.id,
+                        destination_id=reader.destination_id,
+                        card_id=card_id,
+                        request_id=request_id,
+                        details=details or ActivityDetails(),
+                    ),
+                )
+
+        async def cue(value: Cue):
+            if self.feedback and tag:
+                try:
+                    async with asyncio.timeout(2):
+                        await self.feedback(reader.ha_device_id, value)
+                except (OSError, ValueError, RuntimeError):
+                    log(
+                        "connection",
+                        "failure",
+                        ActivityDetails(
+                            integration="home_assistant", reason="unavailable"
+                        ),
+                    )
+
+        async def observe(destination_id: str):
+            if not port:
+                return DestinationSnapshot(0, available=False)
+            async with asyncio.timeout(5):
+                return await port.snapshot()
+
+        async def submit(intent: PlaybackIntent):
+            assert port
+            with self.engine.connect() as db:
+                saved = (
+                    db.execute(select(readers).where(readers.c.id == str(reader_id)))
+                    .mappings()
+                    .one_or_none()
+                )
+                target = (
+                    db.execute(select(cards).where(cards.c.id == card_id))
+                    .mappings()
+                    .one_or_none()
+                )
+                if (
+                    saved != row
+                    or target != item
+                    or (
+                        tag
+                        and db.scalar(
+                            select(bindings.c.card_id).where(bindings.c.tag_id == tag)
+                        )
+                        != card_id
+                    )
+                ):
+                    raise PlaybackError("configuration_changed")
+            log("playback_request", "pending")
+            if intent.action in ("start", "switch", "next_episode"):
+                owner.cancel()
+            try:
+                result = await play(port, intent, str(request_id), self.policy)
+                owner.accept(intent, result, await observe(key), self.end)
+            except BaseException:
+                owner.cancel()
+                raise
+
+        if tag:
+            log("scan", "pending")
+            await cue("read")
+        try:
+            result = await self.dispatcher.tap(
+                scan, observe, submit, web=tag is None, confirmation=confirmation
+            )
+        except TimeoutError:
+            response = Outcome(outcome="timeout")
+        except PlaybackError:
+            response = Outcome(outcome="mismatch")
+        except (OSError, ValueError, RuntimeError):
+            response = Outcome(outcome="failed")
+        else:
+            response = Outcome.model_validate(
+                {"outcome": result.outcome, "confirmation": result.confirmation}
+            )
+        match response.outcome:
+            case "submitted":
+                log("playback_outcome", "success")
+                await cue("success")
+            case "ignored":
+                log("playback_outcome", "ignored")
+            case "confirm":
+                log(
+                    "playback_outcome",
+                    "pending",
+                    ActivityDetails(reason="confirmation_required"),
+                )
+                await cue("confirm")
+            case "unknown_tag":
+                log(
+                    "playback_outcome",
+                    "ignored",
+                    ActivityDetails(reason="unrecognized_card"),
+                )
+                await cue("unknown_tag")
+            case _:
+                reason = {"timeout": "timeout", "mismatch": "session_mismatch"}.get(
+                    response.outcome, "unavailable"
+                )
+                log(
+                    "playback_outcome",
+                    "failure",
+                    ActivityDetails.model_validate({"reason": reason}),
+                )
+                await cue("failure")
+        return response
+
+    async def ended(
+        self,
+        key: str,
+        prior: DestinationSnapshot,
+        idle: DestinationSnapshot,
+        reason: Literal["completed", "stopped", "unknown"],
+    ):
+        owner = self.owners.get(key)
+        if not owner:
+            return
+        port = self.ports[key]
+
+        async def advance(intent: PlaybackIntent, after_key: str):
+            request_id = uuid4()
+
+            def record(kind: ActivityKind, outcome: ActivityOutcome):
+                with self.engine.begin() as db:
+                    record_activity(
+                        db,
+                        ActivityEvent(
+                            kind=kind,
+                            outcome=outcome,
+                            reader_id=UUID(intent.reader_id),
+                            destination_id=UUID(key),
+                            card_id=intent.card.id,
+                            request_id=request_id,
+                        ),
+                    )
+
+            record("playback_request", "pending")
+            try:
+                result = await play(
+                    port, intent, str(request_id), self.policy, after_key=after_key
+                )
+                if await port.snapshot() != DestinationSnapshot(
+                    result.revision, result.session
+                ):
+                    raise PlaybackError("session_mismatch")
+            except SeriesExhausted:
+                record("playback_outcome", "ignored")
+                raise
+            except (PlaybackError, ValueError, OSError, RuntimeError):
+                record("playback_outcome", "failure")
+                raise
+            record("playback_outcome", "success")
+            return result
+
+        await owner.finish(
+            port, prior, idle, reason, advance, lock=self.dispatcher.lock(key)
+        )
+
+
+router = APIRouter(prefix="/api/v1")
+
+
+@router.post("/play")
+async def web_play(body: WebPlay, request: Request) -> Outcome:
+    pipeline: Pipeline = request.app.state.playback
+    return await pipeline.route(
+        body.reader_id, body.card_id, confirmation=body.confirmation
+    )

@@ -27,6 +27,9 @@ from beepcorn.scan_dispatcher import (
 )
 
 
+class SeriesExhausted(PlaybackError): ...
+
+
 class Destination(Protocol):
     @property
     def tv(self) -> AndroidTV: ...
@@ -45,6 +48,7 @@ class Destination(Protocol):
 @dataclass(frozen=True, slots=True)
 class PlaybackResult:
     session: ObservedSession
+    revision: int
     woke_tv: bool
     selection: PlaybackSelection | None
 
@@ -86,7 +90,7 @@ async def play(
                     or after.session != expected
                 ):
                     raise PlaybackError("unverified_control")
-                return PlaybackResult(expected, False, None)
+                return PlaybackResult(expected, after.revision, False, None)
 
         items = await destination.progress(intent)
         if intent.card.kind == "film":
@@ -105,7 +109,7 @@ async def play(
                 items, policy, intent.card.overrides, choose=choose
             )
             if selection is None:
-                raise PlaybackError("series_exhausted")
+                raise SeriesExhausted("series_exhausted")
             if (
                 selection.episode_budget is None
                 or intent.episode_budget is None
@@ -125,5 +129,6 @@ async def play(
             selection,
             intent.expected,
         )
-        session = await start_verified(destination.player, request)
-        return PlaybackResult(session, woke, selection)
+        snapshot = await start_verified(destination.player, request)
+        assert snapshot.session
+        return PlaybackResult(snapshot.session, snapshot.revision, woke, selection)

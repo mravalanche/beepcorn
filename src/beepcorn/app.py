@@ -19,6 +19,7 @@ from beepcorn import (
     home_assistant_settings,
     pairing,
     pairing_api,
+    playback_api,
     plex_settings,
     print_pdf,
     print_queue,
@@ -36,6 +37,8 @@ def create_app(
     *,
     plex_transport: AsyncBaseTransport | None = None,
     pairing_ports: Mapping[str, pairing.ReaderPort] | None = None,
+    playback_ports: Mapping[str, playback_api.PlayerPort] | None = None,
+    feedback: playback_api.Feedback | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -51,6 +54,12 @@ def create_app(
             migrate_database(engine)
             app.state.database = engine
             app.state.pairing = pairing.Pairing(engine, pairing_ports or {})
+            app.state.playback = playback_api.Pipeline(
+                engine,
+                app.state.pairing,
+                playback_ports if playback_ports is not None else {},
+                feedback,
+            )
             refresher = catalogue.CatalogueRefresher(
                 engine, app.state.plex_token_override, plex_transport
             )
@@ -78,6 +87,7 @@ def create_app(
         plex_settings.router, dependencies=[Depends(auth.require_access)]
     )
     app.include_router(pairing_api.router, dependencies=[Depends(auth.require_access)])
+    app.include_router(playback_api.router, dependencies=[Depends(auth.require_access)])
     app.include_router(cards.router, dependencies=[Depends(auth.require_access)])
     app.include_router(print_pdf.router, dependencies=[Depends(auth.require_access)])
     app.include_router(print_queue.router, dependencies=[Depends(auth.require_access)])

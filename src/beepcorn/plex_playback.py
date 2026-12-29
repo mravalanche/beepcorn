@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from beepcorn.media_selector import PlaybackSelection
-from beepcorn.scan_dispatcher import DestinationSnapshot, ObservedSession
+from beepcorn.scan_dispatcher import DestinationSnapshot
 
 
 class PlaybackError(Exception):
@@ -32,7 +32,9 @@ class PlexPlayer(Protocol):
 
     async def single_item_supported(self) -> bool: ...
     async def active_profile(self) -> str | None: ...
-    async def switch_profile(self, profile_id: str) -> None: ...
+    async def switch_profile(
+        self, profile_id: str, expected: DestinationSnapshot
+    ) -> None: ...
     async def visible(self, profile_id: str, media_key: str) -> bool: ...
     async def start(self, request: StreamRequest) -> None: ...
     async def observe_start(self, request_id: str) -> StreamEvidence:
@@ -40,7 +42,9 @@ class PlexPlayer(Protocol):
         ...
 
 
-async def start_verified(player: PlexPlayer, request: StreamRequest) -> ObservedSession:
+async def start_verified(
+    player: PlexPlayer, request: StreamRequest
+) -> DestinationSnapshot:
     if not request.expected.available or not all(
         value.strip()
         for value in (
@@ -65,7 +69,7 @@ async def start_verified(player: PlexPlayer, request: StreamRequest) -> Observed
         if not active:
             raise PlaybackError("profile_unknown")
         if active != request.profile_id:
-            await player.switch_profile(request.profile_id)
+            await player.switch_profile(request.profile_id, request.expected)
             if await player.active_profile() != request.profile_id:
                 raise PlaybackError("profile_mismatch")
         await player.start(request)
@@ -83,4 +87,4 @@ async def start_verified(player: PlexPlayer, request: StreamRequest) -> Observed
         or session.media_key != request.selection.media_key
     ):
         raise PlaybackError("unverified_stream")
-    return session
+    return snapshot

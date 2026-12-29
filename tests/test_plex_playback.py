@@ -39,7 +39,7 @@ class Player:
     async def active_profile(self):
         return self.profile
 
-    async def switch_profile(self, profile_id: str):
+    async def switch_profile(self, profile_id: str, expected: DestinationSnapshot):
         self.switches += 1
         if not self.blocked:
             self.profile = profile_id
@@ -58,7 +58,7 @@ class Player:
 
 def test_awake_player_requires_fresh_evidence():
     player = Player()
-    assert asyncio.run(start_verified(player, REQUEST)) == SESSION
+    assert asyncio.run(start_verified(player, REQUEST)) == SNAPSHOT
     assert player.starts == [REQUEST]
 
 
@@ -102,7 +102,8 @@ def test_disconnected_before_command():
 def test_select_once_and_leave_requested_profile_active(initial):
     player = Player()
     player.profile = initial
-    session = asyncio.run(start_verified(player, REQUEST))
+    session = asyncio.run(start_verified(player, REQUEST)).session
+    assert session
     assert player.profile == session.profile_id == "child"
     assert player.switches == int(initial != "child")
 

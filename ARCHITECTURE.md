@@ -136,7 +136,9 @@ containment and idle revision signals with the device matrix above.
 Inject destination ports keyed by saved destination UUID string and an optional
 feedback callback into `create_app`. With no port, playback is unavailable.
 Route trusted tag events to `app.state.playback.scan` and explicit removals
-and disconnects to the pairing service. Send verified session transitions
+to the pairing service. Route reader disconnects to `playback.disconnect`
+and playback state loss to `playback.destination_lost` to revoke pending switches
+and ownership. Send verified session transitions
 to `playback.ended`. Drivers must invalidate observations on lost state,
 respect disabled cues and device volume, and never retry ambiguous commands.
 No live event subscription or device driver is enabled.

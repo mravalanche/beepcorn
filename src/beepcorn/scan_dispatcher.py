@@ -133,6 +133,9 @@ class ScanDispatcher:
         self._confirmation_seconds = confirmation_seconds
         self._pending.clear()
 
+    def invalidate(self, destination_id: str):
+        self._pending.pop(destination_id, None)
+
     def lock(self, destination_id: str) -> asyncio.Lock:
         return self._locks.setdefault(destination_id, asyncio.Lock())
 
@@ -192,8 +195,11 @@ class ScanDispatcher:
                 del self._pending[scan.destination_id]
             return DispatchResult("unknown_tag")
 
-        snapshot = await observe(scan.destination_id)
-        pending = self._pending.pop(scan.destination_id, None)
+        try:
+            snapshot = await observe(scan.destination_id)
+        finally:
+            # A failed observation consumes the pending switch too.
+            pending = self._pending.pop(scan.destination_id, None)
         if not snapshot.available:
             return DispatchResult("unavailable")
         if confirmation is not None and (

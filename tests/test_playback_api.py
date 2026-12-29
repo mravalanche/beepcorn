@@ -238,3 +238,70 @@ async def test_binding_removed_during_acknowledgement(tmp_path: Path):
         pipe.feedback = remove_binding
         assert (await pipe.scan(TAG)).outcome == "mismatch"
         assert not player.commands
+
+
+async def test_two_readers_and_reconnect_cannot_supply_second_tap(tmp_path: Path):
+    async with running(tmp_path) as (client, pipe, player, _cues, _body):
+        pipe.feedback = None
+        hall = {
+            "event_type": "tag_scanned",
+            "data": {"device_id": "hall", "tag_id": "secret-tag"},
+        }
+        second = await client.post(
+            READERS,
+            json={
+                "name": "Hall",
+                "ha_device_id": "hall",
+                "role": "playback",
+                "destination_id": player.key,
+                "plex_profile_id": "child",
+            },
+            headers=HEADERS,
+        )
+        assert second.status_code == 201
+        player.state = DestinationSnapshot(
+            4, ObservedSession("other", "owner", "other", "playing")
+        )
+        assert (await pipe.scan(TAG)).outcome == "confirm"
+        pipe.pairing.removed("desk")
+        assert (await pipe.scan(hall)).outcome == "confirm"
+        pipe.disconnect("hall")
+        assert (await pipe.scan(hall)).outcome == "ignored"
+        pipe.pairing.removed("hall")
+        assert (await pipe.scan(hall)).outcome == "confirm"
+        assert not player.commands
+        pipe.pairing.removed("hall")
+        assert (await pipe.scan(hall)).outcome == "submitted"
+        assert player.commands.count("one") == 1
+
+
+async def test_failed_observation_consumes_candidate(tmp_path: Path):
+    async with running(tmp_path) as (_, pipe, player, _cues, _body):
+        player.state = DestinationSnapshot(
+            4, ObservedSession("other", "owner", "other", "playing")
+        )
+        original = player.snapshot
+
+        async def unavailable() -> DestinationSnapshot:
+            raise ConnectionError
+
+        assert (await pipe.scan(TAG)).outcome == "confirm"
+        pipe.pairing.removed("desk")
+        player.snapshot = unavailable
+        assert (await pipe.scan(TAG)).outcome == "failed"
+        pipe.pairing.removed("desk")
+        player.snapshot = original
+        assert (await pipe.scan(TAG)).outcome == "confirm"
+        assert not player.commands
+
+
+async def test_disconnected_during_acknowledgement_drops_queued_scan(tmp_path: Path):
+    async with running(tmp_path) as (_, pipe, player, _cues, _body):
+
+        async def offline(device, cue):
+            if cue == "read":
+                pipe.disconnect(device)
+
+        pipe.feedback = offline
+        assert (await pipe.scan(TAG)).outcome == "unavailable"
+        assert not player.commands

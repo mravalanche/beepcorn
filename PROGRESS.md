@@ -271,9 +271,14 @@
 - Added frontend/visual/playback.pw.ts, tests/test_playback_journey.py and the playback contract in docs/api.md. The journey runs from mock catalogue search to design, PDF export, restart, pairing, lift and verified episode completion. No physical print, device or viewing history was involved.
 - All four new Chromium runs initially lost focus on Escape. Updated frontend/src/ui/primitives.tsx to close the dialog before unmount and adjusted the DOM fixture in frontend/src/playback/playback.test.tsx. Rebuilt Storybook and ran `npm run test:visual -- --reporter=list --output=/tmp/results` in the offline Playwright container. All 28 Chromium cases passed. Frontend tests (75), TypeScript/Vite, Storybook (existing chunk warning) and backend checks from 07 (268 tests) passed.
 
+## Milestone 45 · shared-player simulation only · 2026-12-29
+
+- Updated playback_api.py, scan_dispatcher.py, tests/test_playback_api.py and ARCHITECTURE.md. Reader disconnects, failed observation and destination loss invalidate pending confirmations. Reject queued scans after a disconnect, drop ownership and require lift after reconnect. Two readers cannot supply each other's second tap.
+- `uv run --locked pytest -q -W error tests/test_playback_api.py -x` passed all 14 cases, and `.venv/bin/ruff check` passed. Physical tap acceptance still requires the Shield, TV, Plex test profile and reader.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take the simulated part of 45 with two readers sharing a destination and outage recovery. Keep household acceptance open. Use fixtures only, keep live evidence separate and update the handover.
+Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Take the hardware-free portion of 46. Exercise a clean local image, verify public source and installed routes, and document the device matrix and troubleshooting. Do not deploy or publish. Use fixtures only, keep live evidence separate and update the handover.
 
 ## Append per session
 

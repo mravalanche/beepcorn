@@ -78,6 +78,7 @@ class Pipeline:
         self.feedback = feedback
         self.dispatcher = ScanDispatcher()
         self.owners: dict[str, SessionOwner] = {}
+        self._epochs: dict[str, int] = {}
         self.configure(load(engine))
 
     def configure(self, preferences: Preferences):
@@ -89,6 +90,38 @@ class Pipeline:
         )
         for owner in self.owners.values():
             owner.cancel()
+
+    def destination_lost(self, key: str):
+        self._epochs[key] = self._epochs.get(key, 0) + 1
+        self.dispatcher.invalidate(key)
+        if owner := self.owners.get(key):
+            owner.cancel()
+
+    def disconnect(self, device: str):
+        self.pairing.disconnect(device)
+        with self.engine.begin() as db:
+            row = (
+                db.execute(select(readers).where(readers.c.ha_device_id == device))
+                .mappings()
+                .one_or_none()
+            )
+            if not row:
+                return
+            reader = ReaderView.model_validate(row)
+            if reader.destination_id:
+                self.destination_lost(str(reader.destination_id))
+            record_activity(
+                db,
+                ActivityEvent(
+                    kind="connection",
+                    outcome="failure",
+                    reader_id=reader.id,
+                    destination_id=reader.destination_id,
+                    details=ActivityDetails(
+                        integration="home_assistant", reason="disconnected"
+                    ),
+                ),
+            )
 
     async def scan(self, payload: object) -> Outcome:
         event = parse_tag_event(payload)
@@ -139,6 +172,7 @@ class Pipeline:
             else None
         )
         key = str(reader.destination_id)
+        epoch = self._epochs.get(key, 0)
         port = self.ports.get(key)
         request_id = uuid4()
         owner = self.owners.setdefault(key, SessionOwner())
@@ -185,10 +219,19 @@ class Pipeline:
                     )
 
         async def observe(destination_id: str):
-            if not port:
+            if epoch != self._epochs.get(key, 0) or not port:
                 return DestinationSnapshot(0, available=False)
-            async with asyncio.timeout(5):
-                return await port.snapshot()
+            try:
+                async with asyncio.timeout(5):
+                    state = await port.snapshot()
+            except (OSError, ValueError, RuntimeError, PlaybackError):
+                self.destination_lost(key)
+                raise
+            if not state.available:
+                self.destination_lost(key)
+            if epoch != self._epochs.get(key, 0):
+                return DestinationSnapshot(0, available=False)
+            return state
 
         async def submit(intent: PlaybackIntent):
             assert port

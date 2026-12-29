@@ -30,6 +30,9 @@ class StreamEvidence:
 class PlexPlayer(Protocol):
     """Bound to a server and player. Reject stale state at command time."""
 
+    async def active_profile(self) -> str | None: ...
+    async def switch_profile(self, profile_id: str) -> None: ...
+    async def visible(self, profile_id: str, media_key: str) -> bool: ...
     async def start(self, request: StreamRequest) -> None: ...
     async def observe_start(self, request_id: str) -> StreamEvidence:
         """Wait for a fresh server observation correlated to this request."""
@@ -48,6 +51,15 @@ async def start_verified(player: PlexPlayer, request: StreamRequest) -> Observed
     ):
         raise PlaybackError("invalid_request")
     async with asyncio.timeout(15):
+        if not await player.visible(request.profile_id, request.selection.media_key):
+            raise PlaybackError("item_unavailable")
+        active = await player.active_profile()
+        if not active:
+            raise PlaybackError("profile_unknown")
+        if active != request.profile_id:
+            await player.switch_profile(request.profile_id)
+            if await player.active_profile() != request.profile_id:
+                raise PlaybackError("profile_mismatch")
         await player.start(request)
         evidence = await player.observe_start(request.request_id)
     snapshot = evidence.snapshot

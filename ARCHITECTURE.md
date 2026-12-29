@@ -100,3 +100,9 @@ adapter must reject a stale expected snapshot and correlate a subsequent Plex
 server observation to that request. A newer revision, playing session, matching
 player, user and item are required. Timeout or mismatch leaves the actual TV
 state uncertain. Reconcile before any new action. No live driver is enabled.
+
+Check visibility under the intended account before changing the TV profile.
+Read the active profile from the client, switch explicitly if needed and
+verify again. Unknown identity or a blocked switch ends the attempt. The
+adapter must recheck identity when submitting the command. Test actual
+watch history separately with a dedicated account and permission.

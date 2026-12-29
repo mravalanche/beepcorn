@@ -26,6 +26,23 @@ class Player:
         self.evidence = evidence or StreamEvidence("player", SNAPSHOT)
         self.starts: list[StreamRequest] = []
 
+    profile: str | None = "child"
+    blocked = False
+    allowed = True
+    switches = 0
+
+    async def active_profile(self):
+        return self.profile
+
+    async def switch_profile(self, profile_id: str):
+        self.switches += 1
+        if not self.blocked:
+            self.profile = profile_id
+
+    async def visible(self, profile_id: str, media_key: str):
+        assert (profile_id, media_key) == ("child", "film")
+        return self.allowed
+
     async def start(self, request: StreamRequest):
         self.starts.append(request)
 
@@ -74,3 +91,31 @@ def test_disconnected_before_command():
             )
         )
     assert not player.starts
+
+
+@pytest.mark.parametrize("initial", ["owner", "child"])
+def test_select_once_and_leave_requested_profile_active(initial):
+    player = Player()
+    player.profile = initial
+    session = asyncio.run(start_verified(player, REQUEST))
+    assert player.profile == session.profile_id == "child"
+    assert player.switches == int(initial != "child")
+
+
+@pytest.mark.parametrize(
+    ("initial", "allowed", "reason"),
+    [
+        ("owner", True, "profile_mismatch"),
+        (None, True, "profile_unknown"),
+        ("owner", False, "item_unavailable"),
+    ],
+)
+def test_fail_closed_before_playback(initial, allowed, reason):
+    player = Player()
+    player.profile = initial
+    player.blocked = True
+    player.allowed = allowed
+    with pytest.raises(PlaybackError, match=reason):
+        asyncio.run(start_verified(player, REQUEST))
+    assert not player.starts
+    assert player.switches == int(reason == "profile_mismatch")

@@ -83,3 +83,12 @@ separately from the pouch exterior.
 - [Plex account API wrapper](https://python-plexapi.readthedocs.io/en/latest/modules/myplex.html) and [Plex post-play behaviour](https://support.plex.tv/articles/202605013-play-queue-post-play-screen/)
 - [Home Assistant WebSocket API](https://developers.home-assistant.io/docs/api/websocket/) and [Companion tag format](https://companion.home-assistant.io/docs/integrations/universal-links/)
 - [Apollo NFC-1 operations](https://wiki.apolloautomation.com/products/nfc1/examples/read-and-write-tags/) and [feedback](https://wiki.apolloautomation.com/products/nfc1/examples/led-and-buzzer/)
+
+### Android TV preparation
+
+`android_tv.prepare_tv` polls a destination-bound adapter under one deadline.
+It waits for player power, TV power, the configured input, Plex and client
+readiness in order. Each missing step gets at most one command. A positive
+result records an explicit TV wake from standby. Automatic wake gives no
+permission to power off. Adapters must report unknown state as an error.
+The current adapter is a test fixture. Live power and input checks remain open.

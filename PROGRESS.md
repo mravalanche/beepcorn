@@ -350,6 +350,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-41** Reviewed the two-tab Playwright harness, test-only NSS store and restricted reporter. Pinned Chromium passed password claim, denied login, accepted login, settings reload, both Secure cookies and origin checks twice, including scripts/living-room test --browser --suite smoke. ShellCheck passed after isolating test variables. No browser request interception.
 - **VLR-24a** Integrated devices.py commands, Pairing.current and virtual subscription waits. Passed 34 focused cases across devices, HA, ingress and draft family seeding with Pyright. Receipt, stream and snapshot APIs still in progress.
 - **VLR-26a** Reviewed household.py API executor and integrated automatic family setup. 58 host, lifecycle, access, pairing and family cases passed with -W error and Pyright. Verified password-protected setup, scoped refresh, posters, two-card write and readback, one-use web approval and phone. Reset and restart controls follow after 24.
+- **VLR-42a** Two clean pinned Chromium stacks passed scripts/living-room test --browser --suite smoke including password and auth-off, both integrations, library scope, poster and upload, nine-up A4 and Letter downloads and explicit print status. Fixed selected library ordering and scoped status counts to articles. Pair before and after print remains open.
 
 ## Next prompt
 

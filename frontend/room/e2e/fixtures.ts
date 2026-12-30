@@ -32,8 +32,9 @@ async function cookie(context: BrowserContext, name: string) {
     && entry.domain === "localhost" && entry.path === "/").toBe(true);
 }
 
-export const test = base.extend<{ tabs: Tabs }>({
-  tabs: async ({ context, page: household }, use) => {
+export const test = base.extend<{ tabs: Tabs; signIn: boolean }>({
+  signIn: [true, { option: true }],
+  tabs: async ({ context, page: household, signIn }, use) => {
     const { access, bootstrap } = await base.step("private inputs", privateInputs);
     const room = await context.newPage();
     let local = true;
@@ -80,13 +81,22 @@ export const test = base.extend<{ tabs: Tabs }>({
       const field = household.getByLabel("Setup secret");
       await expect(field).toHaveAttribute("type", "password");
       await field.fill(bootstrap);
+      if (!signIn) {
+        await household.getByLabel("Disable sign-in").check();
+        const submit = household.getByRole("button", { name: "Complete setup" });
+        await expect(submit).toBeDisabled();
+        await household.getByLabel(/I understand that anyone/).check();
+        await submit.click();
+        await expect(household.getByText(/No cards yet/)).toBeVisible();
+        return;
+      }
       await household.getByLabel("Require a password").check();
       await household.getByLabel("New password").fill(password);
       await household.getByRole("button", { name: "Complete setup" }).click();
       await expect(household.getByRole("heading", { name: "Sign in to Beepcorn" })).toBeVisible();
     });
 
-    await base.step("login", async () => {
+    if (signIn) await base.step("login", async () => {
       const field = household.getByLabel("Password", { exact: true });
       await expect(field).toHaveAttribute("type", "password");
       await field.fill(randomUUID());
@@ -100,10 +110,17 @@ export const test = base.extend<{ tabs: Tabs }>({
       await cookie(context, "__Host-beepcorn-room");
     });
 
+    await base.step("mutation guard", async () => {
+      const rejected = await household.evaluate(async () =>
+        (await fetch("/api/v1/settings", {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}",
+        })).status);
+      expect(rejected).toBe(403);
+    });
     await use({ household, room });
     await base.step("isolation", async () => {
       expect(local && !extraTab && !pageError).toBe(true);
-      expect(context.pages()).toHaveLength(2);
+      expect(context.pages().length).toBe(2);
       for (const tab of [household, room]) {
         expect(new URL(tab.url()).origin === origin).toBe(true);
       }

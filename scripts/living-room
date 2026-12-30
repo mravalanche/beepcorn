@@ -116,8 +116,13 @@ browser() (
                 ./node_modules/.bin/playwright test --config room/playwright.config.ts --project "$1" --grep "$2"' \
             smoke "$browser" "$match"
 )
+if [[ $* == "test --browser --suite auth-off" ]]; then
+    browser chromium @auth-off
+    exit
+fi
 if [[ $* == 'test --browser --suite smoke' ]]; then
     browser chromium @smoke
+    browser chromium @auth-off
     exit
 fi
 

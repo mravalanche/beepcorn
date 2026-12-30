@@ -19,7 +19,9 @@ export default class RoomReporter implements Reporter {
     if (this.failed) return;
     if (step.category === "test.step" && [
       "private inputs", "two tabs", "room access", "claim", "login",
-      "settings", "navigation", "isolation",
+      "settings", "navigation", "isolation", "auth off", "mutation guard",
+      "home assistant", "plex", "catalogue scope", "cards", "poster",
+      "upload", "queue", "a4", "letter", "print status",
     ].includes(step.title)) this.stage = step.title;
     if (step.location?.line) this.line = step.location.line;
   }

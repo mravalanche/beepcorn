@@ -29,6 +29,7 @@ from dev.living_room.ha_bus import HABus, Service
 from dev.living_room.ha_peer import HA_TOKEN, HA_URL, ROOMS, HAPeer
 from dev.living_room.ingress import Ingress
 from dev.living_room.library import PROFILES, SERVER, Library
+from dev.living_room.lifecycle import Lifecycle
 from dev.living_room.player import Client
 from dev.living_room.plex_transport import (
     ACCOUNT_TOKEN,
@@ -164,6 +165,7 @@ class Room:
         }
         self.clients = {alias: Client() for alias in ROOMS}
         self.registry = Registry(self, self.bus, self.televisions, self.clients)
+        self.lifecycle = Lifecycle(self.sessions, self.registry.by_room, self.clients)
         self.peer.service = self._service
         self.app: FastAPI | None = None
         self.epoch = 0
@@ -266,12 +268,14 @@ class Room:
                 try:
                     await clock.settle()
                     self.app = app
+                    self.lifecycle.attach(app.state.playback)
                     await self.reconcile(app)
                     self.ready = True
                     ready.set_result(None)
                     await self._stop.wait()
                 finally:
                     self.app = None
+                    await self.lifecycle.close()
                     await self._detach()
                     maintenance.cancel()
                     await asyncio.gather(maintenance, return_exceptions=True)

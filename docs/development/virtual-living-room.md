@@ -299,7 +299,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [ ] **VLR-20 · Gateway and launch** (19, D). Add the isolated Compose file, dev build, TLS gateway, launcher `up/status/access/bootstrap/down` and certificate guide. D verifies a fresh claim, library discovery, secure cookie, no external route and safe failure on port collision.
 - [x] **VLR-21 · Dynamic wiring** (14, 17, 18). Preserve empty port maps, reconcile saved reader and destination mappings and revoke retired adapters. P creates, updates and removes mappings after startup and while commands wait. No restart required.
 - [x] **VLR-22 · Trusted ingress** (12, 21). Link subscriptions to scan, removal, disconnect, snapshot loss and feedback. P proves one entry path, provisioning suppression, muted cues, held reconnect, queued-scan invalidation and independent destinations.
-- [ ] **VLR-23 · Playback lifecycle** (22). Wire session observation to `Pipeline.ended`, intervention and lost ownership. Extend [combined journey](../../tests/test_playback_journey.py) with an independent world-driven test. P passes standby to verified bounded episode and delayed cancellation without direct state edits.
+- [x] **VLR-23 · Playback lifecycle** (22). Wire session observation to `Pipeline.ended`, intervention and lost ownership. Extend [combined journey](../../tests/test_playback_journey.py) with an independent world-driven test. P passes standby to verified bounded episode and delayed cancellation without direct state edits.
 - [ ] **VLR-24 · Control API** (19, 22). Implement snapshot, actions, cursor SSE and typed client contract. P checks deduplication, slow clients, gap recovery, target conflicts and advancing while a scan awaits readiness.
 - [ ] **VLR-25 · Correlated evidence** (23, 24). Connect Activity and optional observation hooks, parent requests and inspector projections. P checks two simultaneous chains, dropped evidence, redaction canaries and no false success on timeout.
 - [ ] **VLR-26 · Seed and reset** (09, 23, 24). Seed the family via real APIs and pairing, implement clean reset and application-only restart. P verifies fresh aliases, teardown, held props, surviving DB state and expired work across generations.
@@ -510,7 +510,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 26 of 54 complete. Next **VLR-23**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 27 of 54 complete. Next **VLR-20**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -519,7 +519,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | --- | --- | --- | --- |
 | Foundation | 01–06 | 6 complete | Done |
 | External world | 07–17 | 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17 complete | Done |
-| Running app | 18–28 | 18, 19, 21, 22 complete | 20, 23, 24, 25, 26, 27, 28 |
+| Running app | 18–28 | 18, 19, 21, 22, 23 complete | 20, 24, 25, 26, 27, 28 |
 | Interactive room | 29–35 | 29, 30, 31 complete | 32, 33, 34, 35 |
 | Scenarios | 36–40 | 36, 37 complete | 38, 39, 40 |
 | Journeys and resilience | 41–50 | Pending | 41 after 20 and 29 |

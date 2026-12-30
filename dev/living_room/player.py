@@ -126,10 +126,14 @@ class Player:
 
     def invalidate(self) -> None:
         """Lose authority on restart, intervention, disconnection or retirement."""
+        self.sessions.intervene(self.alias)
+        self.disown()
+
+    def disown(self) -> None:
+        """Sever all grants and pending associations after a material transition."""
         self._pending = None
         self._matched = None
         self.last_observation = None
-        self.sessions.intervene(self.alias)
         self.on_loss()
 
     def _ambiguous(self, pending: _Pending) -> None:
@@ -416,18 +420,22 @@ class Player:
             self._matched = None
         return prior, self.snapshot()
 
+    def autoplay_possible(self, transition: Transition) -> bool:
+        return (
+            transition.destination == self.alias
+            and transition.reason == "completed"
+            and self.sessions.current(self.alias) is None
+            and self.sessions.revision(self.alias) == transition.revision
+            and self.client.single_item
+            and self._matched is not None
+            and self._matched
+            == self._snapshot(transition.revision - 1, transition.prior)
+            and transition.prior.title_key != transition.prior.media_key
+        )
+
     def inject_autoplay(self, transition: Transition, media_key: str) -> None:
         """An external breach after a purported guarantee, never an app command."""
-        if (
-            transition.destination != self.alias
-            or transition.reason != "completed"
-            or self.sessions.current(self.alias) is not None
-            or not self.client.single_item
-            or not self._matched
-            or self._matched
-            != self._snapshot(transition.revision - 1, transition.prior)
-            or transition.prior.title_key == transition.prior.media_key
-        ):
+        if not self.autoplay_possible(transition):
             raise PlaybackError("invalid_autoplay")
         prior = transition.prior
         self.sessions.start(

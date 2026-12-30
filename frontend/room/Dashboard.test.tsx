@@ -25,23 +25,36 @@ test("uses the visible room for manual actions and follows the reader destinatio
   expect(button("Study").getAttribute("aria-pressed")).toBe("true");
 });
 
-test("submits scoped profile, inventory, fault and connection changes without assuming success", () => {
+function inspectionControls() {
+  const panel = within(screen.getByRole("complementary", { name: "Inspector" }));
+  const button = (name: string) => panel.getByRole("button", { name });
+  const change = (label: string, value: string) => fireEvent.change(panel.getByLabelText(label), { target: { value } });
+  return { panel, button, change };
+}
+
+test("submits scoped profile and connection changes without assuming success", () => {
   const send = vi.fn();
   render(<Workspace view={example} disabled={false} send={send} />);
-  const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  fireEvent.click(screen.getByText("Client and history"));
+  const { panel, button, change } = inspectionControls();
+  fireEvent.click(panel.getByText("Client and history"));
   change("Active Plex client", "sam");
   expect(send).toHaveBeenLastCalledWith("lounge", { op: "profile", profile: "sam" });
-  expect(screen.getByLabelText<HTMLSelectElement>("Active Plex client").value).toBe("alex");
-  fireEvent.click(screen.getByText("Device connections"));
+  expect(panel.getByLabelText<HTMLSelectElement>("Active Plex client").value).toBe("alex");
+  fireEvent.click(panel.getByText("Device connections"));
   fireEvent.click(button("Disconnect Home Assistant"));
   expect(send).toHaveBeenLastCalledWith("ha", { op: "disconnect" });
-  fireEvent.click(screen.getByText("Plex inventory", { selector: "summary" }));
-  expect(screen.queryByRole("button", { name: "Rename" })).toBeNull();
+});
+
+test("sends inventory and fault changes only for the chosen device and operation", () => {
+  const send = vi.fn();
+  render(<Workspace view={example} disabled={false} send={send} />);
+  const { panel, button, change } = inspectionControls();
+  fireEvent.click(panel.getByText("Plex inventory", { selector: "summary" }));
+  expect(panel.queryByRole("button", { name: "Rename" })).toBeNull();
   change("Plex inventory", "film");
   fireEvent.click(button("Rename"));
   expect(send).toHaveBeenLastCalledWith("plex", { op: "inventory", item: "film", change: "rename" });
-  fireEvent.click(screen.getByText(/Faults and delays/));
+  fireEvent.click(panel.getByText(/Faults and delays/));
   change("Fault target", "desk");
   change("Effect", "delay");
   change("Latency (ms)", "345");

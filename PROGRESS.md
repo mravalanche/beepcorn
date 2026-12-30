@@ -408,6 +408,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-52a** Drafted first use, room controls, troubleshooting, optional proxy, architecture, scenarios, checks, visual review and hardware report. Verified 221 relative links and anchors. Updated household safety guidance. The mobile PR landed at 78bb825. Integrate before final rehearsals and recheck commands and captures.
 - **VLR-50f** Made buffering a real remote and scenario transition with frozen position, no authority and conservative resumption. Show revoked queue support and parked barriers, with a cancellation path after reload. Controls first exposed stale TV state after a lost scan. Verified the expected HA gap, fresh subscription after time advances and no replay. Controls and workbench passed in Chromium. 142 targeted backend cases and 20 focused frontend tests passed.
 - **VLR-50g** Merged origin/develop 78bb825 into the feature after mobile PR 3 landed. Kept its shared viewport-aware dialog instead of the earlier local fix, preserved both source archive checks and adapted the browser journey to the compact menu and filter controls. Repeat both browser engines, source comparison and existing mobile checks before sign-off.
+- **VLR-50h** First merged F had one Vitest timeout under concurrent browser load. Split independent dashboard actions and scoped queries to the inspector, retaining assertions and limits. All eight focused tests passed. Both earlier mobile engines passed before integration. Rechecking the integrated UI.
 
 ## Next prompt
 

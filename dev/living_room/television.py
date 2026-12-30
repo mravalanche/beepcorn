@@ -105,15 +105,21 @@ class Television:
             and self.shield.ready
         )
 
-    async def sync(self) -> None:
-        """Publish a fresh observation including positive losses of required entities."""
+    def entities_now(self) -> dict[str, str | None]:
+        """Compute the current sensor state without publishing an observation."""
         changes: dict[str, str | None] = dict(self._physical())
         tv_keys = {self.entities.tv_entity_id, self.entities.input_entity_id}
         for key in changes:
             online = self.tv_online if key in tv_keys else self.player_online
             if not online:
                 changes[key] = None
-        await self.bus.peer.update(changes, delay_ms=self.observation_delay_ms)
+        return changes
+
+    async def sync(self) -> None:
+        """Publish a fresh observation including positive losses of required entities."""
+        await self.bus.peer.update(
+            self.entities_now(), delay_ms=self.observation_delay_ms
+        )
 
     async def _fault(self, effect: Effects, player: bool) -> None:
         if effect.disconnect:

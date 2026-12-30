@@ -129,6 +129,14 @@ class HAPeer:
     def entities_connected(self) -> bool:
         return self._entities is not None
 
+    def restore(self, states: Mapping[str, str | None]) -> None:
+        """Initialise sensors before opening any listener."""
+        if self._serving or set(states) != self._known:
+            raise RuntimeError("Cannot restore HA sensors")
+        self._states = {
+            key: value for key, value in states.items() if value is not None
+        }
+
     def client(self) -> HomeAssistantClient:
         if not self._serving:
             raise RuntimeError("HA fixture is not listening")

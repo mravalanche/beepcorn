@@ -55,6 +55,26 @@ class Sessions:
         self._history: dict[tuple[str, str, str], MediaProgress] = {}
         self.on_end: Callable[[Transition], None] | None = None
 
+    def history(self) -> tuple[tuple[str, MediaProgress], ...]:
+        return tuple((profile, item) for (_, profile, _), item in self._history.items())
+
+    def restore(
+        self,
+        history: tuple[tuple[str, MediaProgress], ...],
+        streams: dict[str, Stream],
+    ) -> None:
+        """Rebuild only physical end timers, never a Beepcorn association."""
+        if self._streams or self._history or self.on_end:
+            raise RuntimeError("Sessions already live")
+        self._history = {
+            (SERVER.id, profile, item.media_key): item for profile, item in history
+        }
+        for alias, stream in streams.items():
+            self._streams[alias] = stream
+            self._revisions[alias] = 1
+            if timer := self._schedule(alias, stream, 1):
+                self._ends[alias] = timer
+
     def revision(self, destination: str) -> int:
         self.world.actor(destination)
         return self._revisions.get(destination, 0)

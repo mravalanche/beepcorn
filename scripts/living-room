@@ -8,7 +8,7 @@ file=$root/dev/living_room/compose.yaml
 origin=https://localhost:8443
 die() { echo "$*" >&2; exit 1; }
 engine() {
-    env -i HOME="$HOME" PATH="$PATH" docker "$@"
+    env -i HOME="$HOME" PATH="$PATH" ROOM_FIXTURE="${fixture:-clean}" docker "$@"
 }
 compose() {
     engine compose --env-file /dev/null -p "$project" -f "$file" "$@"
@@ -56,6 +56,7 @@ status() {
         die 'Gateway or room unavailable'
     [[ $(engine port "$id" 8443/tcp) == 127.0.0.1:8443 ]] || die 'Expected a loopback-only gateway'
     compose exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$state/root.crt"
+    admin status
     echo "Household $origin/"
     echo "Simulation $origin/room/"
     echo "Trust certificate $state/root.crt"
@@ -73,7 +74,7 @@ down() {
         fi
     done
     remove_images
-    rm -f -- "$state/root.crt" "$state/project"
+    rm -f -- "$state/root.crt" "$state/project" "$state/options"
 }
 remove_images() {
     for name in "$project:app" "$project-room" "$project-gateway"; do
@@ -141,6 +142,14 @@ browser() (
                 ./node_modules/.bin/playwright test --config room/playwright.config.ts --project "$1" --grep "$2"' \
             smoke "$browser" "$match"
 )
+if [[ $* == "test --browser --suite timeline" ]]; then
+    browser chromium @timeline
+    exit
+fi
+if [[ $* == "test --browser --suite controls" ]]; then
+    browser chromium @controls
+    exit
+fi
 if [[ $* == "test --browser --suite auth-off" ]]; then
     browser chromium @auth-off
     exit
@@ -151,23 +160,68 @@ if [[ $* == 'test --browser --suite smoke' ]]; then
     exit
 fi
 
-[[ $# == 1 ]] || die 'Usage: scripts/living-room up|status|access|bootstrap|down'
-case $1 in up|status|access|bootstrap|down) ;; *) die 'Unknown command' ;; esac
-[[ $state == /* && $state != *'/../'* && ! -L $state ]] || die 'Unsafe room path'
-if [[ $1 == up ]]; then mkdir -p "$state"; fi
+action=${1:-help}
+fixture=clean
+keep=no
+confirm=no
+case "$action" in
+    up|reset)
+        shift
+        if [[ ${1:-} == --fixture && $# -ge 2 ]]; then
+            fixture=$2
+            shift 2
+        elif [[ $action == reset ]]; then die 'Use reset --fixture clean or reset --fixture family'; fi
+        [[ $fixture == clean || $fixture == family ]] || die 'Unknown fixture'
+        if [[ $action == up && ${1:-} == --persist ]]; then keep=yes; shift; fi
+        [[ $# == 0 ]] || die 'Invalid startup or reset options'
+        ;;
+    destroy)
+        if [[ ${2:-} == --yes && $# == 2 ]]; then confirm=yes
+        elif [[ $# != 1 ]]; then die 'Use destroy or destroy --yes'; fi
+        ;;
+    status|access|bootstrap|login|restart-app|down) [[ $# == 1 ]] || die 'Unexpected options' ;;
+    *) die 'Usage: scripts/living-room up|status|access|bootstrap|login|restart-app|reset|down|destroy|test|run' ;;
+esac
+[[ $state == /* && $state != *'/../'* && ! -L $state && ! -L ${state%/*} ]] || die 'Unsafe room path'
+if [[ $action == up ]]; then mkdir -p "$state"; fi
 [[ -d $state && -O $state && $(stat -c %a "$state") == 700 ]] || die 'Expected a private room directory. Run up first.'
-[[ ! -L $state/project && ! -L $state/root.crt ]] || die 'Unsafe room marker'
-if [[ ! -e $state/project && $1 == up ]]; then
-    (set -C; echo "beepcornvlr$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')" > "$state/project")
+for entry in project root.crt options; do
+    [[ ! -L $state/$entry ]] || die 'Unsafe room marker'
+done
+if [[ ! -e $state/project && $action == up ]]; then
+    (set -C; echo "$fixture $keep" > "$state/options"
+        echo "beepcornvlr$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')" > "$state/project")
 fi
-[[ -f $state/project && -O $state/project && $(stat -c %a "$state/project") == 600 ]] || die 'Room marker missing or unsafe'
+for marker in "$state/project" "$state/options"; do
+    [[ -f $marker && -O $marker && $(stat -c %a "$marker") == 600 ]] || die 'Room marker missing or unsafe'
+done
 project=$(cat "$state/project")
 [[ $project =~ ^beepcornvlr[0-9a-f]{24}$ ]] || die 'Invalid room marker'
+read -r saved_fixture persist < "$state/options"
+[[ $persist == yes || $persist == no ]] && [[ $saved_fixture == clean || $saved_fixture == family ]] || die 'Invalid room options'
+if [[ $action == up && "$fixture $keep" != "$saved_fixture $persist" ]]; then
+    die 'Refusing to change an existing fixture or retention mode. Use its original up options.'
+fi
+reset_fixture=$fixture
+fixture=$saved_fixture
 engine compose version >/dev/null
 check_owner
-case $1 in
+case $action in
     up) up ;;
     status) status ;;
-    access|bootstrap) admin "$1" ;;
-    down) down ;;
+    access|bootstrap|restart-app|login) admin "$action" ;;
+    reset) admin "reset-$reset_fixture" ;;
+    down)
+        if [[ $persist == yes ]]; then
+            compose down --timeout 20
+            echo 'Room retained. Repeat the original up command to resume.'
+        else down; fi
+        ;;
+    destroy)
+        if [[ $confirm != yes ]]; then
+            read -rp 'Delete the isolated room, data and issuer? Type destroy: ' answer
+            [[ $answer == destroy ]] || die 'Cancelled'
+        fi
+        down
+        ;;
 esac

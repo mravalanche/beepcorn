@@ -23,6 +23,9 @@ services:
       args:
         APP_IMAGE: ${COMPOSE_PROJECT_NAME:?}:app
     network_mode: none
+    environment:
+      ROOM_PROJECT: ${COMPOSE_PROJECT_NAME:?}
+      ROOM_FIXTURE: ${ROOM_FIXTURE:-clean}
     tmpfs:
       - /tmp:size=128m,mode=1777
       - /run/room-admin:size=1m,uid=10001,gid=10001,mode=0700

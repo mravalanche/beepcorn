@@ -216,6 +216,15 @@ class Library:
         self._missing: set[str] = set()
         self._missing_episodes: set[str] = set()
 
+    def changes(self) -> tuple[tuple[tuple[str, str, Artwork], ...], tuple[str, ...]]:
+        """Return the sparse inventory overlay, including hidden titles."""
+        return (
+            tuple(
+                (key, item.title, item.artwork) for key, item in self._changes.items()
+            ),
+            tuple(sorted(self._missing | self._missing_episodes)),
+        )
+
     def _lookup(self, key: str) -> Title:
         if key in self._changes:
             return self._changes[key]

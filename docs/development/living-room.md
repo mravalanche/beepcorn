@@ -31,3 +31,14 @@ Enter the one-use access code in the room and the setup secret in Beepcorn. Choo
 Close both tabs and delete the disposable browser profile or remove this issuer from its Authorities list. Run `./scripts/living-room down` to remove the disposable stack, including the test database and issuer. The next fresh run has a new root. If a port collision interrupts startup, leave the existing listener alone and run `down` for the failed room. Wait until the port is free before starting again.
 
 The private project marker and public certificate live under `${XDG_STATE_HOME:-$HOME/.local/state}/beepcorn/living-room`. Do not edit the marker or reuse a volume from another project. A missing marker or incorrect ownership label stops cleanup.
+
+## Keep a family demo
+
+Run `./scripts/living-room up --fixture family --persist` for a password-protected household. Run `./scripts/living-room login` privately for its generated password and `./scripts/living-room access` separately to unlock the room. Omit `--persist` for a disposable demo. Family setup claims a new database, connects both fixtures, refreshes, saves two designs with artwork and verifies a batch on Desk before the room is ready. Desk plays as Alex and Hall as Sam in the lounge. Den plays as Alex in the study. Phone is for verification.
+
+- `restart-app` replaces Beepcorn while the simulated devices keep playing. A held card needs a lift before reuse.
+- `reset --fixture clean` and `reset --fixture family` discard the current household and world, including any unsaved experiment. The replacement dashboard needs a new access code. Resetting to family creates a new password.
+- `down` keeps an explicitly persistent project, including its issuer. Resume with the original `up` options. Time stays frozen while stopped. The last selected fixture, prop contents, actual devices, positions and history return. Leases, authorisations to play more episodes and pending TV commands do not return.
+- `destroy` asks for confirmation before removing a project, including persistent data. Use `destroy --yes` only for a deliberately disposable test. Remove browser trust after destroying an issuer.
+
+Snapshots are private volume data. They include synthetic tag contents and the generated family password. Never share a snapshot or volume as a scenario. A failed or interrupted shutdown, incomplete reset, identity mismatch or invalid snapshot can prevent a restart. Preserve the volume if diagnosing it. If the test data is expendable, destroy this project and start again. Do not remove a marker to force a resume.

@@ -303,7 +303,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-24 · Control API** (19, 22). Implement snapshot, actions, cursor SSE and typed client contract. P checks deduplication, slow clients, gap recovery, target conflicts and advancing while a scan awaits readiness.
 - [x] **VLR-25 · Correlated evidence** (23, 24). Connect Activity and optional observation hooks, parent requests and inspector projections. P checks two simultaneous chains, dropped evidence, redaction canaries and no false success on timeout.
 - [x] **VLR-26 · Seed and reset** (09, 23, 24). Seed the family via real APIs and pairing, implement clean reset and application-only restart. P verifies fresh aliases, teardown, held props, surviving DB state and expired work across generations.
-- [ ] **VLR-27 · Persistence and cleanup** (20, 26, D). Add snapshot recovery, `--persist`, `restart-app`, `reset` and guarded `destroy`. D verifies retained down/up, process restart, incomplete writes, corrupt snapshots and protection of a foreign sentinel volume.
+- [x] **VLR-27 · Persistence and cleanup** (20, 26, D). Add snapshot recovery, `--persist`, `restart-app`, `reset` and guarded `destroy`. D verifies retained down/up, process restart, incomplete writes, corrupt snapshots and protection of a foreign sentinel volume.
 - [ ] **VLR-28 · Separation gate** (20, 24, D). Extend distribution, build and image smoke tests for section 7. D compares production and dev entry points, unauthorised paths, network isolation, source parity and default driver absence. Repeat after UI builds.
 
 ### Interactive room
@@ -510,7 +510,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 33 of 54 complete. Next **VLR-27**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 34 of 54 complete. Next **VLR-28**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -519,7 +519,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | --- | --- | --- | --- |
 | Foundation | 01–06 | 6 complete | Done |
 | External world | 07–17 | 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17 complete | Done |
-| Running app | 18–28 | 18, 19, 20, 21, 22, 23, 24, 25, 26 complete | 27, 28 |
+| Running app | 18–28 | 18, 19, 20, 21, 22, 23, 24, 25, 26, 27 complete | 28 |
 | Interactive room | 29–35 | 29, 30, 31 complete | 32, 33, 34, 35 |
 | Scenarios | 36–40 | 36, 37, 38 complete | 39, 40 |
 | Journeys and resilience | 41–50 | 41 complete | 42, 43, 44, 45, 46, 47, 48, 49, 50 |

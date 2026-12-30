@@ -4,7 +4,7 @@
 import asyncio
 import json
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -162,6 +162,7 @@ class Room:
         self._atlas = atlas
         self.epoch = 0
         self._owner = uuid4().hex
+        self.checkpoint: Callable[[], None] | None = None
         self._initialise(config)
 
     def _initialise(self, config: RoomConfig) -> None:
@@ -362,8 +363,11 @@ class Room:
             (data / ".room-owner").write_text(self._owner)
         await self._server.enter_async_context(self.peer.serve())
         await self.start()
-        if self.household and not self.restored:
-            await self.household.seed()
+        if self.household:
+            if not self.restored:
+                await self.household.seed()
+            elif self.household.password:
+                await self.household.login()
         self.ready_ms = self.world.clock.now_ms
         self.ready_sequence = self.world.sequence
 
@@ -413,6 +417,10 @@ class Room:
         try:
             await self._open()
             yield
+            if self.ready and self.checkpoint:
+                await self.world.clock.set_speed(0)
+                await self.world.clock.settle()
+                self.checkpoint()
         finally:
             await self._close()
 

@@ -1,6 +1,6 @@
 # Virtual Living Room
 
-**Implementation plan · 30 December 2026 · implementation in progress.** Audit baseline `origin/develop` at `890b3c803bd652632cc6b12a812e0a8ed11dbb47`. The room, its commands, files and evidence below are proposed unless identified as existing. Start with [the tracker](#17-persistent-implementation-progress-tracker) when resuming. The implementation goal authorises consecutive milestones and an early draft PR.
+**Implementation plan · 30 December 2026 · verification in progress.** Audit baseline `origin/develop` at `890b3c803bd652632cc6b12a812e0a8ed11dbb47`. The design and baseline audit below record the approved scope. For current behaviour see the [developer guide](living-room/README.md) and [evidence ledger](living-room-evidence.md). Start with [the tracker](#17-persistent-implementation-progress-tracker) when resuming.
 
 [Architecture](#5-proposed-architecture-and-data-flows) · [Contracts](#6-integration-and-simulator-contracts) · [Dashboard](#8-user-interface-and-interaction-requirements) · [Scenarios](#9-scenario-format-and-reproducibility) · [Milestones](#10-detailed-implementation-milestones) · [Checks](#12-verification-and-acceptance-criteria) · [Hardware](#15-hardware-verification-boundaries)
 
@@ -409,8 +409,9 @@ uv run --locked python scripts/check-version.py
 uv run --locked pytest -W error
 uv run --locked ruff check
 uv run --locked ruff format --check
-uvx --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests
+uvx --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests dev/living_room
 uv build --no-sources
+uv run --locked python scripts/check-production.py dist/*.whl
 git diff --check
 git diff --cached --check
 ```
@@ -440,7 +441,7 @@ bash scripts/smoke-image.sh beepcorn:ci
 bash scripts/smoke-browser.sh beepcorn:ci
 ```
 
-**Proposed additions** (create these commands in 20, 27, 29, 38, 41 and 49 as applicable). B includes the real two-tab suite, R the headless scenario runner and L the extended profile. `test` and `run` allocate disposable projects, never reuse the interactive household and clean up even on failure.
+**Room checks.** B includes the real two-tab suite, R the headless scenario runner and L the extended profile. `test` and `run` allocate disposable projects, never reuse the interactive household and clean up even on failure.
 
 ```sh
 npm run build:room --prefix frontend

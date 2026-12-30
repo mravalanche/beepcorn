@@ -16,6 +16,8 @@ Use a Linux checkout with Bash, a local Docker Engine 25 or later, Compose v2.24
 4. Leave the card on Desk and choose **Report again**. There should still be one start. Use **+5 s** to advance the paused clock. Then **Lift** the card. A subsequent presentation counts as a new tap.
 5. **Stop** the film with the remote. Try **The Lantern Trail** (**Series** on a phone) on **Den** in the study. Compare the two TVs and look at **Client and history**. A manual intervention can end Beepcorn’s authority over a session.
 
+On smaller screens use **Open menu** in Beepcorn to reach Activity or Settings. The room’s own menu has the theme selector. **Open Beepcorn** takes you back to the household.
+
 For first use, start with [a clean household](../living-room.md#start-with-a-clean-household) instead. Claim it with the setup secret, choose the fictional Plex token and HA endpoint, and configure readers in Settings. Save and print a card in Beepcorn. Start pairing there, then present a blank on the selected writer in the room. Advance time for readback and lift when prompted. A saved design, printed insert and verified sticker are separate things.
 
 ![Lounge playing a fictional film with the remote, sticker shelf, four readers, Home Assistant observations and linked events](screenshots/chromium-inspector-dark-desktop.png)

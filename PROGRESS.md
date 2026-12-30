@@ -326,7 +326,8 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-29** Reviewed room entry, masked exchange, theme, shell and stories. Updated Vite script, Tailwind scope, Storybook, style policy and ignores. F with build:room passed 78 tests and three builds. Room markers occur only in dist-room. Storybook size advisory persists. Live access and visual matrix remain pending.
 
 - **VLR-03 correction** Reproduced 2007 and 4001 ms scheduling one millisecond late. Fixed exact integer round trips in clock.py without shortening fractional waits. All ten clock tests passed with -W error.
+- **VLR-09** Reviewed catalogue paging, image and deadline transport in plex_transport.py. Injected scheduled sleep in app.py and catalogue.py. 47 targeted tests passed including frozen PDF, offline snapshots, scheduled conflict, restricted account and 100001 cap. Scoped Pyright and Ruff passed. Host should own a clock-tracked maintenance task for deterministic draining.
 
 ## Next prompt
 
-Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-09 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.
+Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-12 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.

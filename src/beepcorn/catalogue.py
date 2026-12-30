@@ -3,6 +3,7 @@
 import logging
 import os
 from asyncio import Lock
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from typing import Annotated, Literal
 
@@ -194,7 +195,10 @@ class CatalogueRefresher:
         engine: Engine,
         token_override: SecretStr | None,
         transport: AsyncBaseTransport | None,
+        *,
+        sleep_for: Callable[[float], Awaitable[None]] | None = None,
     ) -> None:
+        self._sleep = sleep_for or sleep
         self.engine = engine
         self.token_override = token_override
         self.transport = transport
@@ -239,7 +243,7 @@ class CatalogueRefresher:
 
     async def maintain(self, interval: int) -> None:
         while True:
-            await sleep(interval)
+            await self._sleep(interval)
             try:
                 await self.refresh()
             except HTTPException as error:

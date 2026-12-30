@@ -75,7 +75,10 @@ def create_app(
                 choose=choose,
             )
             refresher = catalogue.CatalogueRefresher(
-                engine, app.state.plex_token_override, plex_transport
+                engine,
+                app.state.plex_token_override,
+                plex_transport,
+                sleep_for=timing.sleep if timing else None,
             )
             app.state.catalogue_refresher = refresher
             async with create_task_group() as tasks:

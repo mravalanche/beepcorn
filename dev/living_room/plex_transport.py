@@ -10,7 +10,7 @@ from weakref import WeakKeyDictionary
 
 import httpx
 
-from dev.living_room.library import LIBRARIES, PROFILES, SERVER, Library
+from dev.living_room.library import LIBRARIES, PROFILES, SERVER, Library, poster_png
 from dev.living_room.world import Operation, Outcome, World
 
 # Public fixture values. The setup host also rejects non-fixture input before
@@ -26,12 +26,20 @@ _SERVER_TOKENS = {
 _ORIGIN = SERVER.https_origins[0]
 _PINS = "https://plex.tv/api/v2/pins"
 _PIN_SECONDS = 180
+_PAGE = re.compile(
+    re.escape(_ORIGIN)
+    + r"/library/sections/([12])/all\?type=\1&X-Plex-Container-Start=([0-9]{1,6})&X-Plex-Container-Size=100"
+)
+_ART = re.compile(
+    re.escape(_ORIGIN) + r"/library/metadata/([0-9]{1,20})/(?:posters|thumb/([1-9]))"
+)
 
 
 @dataclass(slots=True)
 class _Scope:
     client: str
     restricted: bool
+    started_ms: int
     verified: bool = False
 
     @property
@@ -46,6 +54,11 @@ class PlexTransport(httpx.AsyncBaseTransport):
         self.atlas = atlas
         self.online = True
         self.identity = SERVER.id
+        self.latency_ms: dict[Operation, int] = {}
+        self.page_fault: (
+            tuple[str, int, Literal["oversize", "offset", "incomplete"]] | None
+        ) = None
+        self._starts: WeakKeyDictionary[asyncio.Task, int] = WeakKeyDictionary()
         self._pin = 0
         self._expires_ms = 0
         self._decision: Literal["pending", "authorized", "denied"] = "pending"
@@ -107,7 +120,85 @@ class PlexTransport(httpx.AsyncBaseTransport):
             ],
         )
 
+    def _page(self, section: str, offset: int, token: str) -> httpx.Response:
+        if token == _RESTRICTED_SERVER_TOKEN and section != "2":
+            return httpx.Response(403)
+        items = self.library.page(section, offset)
+        total = self.library.count(section)
+        if self.page_fault and self.page_fault[:2] == (section, offset):
+            match self.page_fault[2]:
+                case "oversize":
+                    total = 100_001
+                case "offset":
+                    offset += 1
+                case "incomplete":
+                    items = ()
+        return httpx.Response(
+            200,
+            json={
+                "MediaContainer": {
+                    "offset": offset,
+                    "size": len(items),
+                    "totalSize": total,
+                    "Metadata": [
+                        {
+                            "ratingKey": item.rating_key,
+                            "type": "movie" if item.kind == "film" else "show",
+                            "title": item.title,
+                            "year": item.year,
+                            "guid": item.guid,
+                        }
+                        for item in items
+                    ],
+                }
+            },
+        )
+
+    def _artwork(
+        self, rating_key: str, version: str | None, token: str
+    ) -> httpx.Response:
+        try:
+            title = self.library.title(rating_key)
+        except KeyError:
+            return httpx.Response(404)
+        if token == _RESTRICTED_SERVER_TOKEN and title.kind != "series":
+            return httpx.Response(403)
+        if version is None:
+            photos = "".join(
+                f'<Photo thumb="/library/metadata/{rating_key}/thumb/{option}" selected="{int(index == 0)}"/>'
+                for index, option in enumerate(title.posters)
+            )
+            return httpx.Response(
+                200,
+                text=f'<MediaContainer size="{len(title.posters)}">{photos}</MediaContainer>',
+            )
+        if int(version) not in title.posters:
+            return httpx.Response(404)
+        data = poster_png(self.atlas, int(version))
+        return httpx.Response(200, content=data, headers={"Content-Type": "image/png"})
+
+    async def _delay(self, operation: Operation, scope: _Scope | None) -> None:
+        delay = self.latency_ms.get(operation, 0)
+        if type(delay) is not int or delay < 0:
+            raise ValueError("Invalid transport delay")
+        # HTTPX timeouts only govern network I/O. Model its 10 s read
+        # deadline here and the 120 s catalogue bound across page requests.
+        clock = self.world.clock
+        remaining = 10_000
+        if operation == "catalogue" and scope:
+            remaining = min(remaining, scope.started_ms + 120_000 - clock.now_ms)
+        if delay and remaining > 0:
+            self.world.emit("plex", "plex", operation, "pending")
+            await clock.sleep(min(delay, remaining) / 1000)
+        if delay >= remaining:
+            self.world.emit("plex", "plex", operation, "timeout")
+            raise httpx.ReadTimeout("Virtual Plex deadline reached")
+
     def _server(self, request: httpx.Request, token: str) -> httpx.Response:
+        if page := _PAGE.fullmatch(str(request.url)):
+            return self._page(page[1], int(page[2]), token)
+        if poster := _ART.fullmatch(str(request.url)):
+            return self._artwork(poster[1], poster[2], token)
         sections = [
             {
                 "key": section.id,
@@ -158,6 +249,10 @@ class PlexTransport(httpx.AsyncBaseTransport):
             return "identity"
         if url == f"{_ORIGIN}/library/sections":
             return "libraries"
+        if _PAGE.fullmatch(url):
+            return "catalogue"
+        if _ART.fullmatch(url):
+            return "poster"
         return "request"
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
@@ -169,9 +264,13 @@ class PlexTransport(httpx.AsyncBaseTransport):
             "/api/v2/resources",
         ):
             self._scopes.pop(task, None)
+        if request.url.path == "/api/v2/user":
+            self._starts[task] = self.world.clock.now_ms
         scope = self._scopes.get(task)
         if scope and operation == "identity":
             scope.verified = False
+        if operation != "request" and self.online:
+            await self._delay(operation, scope)
         if operation == "request":
             response = httpx.Response(400)
         elif not self.online:
@@ -186,7 +285,11 @@ class PlexTransport(httpx.AsyncBaseTransport):
             elif operation == "discover":
                 response = self._account(str(request.url), token)
                 if response.is_success and request.url.path == "/api/v2/resources":
-                    self._scopes[task] = _Scope(client, token == RESTRICTED_TOKEN)
+                    self._scopes[task] = _Scope(
+                        client,
+                        token == RESTRICTED_TOKEN,
+                        self._starts.pop(task, self.world.clock.now_ms),
+                    )
             elif operation == "identity":
                 if scope and scope.client == client and self.identity == SERVER.id:
                     scope.verified = True

@@ -12,7 +12,7 @@ dependencies = [
     "argon2-cffi",
     "fastapi",
     "httpx",
-    "pillow>=12,<13",
+    "pillow>=13,<14",
     "pydantic",
     "reportlab>=4,<5",
     "sqlalchemy",
@@ -26,7 +26,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "pypdf>=6,<7",
+    "pypdf>=7.2,<8",
     "pytest",
     "ruff",
 ]

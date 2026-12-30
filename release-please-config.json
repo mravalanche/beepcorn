@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "python",
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "bootstrap-sha": "ed4d98d096cf5d4c949037ac6ddde267d159c467",
+  "packages": {
+    ".": {
+      "package-name": "beepcorn",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {"type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name.value=='beepcorn')].version"},
+        {"type": "json", "path": "frontend/package.json", "jsonpath": "$.version"},
+        {"type": "json", "path": "frontend/package-lock.json", "jsonpath": "$.version"},
+        {"type": "json", "path": "frontend/package-lock.json", "jsonpath": "$.packages[''].version"},
+        "Dockerfile"
+      ]
+    }
+  }
+}

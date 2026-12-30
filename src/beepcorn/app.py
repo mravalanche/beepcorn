@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 from pathlib import Path
 
 from anyio import create_task_group
@@ -76,7 +77,7 @@ def create_app(
         finally:
             engine.dispose()
 
-    app = FastAPI(title="Beepcorn", lifespan=lifespan)
+    app = FastAPI(title="Beepcorn", version=version("beepcorn"), lifespan=lifespan)
     app.state.auth_controls = auth.AuthControls()
     app.state.plex_transport = plex_transport
     app.include_router(auth.router)

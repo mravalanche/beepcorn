@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Sync main to develop
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+concurrency:
+  group: sync-main-to-develop
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'mravalanche/beepcorn' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - name: Open or reuse the same-repository PR and wait for its checks
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          READ_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          api="repos/$GH_REPO"
+          ahead=$(gh api "$api/compare/develop...main" --jq .ahead_by)
+          if [[ "$ahead" == 0 ]]; then exit 0; fi
+          pr=$(gh api "$api/pulls?state=open&head=mravalanche:main&base=develop" --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            pr=$(gh api "$api/pulls" -f base=develop -f head=main -f title='chore: sync main into develop' \
+              -f body='Preserve production history and release metadata. Resolve conflicts manually.' --jq .number)
+          fi
+          echo "Synchronisation PR #$pr" >> "$GITHUB_STEP_SUMMARY"
+          for _ in {1..180}; do
+            state=$(gh api "$api/pulls/$pr")
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GH_REPO" '
+              .state=="open" and .base.ref=="develop" and .head.ref=="main" and
+              .head.repo.full_name==$repo and .head.sha==$sha and .mergeable!=false
+            ' <<< "$state" >/dev/null || { echo "Conflict or changed PR. Inspect #$pr."; exit 1; }
+            # A push check on main shares the head SHA. Only trust this PR's CI.
+            runs="$api/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$GITHUB_SHA"
+            run=$(GH_TOKEN="$READ_TOKEN" gh api "$runs" | jq -r --argjson pr "$pr" '
+              [.workflow_runs[] | select(any(.pull_requests[]; .number==$pr))][0].id // empty')
+            if [[ -n "$run" ]]; then
+              check=$(GH_TOKEN="$READ_TOKEN" gh api "$api/actions/runs/$run/jobs" \
+                --jq '[.jobs[] | select(.name=="CI required")][0].conclusion // "pending"')
+              case "$check" in
+                success)
+                  if jq -e '.mergeable==true and .mergeable_state=="clean"' <<< "$state" >/dev/null; then
+                    gh pr merge "$pr" --merge --match-head-commit "$GITHUB_SHA"
+                    exit 0
+                  fi ;;
+                pending) ;;
+                *) echo "CI ended with $check. Inspect #$pr."; exit 1 ;;
+              esac
+            fi
+            sleep 15
+          done
+          exit 1

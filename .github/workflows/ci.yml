@@ -3,7 +3,9 @@ name: CI
 
 on:
   push:
+    branches: [develop, main]
   pull_request:
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -12,8 +14,8 @@ env:
   STORYBOOK_DISABLE_TELEMETRY: "1"
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.sha }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -31,6 +33,7 @@ jobs:
       - name: Test, lint and build
         run: |
           uv sync --locked
+          python scripts/check-version.py
           uv run --locked pytest -W error
           uv run --locked ruff check
           uv run --locked ruff format --check
@@ -86,14 +89,117 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  image:
+  audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and validate the image
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.7"
+          enable-cache: false
+      - run: bash scripts/audit.sh
+
+  image:
+    uses: ./.github/workflows/release-dry-run.yml
+
+  required:
+    name: CI required
+    if: always()
+    needs: [backend, frontend, visual, audit, image]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Require every result and check promotion source
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          docker build --tag beepcorn:ci .
-          bash scripts/smoke-image.sh beepcorn:ci
+          jq -e 'length == 5 and all(.[]; .result == "success")' <<< "$RESULTS"
+          if [[ "$GITHUB_BASE_REF" == main ]]; then
+            test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
+            case "$GITHUB_HEAD_REF" in
+              develop|release-please--branches--main--components--beepcorn) ;;
+              *) exit 1 ;;
+            esac
+          fi
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'mravalanche/beepcorn'
+    needs: [required, image]
+    concurrency: release-please-main
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.please.outputs.tag_name }}
+      created: ${{ steps.please.outputs.release_created }}
+    steps:
+      - name: Require an event-producing token
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - id: please
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.please.outputs.release_created == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        if: steps.please.outputs.release_created == 'true'
+        with:
+          name: verified-${{ github.sha }}
+          path: ${{ runner.temp }}/verified
+      - name: Attach corresponding source and verified digests
+        if: steps.please.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.please.outputs.tag_name }}
+          EXPECTED_SHA256: ${{ needs.image.outputs.checksum }}
+        run: |
+          # The tag was created after the CI checkout.
+          bash scripts/verify-download.sh
+          cd "$RUNNER_TEMP/verified"
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            beepcorn-source.tar.gz SHA256SUMS image-digests.txt
+
+  publish:
+    needs: [required, image, release]
+    if: >-
+      ${{ !cancelled() && github.repository == 'mravalanche/beepcorn' &&
+      github.event_name == 'push' && needs.required.result == 'success' &&
+      needs.image.result == 'success' &&
+      (github.ref == 'refs/heads/develop' ||
+       (github.ref == 'refs/heads/main' && needs.release.result == 'success' &&
+        needs.release.outputs.created == 'true')) }}
+    concurrency: publish-${{ github.ref_name == 'develop' && github.sha || 'stable' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: verified-${{ github.sha }}
+          path: ${{ runner.temp }}/verified
+      - run: sudo apt-get update && sudo apt-get install -y skopeo
+      - run: bash scripts/publish.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          EXPECTED_SHA256: ${{ needs.image.outputs.checksum }}

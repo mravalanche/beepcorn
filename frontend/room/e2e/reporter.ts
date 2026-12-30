@@ -22,6 +22,10 @@ export default class RoomReporter implements Reporter {
       "settings", "navigation", "isolation", "auth off", "mutation guard",
       "home assistant", "plex", "catalogue scope", "cards", "poster",
       "upload", "queue", "a4", "letter", "print status",
+      "physical reports", "manual playback", "device connection", "clean reset",
+      "two readers", "resume stream",
+      "writer setup", "writing", "verification", "visual review",
+      "print after pairing", "destinations", "playback", "natural end", "restart",
     ].includes(step.title)) this.stage = step.title;
     if (step.location?.line) this.line = step.location.line;
   }

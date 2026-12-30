@@ -120,10 +120,16 @@ export async function firstInstallation(tabs: Tabs) {
     const limit = household.getByLabel("Episode limit");
     await expect(limit).toHaveValue("1");
     await limit.fill("2");
+    await household.getByLabel("Start films").selectOption("resume");
+    await household.getByLabel("After playback finishes").selectOption("off");
+    await household.getByLabel(/Delay before returning home/).fill("10");
+    await household.getByLabel("Enable feedback on supported readers").check();
     await household.getByRole("button", { name: "Save playback defaults" }).click();
     await expect(household.getByText("Playback preferences saved.")).toBeVisible();
     await household.reload();
     await expect(limit).toHaveValue("2");
+    await expect(household.getByLabel("Start films")).toHaveValue("resume");
+    await expect(household.getByLabel("After playback finishes")).toHaveValue("off");
   });
 
   await test.step("navigation", async () => {

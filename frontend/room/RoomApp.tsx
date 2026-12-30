@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useState } from "react";
-import { Feedback, Loading } from "../src/ui";
+import { useCallback, useEffect, useState } from "react";
+import { Loading } from "../src/ui";
+import { Dashboard } from "./Dashboard";
 import { Access } from "./Access";
 import { RoomShell } from "./RoomShell";
 import { roomSession } from "./session";
@@ -20,11 +21,11 @@ export function RoomApp() {
     setCsrf(await roomSession(AbortSignal.timeout(10000), code));
   }
 
+  const lock = useCallback(() => setCsrf(null), []);
+  if (csrf) return <Dashboard csrf={csrf} lock={lock} />;
   return (
-    <RoomShell connection={csrf === undefined ? "connecting" : csrf ? "online" : "locked"}>
-      {csrf === undefined ? <Loading label="Checking room access" /> : csrf ? (
-        <Feedback tone="ready">Room unlocked. Open Beepcorn in a second tab to set up the household.</Feedback>
-      ) : <Access onUnlock={unlock} />}
+    <RoomShell connection={csrf === undefined ? "connecting" : "locked"}>
+      {csrf === undefined ? <Loading label="Checking room access" /> : <Access onUnlock={unlock} />}
     </RoomShell>
   );
 }

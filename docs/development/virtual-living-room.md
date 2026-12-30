@@ -311,8 +311,8 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-29 · Separate frontend** (06). Add `frontend/room/` Vite entry, TypeScript scope, shared theme, style checks and stories. F builds both outputs independently, with simulation banner, Source code link and no room imports in the app.
 - [x] **VLR-30 · Living room scene** (29). Build TV, console, Shield, remote, room switcher and compact second-room preview. F reviews stories in both themes for standby, disagreement, offline and long-title playback.
 - [x] **VLR-31 · Card shelf and readers** (29). Build prop selection, reader slots, drag and button alternatives, lift, report, rescan, phone and write controls. F covers keyboard and touch equivalents, busy and unsupported slots and distinct feedback states.
-- [ ] **VLR-32 · Live controls** (24, 27, 30, 31, 41, B). Connect scene, HA, Plex, profiles, history, time, reset and error recovery. B performs a live tap, pause, advance, disconnect and clean reset with coherent cross-tab state.
-- [ ] **VLR-33 · Inspector and timeline** (25, 32, B). Add chain filters, source comparison, live follow and bounded rendering. B follows simultaneous taps through evidence, disconnect and stream resumption, with safe unknown and failure details.
+- [x] **VLR-32 · Live controls** (24, 27, 30, 31, 41, B). Connect scene, HA, Plex, profiles, history, time, reset and error recovery. B performs a live tap, pause, advance, disconnect and clean reset with coherent cross-tab state.
+- [x] **VLR-33 · Inspector and timeline** (25, 32, B). Add chain filters, source comparison, live follow and bounded rendering. B follows simultaneous taps through evidence, disconnect and stream resumption, with safe unknown and failure details.
 - [ ] **VLR-34 · Scenario workbench** (33, 40, B). Add preset selection, active injection indicators, record, review, import, export, step, replay and divergence view. B reproduces a saved failure, rejects unsafe import and clears a fault without stale UI.
 - [ ] **VLR-35 · Visual and access review** (34, 46, B). Capture the section 12 viewport matrix, inspect each composition and remediate. F and B repeat keyboard, touch, contrast, zoom and screenshot checks. Retain reviewed baselines and a findings log.
 
@@ -510,7 +510,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 34 of 54 complete. Next **VLR-28**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 36 of 54 complete. Next **VLR-39**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -520,7 +520,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | Foundation | 01–06 | 6 complete | Done |
 | External world | 07–17 | 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17 complete | Done |
 | Running app | 18–28 | 18, 19, 20, 21, 22, 23, 24, 25, 26, 27 complete | 28 |
-| Interactive room | 29–35 | 29, 30, 31 complete | 32, 33, 34, 35 |
+| Interactive room | 29–35 | 29, 30, 31, 32, 33 complete | 34, 35 |
 | Scenarios | 36–40 | 36, 37, 38 complete | 39, 40 |
 | Journeys and resilience | 41–50 | 41 complete | 42, 43, 44, 45, 46, 47, 48, 49, 50 |
 | Delivery | 51–54 | Pending | 51 after 28, 40, 43 and 47 |

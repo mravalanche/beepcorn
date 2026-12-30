@@ -116,6 +116,12 @@ fi
 
 browser() (
     local browser=$1 match=$2
+    local -a mounts=()
+    if [[ $match == @visual ]]; then
+        review=$(mktemp -d)
+        echo "Review images in $review"
+        mounts+=(-v "$review:/review")
+    fi
     export XDG_STATE_HOME
     XDG_STATE_HOME=$(mktemp -d)
     launcher="$root/scripts/living-room"
@@ -130,7 +136,7 @@ browser() (
     project=$(cat "$browser_state/project")
     # shellcheck disable=SC2016 # Positional arguments belong to the container shell.
     { "$launcher" access && "$launcher" bootstrap; } |
-        engine run --rm -i --network "container:$project-gateway-1" --shm-size=256m \
+        engine run --rm -i "${mounts[@]}" --network "container:$project-gateway-1" --shm-size=256m \
             -v "$root/frontend:/work:ro" -w /work \
             -v "$browser_state/root.crt:/tmp/vlr-ca.crt:ro" \
             -v "$browser_state/root.crt:/etc/ssl/certs/ca-certificates.crt:ro" \
@@ -142,21 +148,16 @@ browser() (
                 ./node_modules/.bin/playwright test --config room/playwright.config.ts --project "$1" --grep "$2"' \
             smoke "$browser" "$match"
 )
-if [[ $* == "test --browser --suite timeline" ]]; then
-    browser chromium @timeline
-    exit
-fi
-if [[ $* == "test --browser --suite controls" ]]; then
-    browser chromium @controls
-    exit
-fi
-if [[ $* == "test --browser --suite auth-off" ]]; then
-    browser chromium @auth-off
-    exit
-fi
-if [[ $* == 'test --browser --suite smoke' ]]; then
-    browser chromium @smoke
-    browser chromium @auth-off
+if [[ ${1:-} == test && ${2:-} == --browser && ${3:-} == --suite && $# == 4 ]]; then
+    case "$4" in
+        controls|timeline|auth-off|journey-film|journey-series|visual) browser chromium "@$4" ;;
+        visual-webkit) browser webkit @visual ;;
+        smoke)
+            browser chromium @smoke
+            browser chromium @auth-off
+            ;;
+        *) die 'Unknown browser suite' ;;
+    esac
     exit
 fi
 

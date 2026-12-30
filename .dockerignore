@@ -29,6 +29,7 @@ docs/**
 !docs/development/
 docs/development/**
 !docs/development/virtual-living-room.md
+!docs/development/living-room-evidence.md
 !docs/install.md
 !docs/plex-setup.png
 !docs/playback-confirmation.png

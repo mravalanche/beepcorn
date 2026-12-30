@@ -1,6 +1,6 @@
 # Virtual Living Room
 
-**Implementation plan · 30 December 2026 · no implementation started.** Audit baseline `origin/develop` at `890b3c803bd652632cc6b12a812e0a8ed11dbb47`. The room, its commands, files and evidence below are proposed unless identified as existing. Start with [the tracker](#17-persistent-implementation-progress-tracker) when resuming. Implementation needs a separate goal.
+**Implementation plan · 30 December 2026 · implementation in progress.** Audit baseline `origin/develop` at `890b3c803bd652632cc6b12a812e0a8ed11dbb47`. The room, its commands, files and evidence below are proposed unless identified as existing. Start with [the tracker](#17-persistent-implementation-progress-tracker) when resuming. The implementation goal authorises consecutive milestones and an early draft PR.
 
 [Architecture](#5-proposed-architecture-and-data-flows) · [Contracts](#6-integration-and-simulator-contracts) · [Dashboard](#8-user-interface-and-interaction-requirements) · [Scenarios](#9-scenario-format-and-reproducibility) · [Milestones](#10-detailed-implementation-milestones) · [Checks](#12-verification-and-acceptance-criteria) · [Hardware](#15-hardware-verification-boundaries)
 
@@ -271,7 +271,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 
 ### Foundation
 
-- [ ] **VLR-01 · Baseline** (none). Recheck branch, PR overlap, SPEC and current test names. Create the requirement-to-test ledger in `docs/development/` with simulated and hardware columns. Run P and F. Record existing failures separately and ensure every section 12 row has an owner.
+- [x] **VLR-01 · Baseline** (none). Recheck branch, PR overlap, SPEC and current test names. Create the requirement-to-test ledger in `docs/development/` with simulated and hardware columns. Run P and F. Record existing failures separately and ensure every section 12 row has an owner.
 - [ ] **VLR-02 · Package boundary** (01). Establish `dev/living_room`, test imports, source allowlist and dev-only entry contract. Inspect Python wheel and default `create_app`. P must prove ordinary imports and routes remain clean.
 - [ ] **VLR-03 · Scheduler** (02). Build world clock, priority queue, named barriers, seed streams and bounded drain in `clock.py`. P compares chunked advances, equal deadlines, cancellation and loop cap.
 - [ ] **VLR-04 · Application time** (03). Forward clocks from `app.py` to pairing, dispatcher and pipeline. Inject chooser on first and subsequent selections and sleep on finish. P checks exact confirmation, lease and end deadlines and unchanged defaults.
@@ -342,7 +342,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [ ] **VLR-51 · Bounded CI** (28, 40, 43, 47, B). Add the section 13 smoke gate, failure artefacts and delivery-policy tests. Verify D, B and CI syntax, fail a local negative control and show the aggregate rejects failures and skips.
 - [ ] **VLR-52 · Developer guides** (35, 40, 49, B). Complete the guides, screenshots, hardware report, troubleshooting and evidence ledger in section 13. Check links, commands and filenames. Confirm every assertion has a test or a specific pending hardware entry.
 - [ ] **VLR-53 · Independent review and rehearsal** (50–52, B). Perform the full review in section 13. Remediate, rebuild from a clean export, run P, F, D, B, R and L and repeat the quick start. Record limitations and reviewed evidence.
-- [ ] **VLR-54 · Implementation PR** (53, G). Only under the subsequent implementation goal, verify the branch, open the PR to develop, inspect required checks, correct failures and record the final head and result. No merge or promotion.
+- [ ] **VLR-54 · Implementation PR** (53, G). Update the draft PR opened after the first implementation milestone, verify the branch, mark it ready for review, inspect required checks, correct failures and record the final head and result. No merge or promotion.
 
 ## 11. Dependency ordering and parallelisation opportunities
 
@@ -467,7 +467,7 @@ npm run build:room --prefix frontend
 3. On failure save only allowlisted JSON events, fixture revision, seed, failing step, safe state deltas, version, browser and reproduction command. Include scrubbed Playwright screenshots and reviewed trace excerpts where safe. Disable raw traces, videos, HTML and input logs in credential or tag steps. Never upload DBs, session storage, raw requests or private artefacts. Plant synthetic canaries and verify exclusion before upload. Use short retention (at most seven days). Keep simulator reports separate from existing visual uploads.
 4. During implementation add a short introduction and link in [README](../../README.md) and point [contributors](../../CONTRIBUTING.md) to a dedicated `docs/development/living-room/` guide. Cover prerequisites, first two tabs, claim, trust, optional proxy, interactive controls with representative reviewed screenshots and alt text, architecture, adapter extension and conformance, scenario authoring and replay, injection reference, tests, diagnostics, recovery, reset, cleanup, coverage matrix and hardware readiness. Update API or architecture docs for changed real contracts. Validate links, anchors and all commands against a clean checkout, including trust removal and teardown.
 5. Review for duplicated decisions, production leakage, unnecessary dependencies, egress, authentication, privacy, access and responsive layout, test quality, determinism, documentation accuracy, source and licence compliance, resource use and first-clone usability. Assign read-only independent QA and security review. Resolve substantiated findings, add regressions and repeat affected checks. Rehearse fresh start through teardown twice, including a retained restart. Require three consecutive clean principal browser passes without hidden retries.
-6. Commit coherent slices with Conventional Commits, e.g. `test: reproduce a held scan across reconnect`, `fix: invalidate stale destination observations`, `feat: show virtual reader feedback`. Push regularly to `origin/feat/virtual-living-room`. Fetch and inspect divergence first. Never rewrite history or overwrite other work. Only after implementation authorisation and verification use `gh pr create --base develop --head feat/virtual-living-room` with a Conventional Commit title, scope, evidence, screenshots, limitations and hardware disclaimer. Watch `gh pr checks --required --watch`, inspect failing logs, correct and rerun until the latest head passes. If blocked, record the exact check. No direct stable pushes, merging, tags, publication, branch protection changes or CI bypasses.
+6. Commit coherent slices with Conventional Commits, e.g. `test: reproduce a held scan across reconnect`, `fix: invalidate stale destination observations`, `feat: show virtual reader feedback`. Push regularly to `origin/feat/virtual-living-room`. Fetch and inspect divergence first. Never rewrite history or overwrite other work. After the first implementation milestone use `gh pr create --draft --base develop --head feat/virtual-living-room` with a Conventional Commit title, scope, evidence, screenshots, limitations and hardware disclaimer. Watch `gh pr checks --required --watch`, inspect failing logs, correct and rerun until the latest head passes. If blocked, record the exact check. No direct stable pushes, merging, tags, publication, branch protection changes or CI bypasses.
 
 ## 14. Risks, assumptions and unresolved questions
 
@@ -510,11 +510,11 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**Initial state** · 0 of 54 complete. Next ready **VLR-01** after the separate implementation goal. Planning alone closes no checkbox. [Section 10](#10-detailed-implementation-milestones) is the single milestone checklist. Keep this summary current and use [PROGRESS.md](../../PROGRESS.md) as the chronological evidence log.
+**In progress** · 1 of 54 complete. Next **VLR-02**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
-| Foundation | 01–06 | Pending | 01 |
+| Foundation | 01–06 | 1 complete | 02 |
 | External world | 07–17 | Pending | 07 after 02 |
 | Running app | 18–28 | Pending | 18 after 09 and 11 |
 | Interactive room | 29–35 | Pending | 29 after 06 |
@@ -526,4 +526,4 @@ After each meaningful slice, tick only verified items, update the count, next re
 
 **Continuation prompt for the implementation goal**
 
-> Read PROGRESS.md first, then AGENTS.md and docs/development/virtual-living-room.md including the tracker and linked contracts. Verify that the active goal authorises implementation and consecutive milestones. Inspect the working tree, origin/develop, feat/virtual-living-room and open PRs. Preserve unrelated work. Resume the first ready unchecked VLR slice, splitting it if needed. Run and record its checks, update both progress records, commit and push focused changes to the feature branch. Continue within the authorised goal. Keep simulation isolated and hardware evidence pending. Only open the implementation PR to develop at VLR-54 with authorisation. Never merge, publish or contact household services.
+> Read PROGRESS.md first, then AGENTS.md and docs/development/virtual-living-room.md including the tracker and linked contracts. Verify that the active goal authorises implementation and consecutive milestones. Inspect the working tree, origin/develop, feat/virtual-living-room and open PRs. Preserve unrelated work. Resume the first ready unchecked VLR slice, splitting it if needed. Run and record its checks, update both progress records, commit and push focused changes to the feature branch. Continue within the authorised goal. Keep simulation isolated and hardware evidence pending. Keep the implementation PR to develop in draft until VLR-54. Never merge, publish or contact household services.

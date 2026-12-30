@@ -309,14 +309,12 @@ Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR an
 - `.venv/bin/python scripts/check-version.py` returned 0.1.0. The sandboxed distribution test stalled after the delivery tests. Repeated `.venv/bin/python -m pytest -q -W error tests/test_delivery.py tests/test_distribution.py` outside the sandbox and all 11 passed. The documentation skill's `check-links.py`, local anchor, dependency graph, scenario JSON and shell syntax checks passed. Removed a trailing blank line found by `git diff --cached --check`. Built the Docker source stage from a staged Git export and compared it with `scripts/verify-release.py`'s `_verify_source`. The first local comparison omitted the expected licence field and passed after correcting that input.
 - No full application suite, hosted CI, release build or real services. All existing hardware checks remain open, including live Plex attribution and limits, HA subscriptions, Shield and TV ownership, NFC presence and write verification, printer calibration and physical 45–46.
 
+## Virtual Living Room · 30 December 2026 · implementation
+
+See the [ledger](docs/development/living-room-evidence.md) for checks and [§15](docs/development/virtual-living-room.md#15-hardware-verification-boundaries) for all outstanding hardware checks. All VLR results are simulated. Preserve the unrelated untracked PROGRESS-2026-12-29.md.
+
+- **VLR-01** Baseline at `56d4c1f`. Added the evidence ledger and source allowlist. Fetch confirmed develop at `890b3c8`, mobile #3 open with shell, distribution and smoke overlap. P and F in §12 passed including 30 targeted, 281 full and 75 frontend tests, Pyright, Ruff, packages and both web builds. Used approved execution for uv cache, loopback and npm after a sandbox cache error. Storybook warned about bundle size.
+
 ## Next prompt
 
-Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Only with the separate implementation goal, resume feat/virtual-living-room at VLR-01. Check current develop and open PRs, preserve local work and follow the plan's verification and progress instructions. Keep all household interactions fictional and hardware checks pending. Do not merge or publish.
-
-## Append per session
-
-- ID, date, status and scope actually covered
-- Files changed and decisions
-- Verification commands, outcomes and outstanding hardware evidence
-- Blockers and next ready ID
-- One self-contained continuation prompt
+Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-02 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.

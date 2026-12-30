@@ -28,7 +28,9 @@ async def test_separate_one_use_session_and_expiry(
     now = 100.0
     room.access = Access(lambda: now)
     host = create_host(room)
-    path = tmp_path / "admin.sock"
+    # A deep TMPDIR can exceed Linux's AF_UNIX address limit.
+    monkeypatch.chdir(tmp_path)
+    path = Path("admin.sock")
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=host), base_url=ORIGIN, headers=GUARD
     ) as client:

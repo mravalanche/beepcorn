@@ -131,3 +131,24 @@ async def test_milliseconds_survive_seconds_round_trip(ms: int) -> None:
     await clock.advance(1)
     assert task.done()
     await clock.close()
+
+
+async def test_clock_drains_destination_contention_and_skips_cancelled_waiter():
+    from dev.living_room.clock import DestinationLock
+
+    clock = Clock()
+    lock = DestinationLock(clock)
+    seen = []
+
+    async def enter(index: int):
+        async with lock:
+            seen.append((index, clock.now_ms))
+            await clock.sleep(0.01)
+
+    jobs = [clock.spawn(enter(i), name="scan") for i in range(4)]
+    await clock.advance(9)
+    jobs[1].cancel()
+    await clock.advance(21)
+    assert seen == [(0, 0), (2, 10), (3, 20)]
+    assert not clock.parked and not lock.locked()
+    await clock.close()

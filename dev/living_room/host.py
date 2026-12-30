@@ -15,13 +15,19 @@ from starlette.types import Message, Receive, Scope, Send
 
 from beepcorn import plex_settings, settings
 from beepcorn.app import create_app
-from beepcorn.home_assistant import HomeAssistantClient, HomeAssistantError
+from beepcorn.home_assistant import (
+    HomeAssistantClient,
+    HomeAssistantError,
+    StateChanges,
+    StateSnapshot,
+)
 from beepcorn.timing import Timing
 from dev.living_room import RoomConfig
 from dev.living_room.access import LOCAL_ORIGIN, Access, body_limit, install
-from dev.living_room.clock import Clock
+from dev.living_room.clock import Clock, DestinationLock
 from dev.living_room.ha_bus import HABus, Service
 from dev.living_room.ha_peer import HA_TOKEN, HA_URL, ROOMS, HAPeer
+from dev.living_room.ingress import Ingress
 from dev.living_room.library import PROFILES, SERVER, Library
 from dev.living_room.player import Client
 from dev.living_room.plex_transport import (
@@ -150,6 +156,7 @@ class Room:
         self._wiring = asyncio.Lock()
         self._connections = AsyncExitStack()
         self._listening = False
+        self.ingress = Ingress(self)
         self.bus = self._new_bus()
         self.televisions = {
             alias: Television(self.world, self.bus, alias, self._intervention(alias))
@@ -165,6 +172,8 @@ class Room:
         self._child: asyncio.Task[None] | None = None
 
     def _service(self, service: Service) -> bool:
+        if service.command == "cue":
+            return self.ingress.accept(service)
         device = self.televisions.get(service.device)
         return bool(device and device.accept(service))
 
@@ -179,19 +188,22 @@ class Room:
         return revoke
 
     def _new_bus(self) -> HABus:
-        return HABus(self.peer, lambda _: None, self._lost, lambda _: self._observed())
+        return HABus(self.peer, self.ingress.on_tag, self._lost, self._observed)
 
-    def _observed(self) -> None:
+    def _observed(self, change: StateSnapshot | StateChanges) -> None:
         if self.app:
             self.registry.reconcile(self.app)
+            self.ingress.on_state(change)
 
     def _lost(self) -> None:
+        self.ingress.lost()
         if self.app:
             for device in CAPABILITIES:
                 self.app.state.playback.disconnect(device)
             self.registry.reconcile(self.app)
 
     async def _detach(self) -> None:
+        await self.ingress.close()
         self.registry.close()
         if self._listening:
             self._listening = False
@@ -235,7 +247,14 @@ class Room:
                 pairing_ports=self.registry.writers,
                 playback_ports=self.registry.players,
                 reader_allowed=self.registry.permits,
-                timing=Timing(clock.monotonic, clock.sleep, clock.timeout),
+                feedback=self.ingress.feedback,
+                disabled_feedback=self.ingress.disabled,
+                timing=Timing(
+                    clock.monotonic,
+                    clock.sleep,
+                    clock.timeout,
+                    lambda: DestinationLock(clock),
+                ),
                 choose=clock.selection.choice,
                 catalogue_interval=0,
             )

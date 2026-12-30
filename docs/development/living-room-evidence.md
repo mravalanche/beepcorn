@@ -35,3 +35,7 @@ On 30 December, the P pytest run for `feat: propagate cancellable deadlines thro
 - `test_timing.py::test_pairing_lease_boundary`, `test_confirmation_boundary` and `test_selector_on_both_grants_and_exact_end_delay` cover lease and confirmation edges, both episode choices and the maximum end delay.
 - `test_deadlines.py::test_parked_operation` and `test_cue_timeout_does_not_retry` straddle the 2, 5, 15, 30 and 50 second limits. These use isolated adapter fixtures. The R1–R6 checks remain open.
 - The same run included `test_library.py::test_profile_histories_and_plex_order`, `test_missing_episode_keeps_season_and_returns_with_progress` and `test_pages_cover_101_and_large_library_without_materialising_previous_pages` for VLR-07. Real catalogue sync at scale remains part of L.
+
+## Running the household
+
+At `c6cb0f0`, 247 room cases passed with warnings as errors and full Pyright, followed by 80 focused cases including the additional destination query test. This covers ASGI claims, synthetic discovery, access expiry, mapping edits during a delayed command, reader retirement, fault hit ordering and delayed responses. Browser trust, retained state and production container checks remain separate gates.

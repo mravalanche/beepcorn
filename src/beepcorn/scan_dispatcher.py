@@ -106,6 +106,7 @@ class ScanDispatcher:
         self,
         *,
         clock: Callable[[], float] = time.monotonic,
+        lock_factory: Callable[[], asyncio.Lock] = asyncio.Lock,
         confirmation_seconds: float = 5,
         same_card: SameCardActions = SameCardActions(),
         policy: PlaybackPolicy | None = None,
@@ -116,6 +117,7 @@ class ScanDispatcher:
         self._confirmation_seconds = confirmation_seconds
         self._same_card = same_card
         self._policy = policy if policy is not None else PlaybackPolicy()
+        self._lock_factory = lock_factory
         self._locks: dict[str, asyncio.Lock] = {}
         self._held_tags: dict[str, tuple[str, str]] = {}
         self._pending: dict[str, _Confirmation] = {}
@@ -137,7 +139,9 @@ class ScanDispatcher:
         self._pending.pop(destination_id, None)
 
     def lock(self, destination_id: str) -> asyncio.Lock:
-        return self._locks.setdefault(destination_id, asyncio.Lock())
+        if destination_id not in self._locks:
+            self._locks[destination_id] = self._lock_factory()
+        return self._locks[destination_id]
 
     async def tap(
         self,

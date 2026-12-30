@@ -343,6 +343,9 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-21** Integrated registry.py and test_registry.py, added reader scope to the pipeline and fail-closed handling of disappearing ports. All eight mapping cases passed in 247 room tests with -W error and full Pyright. Tested held leases, mid-command edits, invalid scope, ownership and app restart.
 - **VLR-37** Reviewed bounded fault rules, schema validation and adapter hooks. Added scoped snapshot and progress failures. 80 targeted fault, scenario and destination tests passed after the 247-case run. Pyright clean. End and autoplay consumers follow in 23.
 
+- **VLR-20 in progress** Split into private runtime and gateway, launcher ownership and TLS smoke. In parallel 22 covers trusted ingress and FIFO contention, 23 adds lifecycle observations.
+- **VLR-22** Reviewed ingress.py and added a clock-aware FIFO lock and feedback hook. 61 adjacent then 23 ingress and lifecycle cases passed with -W error, including rejection of a delayed tag arriving between physical and reported lift, disabled feedback and independent destinations. Pyright clean.
+
 ## Next prompt
 
-Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-20 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.
+Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-23 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.

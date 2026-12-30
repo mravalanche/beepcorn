@@ -16,6 +16,7 @@ class Timing:
     monotonic: Callable[[], float] = time.monotonic
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     timeout: Deadline = asyncio.timeout
+    lock: Callable[[], asyncio.Lock] = asyncio.Lock
 
 
 REAL_TIME = Timing()

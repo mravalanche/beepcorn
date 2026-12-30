@@ -257,3 +257,28 @@ class Clock:
         await asyncio.gather(*self._tasks, return_exceptions=True)
         self._queue.clear()
         await self.settle()
+
+
+class DestinationLock(asyncio.Lock):
+    """Account for FIFO contention without advancing past a newly released waiter."""
+
+    def __init__(self, clock: Clock):
+        super().__init__()
+        self.clock = clock
+        self.waiting: list[Callable[[], None]] = []
+
+    async def acquire(self) -> Literal[True]:
+        async with self.clock.park("destination-lock") as wake:
+            self.waiting.append(wake)
+            try:
+                await super().acquire()
+                return True
+            finally:
+                self.waiting.remove(wake)
+                if not self.locked() and self.waiting:
+                    self.waiting[0]()
+
+    def release(self) -> None:
+        super().release()
+        if self.waiting:
+            self.waiting[0]()

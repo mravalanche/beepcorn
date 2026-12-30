@@ -74,6 +74,7 @@ class Pipeline:
         feedback: Feedback | None,
         *,
         timing: Timing = REAL_TIME,
+        disabled_feedback: Callable[[str, Cue], None] | None = None,
         reader_allowed: Callable[[str, str], bool] | None = None,
         choose: Callable[[tuple[str, ...]], str] = random.choice,
     ):
@@ -81,10 +82,13 @@ class Pipeline:
         self.pairing = pairing
         self.ports = ports
         self.feedback = feedback
+        self.disabled_feedback = disabled_feedback
         self.reader_allowed = reader_allowed
         self.timing = timing
         self.choose = choose
-        self.dispatcher = ScanDispatcher(clock=timing.monotonic)
+        self.dispatcher = ScanDispatcher(
+            clock=timing.monotonic, lock_factory=timing.lock
+        )
         self.owners: dict[str, SessionOwner] = {}
         self._epochs: dict[str, int] = {}
         self.configure(load(engine))
@@ -215,6 +219,8 @@ class Pipeline:
                 )
 
         async def cue(value: Cue):
+            if tag and not self.preferences.feedback and self.disabled_feedback:
+                self.disabled_feedback(reader.ha_device_id, value)
             if self.feedback and tag and self.preferences.feedback:
                 try:
                     async with self.timing.timeout(2):

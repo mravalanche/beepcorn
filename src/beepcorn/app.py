@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
+import random
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from importlib.metadata import version
@@ -32,6 +33,7 @@ from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 from beepcorn.distribution import mount_distribution
 from beepcorn.plex import suppress_wire_debug
 from beepcorn.plex_sign_in import PlexSignIn
+from beepcorn.timing import Timing
 
 
 def create_app(
@@ -41,12 +43,16 @@ def create_app(
     pairing_ports: Mapping[str, pairing.ReaderPort] | None = None,
     playback_ports: Mapping[str, playback_api.PlayerPort] | None = None,
     feedback: playback_api.Feedback | None = None,
+    timing: Timing | None = None,
+    choose: Callable[[tuple[str, ...]], str] = random.choice,
 ) -> FastAPI:
+    timers = timing or Timing()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings_overrides = settings.read_environment()
         app.state.plex_token_override = plex_settings.read_environment()
-        app.state.plex_sign_in = PlexSignIn()
+        app.state.plex_sign_in = PlexSignIn(timing.monotonic if timing else None)
         catalogue_interval = catalogue.read_sync_interval()
         suppress_wire_debug()
         engine = create_database_engine(
@@ -55,12 +61,18 @@ def create_app(
         try:
             migrate_database(engine)
             app.state.database = engine
-            app.state.pairing = pairing.Pairing(engine, pairing_ports or {})
+            app.state.pairing = pairing.Pairing(
+                engine,
+                pairing_ports if pairing_ports is not None else {},
+                clock=timers.monotonic,
+            )
             app.state.playback = playback_api.Pipeline(
                 engine,
                 app.state.pairing,
                 playback_ports if playback_ports is not None else {},
                 feedback,
+                timing=timers,
+                choose=choose,
             )
             refresher = catalogue.CatalogueRefresher(
                 engine, app.state.plex_token_override, plex_transport

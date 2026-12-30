@@ -39,7 +39,7 @@ class Player(Device):
 
 
 @asynccontextmanager
-async def running(path: Path, *, enabled=True):
+async def running(path: Path, *, enabled=True, **options):
     ports: dict[str, PlayerPort] = {}
     cues: list[str] = []
 
@@ -47,7 +47,7 @@ async def running(path: Path, *, enabled=True):
         assert device == "desk"
         cues.append(cue)
 
-    app = create_app(path, playback_ports=ports, feedback=feedback)
+    app = create_app(path, playback_ports=ports, feedback=feedback, **options)
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(

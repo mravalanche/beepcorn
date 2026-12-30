@@ -45,10 +45,12 @@ class Writer:
 
 @asynccontextmanager
 async def running(
-    path: Path, writer: Writer | None = None
+    path: Path, writer: Writer | None = None, **options
 ) -> AsyncIterator[tuple[httpx.AsyncClient, Pairing]]:
     app = create_app(
-        path, pairing_ports={"desk": writer, "hall": writer} if writer else {}
+        path,
+        pairing_ports={"desk": writer, "hall": writer} if writer else {},
+        **options,
     )
     async with (
         app.router.lifespan_context(app),

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 import asyncio
+import random
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
@@ -34,6 +35,7 @@ from beepcorn.scan_dispatcher import (
     TagScan,
 )
 from beepcorn.tag_events import parse_tag_event
+from beepcorn.timing import REAL_TIME, Timing
 
 
 class PlayerPort(Destination, EndPort, Protocol): ...
@@ -71,12 +73,17 @@ class Pipeline:
         pairing: Pairing,
         ports: Mapping[str, PlayerPort],
         feedback: Feedback | None,
+        *,
+        timing: Timing = REAL_TIME,
+        choose: Callable[[tuple[str, ...]], str] = random.choice,
     ):
         self.engine = engine
         self.pairing = pairing
         self.ports = ports
         self.feedback = feedback
-        self.dispatcher = ScanDispatcher()
+        self.timing = timing
+        self.choose = choose
+        self.dispatcher = ScanDispatcher(clock=timing.monotonic)
         self.owners: dict[str, SessionOwner] = {}
         self._epochs: dict[str, int] = {}
         self.configure(load(engine))
@@ -263,7 +270,9 @@ class Pipeline:
                 owner.cancel()
             try:
                 prefs = self.preferences
-                result = await play(port, intent, str(request_id), prefs.policy)
+                result = await play(
+                    port, intent, str(request_id), prefs.policy, choose=self.choose
+                )
                 observed = await observe(key)
                 if prefs is self.preferences:
                     owner.accept(intent, result, observed, prefs.end)
@@ -359,6 +368,7 @@ class Pipeline:
                     str(request_id),
                     self.preferences.policy,
                     after_key=after_key,
+                    choose=self.choose,
                 )
                 if await port.snapshot() != DestinationSnapshot(
                     result.revision, result.session
@@ -374,7 +384,13 @@ class Pipeline:
             return result
 
         await owner.finish(
-            port, prior, idle, reason, advance, lock=self.dispatcher.lock(key)
+            port,
+            prior,
+            idle,
+            reason,
+            advance,
+            lock=self.dispatcher.lock(key),
+            sleep=self.timing.sleep,
         )
 
 

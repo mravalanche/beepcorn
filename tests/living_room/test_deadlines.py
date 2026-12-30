@@ -8,7 +8,7 @@ from test_playback_api import TAG, running
 from beepcorn.timing import Timing
 from dev.living_room.clock import Clock
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("playback_only")]
 
 
 @pytest.mark.parametrize(

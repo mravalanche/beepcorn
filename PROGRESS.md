@@ -331,6 +331,8 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-12** Reviewed ha_bus.py and ha_peer.py subscriptions and delivery stamps. All 12 peer and bus tests passed with -W error on loopback plus scoped Pyright and Ruff. Acknowledgement differs from physical delivery. Reordered events force a fresh snapshot. Next integration checks in 15 and 22.
 - **VLR-14** Added writer.py and test_writer.py for thread-safe deferred writes and phone copy. 26 pairing and adapter tests passed with -W error, Pyright and Ruff clean. Version and slot generation gate effects and readback. An unverified physical write can persist without changing the binding.
 
+- **VLR-09 integration** The full suite showed 22 playback timer failures after connecting scheduled catalogue sleep. Disabled automatic catalogue refresh only in deadline and timing fixtures that assert no other timers exist. The separate scheduled refresh race remains active. Full P passed 427 tests including pending TV and player work, Pyright, Ruff and both packages.
+
 ## Next prompt
 
 Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-15 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.

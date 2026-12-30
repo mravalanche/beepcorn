@@ -15,7 +15,7 @@ from beepcorn.scan_dispatcher import DestinationSnapshot, ObservedSession
 from beepcorn.timing import Timing
 from dev.living_room.clock import Clock
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("playback_only")]
 
 
 async def test_pairing_lease_boundary(tmp_path: Path) -> None:

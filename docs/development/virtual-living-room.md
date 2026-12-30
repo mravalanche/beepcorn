@@ -513,6 +513,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 **In progress** · 15 of 54 complete. Next **VLR-15**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
+VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
 
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |

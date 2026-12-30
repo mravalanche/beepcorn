@@ -42,6 +42,7 @@ design/**
 dev/**
 !dev/living_room/
 !dev/living_room/*.py
+!dev/living_room/scenario-v1.schema.json
 !src/
 !src/**
 !tests/

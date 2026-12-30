@@ -337,6 +337,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-30** Reviewed scene components and stories. 12 scene and style checks, build:room and Storybook passed. Pinned Chromium captured both themes at 390 and 1440 for playing, standby, disagreement, offline and long title. Fixed a read-only capture mount, changed red playback status to mint, recaptured 20 with no width overflow. Live integration and baselines await 32 and 35.
 - **VLR-17** Added destination.py and test_destination.py. First run exposed missing request context on a later pause. Scoped it to the control, reran all 51 destination, player and TV cases plus Pyright and Ruff successfully. Card, catalogue selection, reader and intervention are rechecked at delayed effects.
 - **VLR-31** Reviewed readers/ shelf, slots, drag alternatives and cues. Corrected phone clipping and premature lift guidance. Pinned Chromium recaptured 16 states, passed keyboard at 1440 and touch at 390 in both themes. 29 scoped Vitest and build:room passed. These are Storybook interactions only.
+- **VLR-36** Reviewed scenario.py and generated v1 schema, added source allowlist. All 53 parser cases passed with -W error including the plan example, alias parity, invalid ordering and input bounds. Ruff and Pyright clean. Execution and fault effects follow in 37–40.
 
 ## Next prompt
 

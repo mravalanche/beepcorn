@@ -152,3 +152,9 @@ Protected `GET` and `PUT /api/v1/settings/playback` read and replace the
 global defaults. Migration 0012 stores a validated preferences document.
 Saving replaces outstanding switch confirmations and revokes automatic
 continuation and end actions. The destination locks remain in place.
+
+### Simulation boundary
+
+The [development host](docs/development/living-room/architecture.md) constructs the same application with explicit ports, an HTTPX transport, a loopback HA peer, clock, selector and observation callbacks. Production keeps its own defaults. No environment variable enables the room. Its dashboard, gateway and driver registration live outside the installed package.
+
+The dispatcher captures the offered confirmation before queuing a tap. It also checks for replaced playback preferences across the destination lock. A driver delaying a scan command must check the intent's optional `binding_current` callback at the point of effect, along with reader mapping and observed state. It must drop the command if the binding changed. The callback stays in the process and never becomes a protocol field.

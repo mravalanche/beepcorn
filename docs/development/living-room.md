@@ -4,14 +4,14 @@ Use this development environment with fictional data only. It runs the Beepcorn 
 
 ## Start with a clean household
 
-Use Linux with Bash and local Docker Engine with Compose v2.20.2 or later. The first build downloads base images and locked dependencies. Reserve TCP port 8443 on loopback. From the repository root run the following commands.
+Use Linux with Bash and local Docker Engine with Compose v2.24 or later. The first build downloads base images and locked dependencies. Reserve TCP port 8443 on loopback. From the repository root run the following commands.
 
 ```sh
 ./scripts/living-room up
 ./scripts/living-room status
 ```
 
-The launcher builds locally, starts the app in a networkless container and waits for the HTTPS gateway to reach the control service. It prints two local addresses and the path and SHA-256 fingerprint of the public test certificate. The gateway has a dedicated bridge and reaches the application only through a Unix socket. Only the gateway has a published port. The launcher ignores Compose overrides, integration settings and proxy variables from your shell. Use the same user and local Docker daemon for the whole run.
+The launcher builds locally, starts the app in a networkless container and waits for the HTTPS gateway to reach the control service. It prints two local addresses and the path and SHA-256 fingerprint of the public test certificate. The gateway has a dedicated bridge and reaches the application only through a Unix socket. Only the gateway has a published port. The launcher ignores Compose overrides, integration settings and proxy variables from your shell. Use the same user and local Docker daemon for the whole run. The launcher prefers the rootless socket at `/run/user/$UID/docker.sock` and otherwise selects `/var/run/docker.sock`. It ignores the saved Docker context. Use a recent Engine with health check start intervals (25 or later) and the default local BuildKit builder. See the [room guide](living-room/README.md) for the family demo, controls and troubleshooting.
 
 ### Trust this room only
 
@@ -24,7 +24,7 @@ Open [Beepcorn](https://localhost:8443/) and the [room](https://localhost:8443/r
 ./scripts/living-room bootstrap
 ```
 
-Enter the one-use access code in the room and the setup secret in Beepcorn. Choose a new test password or explicitly turn off household authentication. Neither choice unlocks the simulation. To connect the fixtures in Settings use **Use Plex token** with `room-catalogue`, select Lantern and both libraries, then refresh. Guided sign-in is blocked. For Home Assistant use `http://127.0.0.1:18123` and `room-ha-token`. This address belongs to the private application container. Never substitute real credentials.
+The latest room code is valid for five real minutes. The room session lasts four real hours. Enter the one-use access code in the room and the setup secret in Beepcorn. Choose a new test password or explicitly turn off household authentication. Neither choice unlocks the simulation. To connect the fixtures in Settings use **Use Plex token** with `room-catalogue`, select Lantern and both libraries, then refresh. Guided sign-in is blocked. For Home Assistant use `http://127.0.0.1:18123` and `room-ha-token`. This address belongs to the private application container. Never substitute real credentials.
 
 ### Stop and remove trust
 

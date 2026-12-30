@@ -144,3 +144,19 @@ test("conflicting and unassigned reader mappings stay explicit", () => {
   rerender(<CardShelf cards={cards} readers={[{ ...desk, role: "unassigned" }]} onCommand={vi.fn()} />);
   expect(screen.getByText("Desk · Unassigned · Empty")).toBeTruthy();
 });
+
+test.each(["complete", "cancelled"] as const)("keeps the %s result in details after lifting", pairing => {
+  shelf({ ...desk, card: null, pairing });
+  expect(screen.queryByText(/Lift any remaining card|Waiting for a lift|Last session/)).toBeNull();
+  const summary = screen.getByText("Reader, sticker and cues");
+  fireEvent.click(summary);
+  const details = within(summary.closest("details")!);
+  expect(details.getByText("Last pairing")).toBeTruthy();
+  expect(details.getByText(pairing === "complete" ? "Verified" : "Cancelled")).toBeTruthy();
+});
+
+test("phone verification after lift explains the next action without asking for another lift", () => {
+  shelf({ ...phone, card: null, pairing: "phone", phoneCard: "blank" });
+  expect(screen.getByText(/Copy the phone write here/)).toBeTruthy();
+  expect(screen.queryByText(/Lift the card/)).toBeNull();
+});

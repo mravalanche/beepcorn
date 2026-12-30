@@ -10,12 +10,21 @@ const pairing: Record<PairingStep, string> = {
   verify: "Waiting for readback. Leave the card on the reader.",
   remove: "Verified. Lift the card before continuing.",
   mismatch: "Readback didn’t match. Lift the card and choose Retry card in Beepcorn.",
-  complete: "Pairing verified. Lift any remaining card.",
-  cancelled: "Pairing cancelled. Lift any remaining card.",
+  complete: "Last session · Pairing verified.",
+  cancelled: "Last session · Pairing cancelled.",
   expired: "Pairing expired. Start again in Beepcorn.",
   disconnected: "Pairing disconnected. Check the saved link in Beepcorn.",
   failed: "Pairing failed. Check the sticker and the saved link in Beepcorn.",
 };
+
+function guidance(step: PairingStep, reader: Reader) {
+  if (!reader.card) {
+    if (step === "phone") return "Copy the phone write here, then present the same card for verification.";
+    if (step === "mismatch") return "Readback didn’t match. Choose Retry card in Beepcorn.";
+    if (step === "complete" || step === "cancelled") return null;
+  }
+  return pairing[step];
+}
 
 const writes = {
   queued: "Write queued",
@@ -43,6 +52,8 @@ const cues = {
 export function ReaderGuidance({ reader }: { reader: Reader }) {
   const { pairing: step, write } = reader;
   const phoneUnavailable = step === "phone" && (!canReport(reader) || !canUsePhone(reader));
+  const message = phoneUnavailable ? "Phone verification unavailable. Check the reader in Beepcorn."
+    : step && guidance(step, reader);
   const failed = phoneUnavailable || write === "failed" || write === "lost" ||
     step === "mismatch" || step === "failed" || step === "disconnected";
   return (
@@ -53,9 +64,9 @@ export function ReaderGuidance({ reader }: { reader: Reader }) {
           {" "}Moving a card only changes its physical position.
         </Feedback>
       )}
-      {(step || write) && (
+      {(message || write) && (
         <Feedback tone={failed ? "error" : step === "complete" || step === "remove" ? "ready" : "pending"}>
-          {write && <strong>{writes[write]}. </strong>}{phoneUnavailable ? "Phone verification unavailable. Check the reader in Beepcorn." : step && pairing[step]}
+          {write && <strong>{writes[write]}. </strong>}{message}
         </Feedback>
       )}
     </>
@@ -78,6 +89,12 @@ export function ReaderDetails({ reader, card }: { reader: Reader; card?: Card })
         <dd>{roles[reader.role]}</dd>
         <dt>Capabilities</dt>
         <dd>{features.join(" · ") || "None"}</dd>
+        {!reader.card && (reader.pairing === "complete" || reader.pairing === "cancelled") && (
+          <>
+            <dt>Last pairing</dt>
+            <dd>{reader.pairing === "complete" ? "Verified" : "Cancelled"}</dd>
+          </>
+        )}
         {card && (
           <>
             <dt>{card.label}</dt>

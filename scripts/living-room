@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+set -euo pipefail
+umask 077
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+state=${XDG_STATE_HOME:-"$HOME/.local/state"}/beepcorn/living-room
+file=$root/dev/living_room/compose.yaml
+origin=https://localhost:8443
+die() { echo "$*" >&2; exit 1; }
+engine() {
+    env -i HOME="$HOME" PATH="$PATH" docker "$@"
+}
+compose() {
+    engine compose --env-file /dev/null -p "$project" -f "$file" "$@"
+}
+admin() { compose exec -T room python -m dev.living_room.admin "$@"; }
+check_owner() {
+    local kind item label
+    for kind in volume network container; do
+        case $kind in
+            volume) items=(household socket issuer) ;;
+            network) items=(isolated) ;;
+            container) items=(room gateway) ;;
+        esac
+        for item in "${items[@]}"; do
+            if [[ $kind == container ]]; then
+                name="$project-$item-1"
+                label='{{index .Config.Labels "io.beepcorn.room"}}'
+            else
+                name="${project}_$item"
+                label='{{index .Labels "io.beepcorn.room"}}'
+            fi
+            if engine "$kind" inspect "$name" >/dev/null 2>&1; then
+                [[ $(engine "$kind" inspect --format "$label" "$name") == "$project" ]] ||
+                    die "Refusing foreign $kind $name"
+            fi
+        done
+    done
+    for name in "$project:app" "$project-room" "$project-gateway"; do
+        if engine image inspect "$name" >/dev/null 2>&1; then
+            [[ $(engine image inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$name") == "$project" ]] ||
+                die 'Refusing foreign image'
+        fi
+    done
+    local ids
+    ids=$(engine container ls -aq --filter "label=com.docker.compose.project=$project")
+    for item in $ids; do
+        [[ $(engine inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$item") == "$project" ]] ||
+            die "Foreign Compose container in the project"
+    done
+}
+status() {
+    local id
+    id=$(compose ps -q gateway)
+    [[ -n $id && $(engine inspect --format '{{.State.Health.Status}}' "$id") == healthy ]] ||
+        die 'Gateway or room unavailable'
+    [[ $(engine port "$id" 8443/tcp) == 127.0.0.1:8443 ]] || die 'Expected a loopback-only gateway'
+    compose exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$state/root.crt"
+    echo "Household $origin/"
+    echo "Simulation $origin/room/"
+    echo "Trust certificate $state/root.crt"
+    compose exec -T gateway python -c 'import hashlib, ssl
+with open("/data/caddy/pki/authorities/local/root.crt") as f:
+    print("SHA-256", hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest())'
+}
+down() {
+    check_owner
+    compose down --timeout 20
+    for item in household socket issuer; do
+        name="${project}_$item"
+        if engine volume inspect "$name" >/dev/null 2>&1; then
+            engine volume rm "$name" >/dev/null
+        fi
+    done
+    for name in "$project:app" "$project-room" "$project-gateway"; do
+        if engine image inspect "$name" >/dev/null 2>&1; then
+            [[ $(engine image inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$name") == "$project" ]] ||
+                die 'Refusing foreign image'
+            engine image rm "$name" >/dev/null
+        fi
+    done
+    rm -f -- "$state/root.crt" "$state/project"
+}
+up() {
+    engine build --label "io.beepcorn.room=$project" -t "$project:app" "$root"
+    compose build
+    compose up -d --wait --wait-timeout 60 --no-build
+    status
+}
+
+[[ $# == 1 ]] || die 'Usage: scripts/living-room up|status|access|bootstrap|down'
+case $1 in up|status|access|bootstrap|down) ;; *) die 'Unknown command' ;; esac
+[[ $state == /* && $state != *'/../'* && ! -L $state ]] || die 'Unsafe room path'
+if [[ $1 == up ]]; then mkdir -p "$state"; fi
+[[ -d $state && -O $state && $(stat -c %a "$state") == 700 ]] || die 'Expected a private room directory. Run up first.'
+[[ ! -L $state/project && ! -L $state/root.crt ]] || die 'Unsafe room marker'
+if [[ ! -e $state/project && $1 == up ]]; then
+    (set -C; echo "beepcornvlr$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')" > "$state/project")
+fi
+[[ -f $state/project && -O $state/project && $(stat -c %a "$state/project") == 600 ]] || die 'Room marker missing or unsafe'
+project=$(cat "$state/project")
+[[ $project =~ ^beepcornvlr[0-9a-f]{24}$ ]] || die 'Invalid room marker'
+engine compose version >/dev/null
+check_owner
+case $1 in
+    up) up ;;
+    status) status ;;
+    access|bootstrap) admin "$1" ;;
+    down) down ;;
+esac

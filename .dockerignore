@@ -30,6 +30,7 @@ docs/**
 docs/development/**
 !docs/development/virtual-living-room.md
 !docs/development/living-room-evidence.md
+!docs/development/living-room.md
 !docs/install.md
 !docs/plex-setup.png
 !docs/playback-confirmation.png
@@ -42,6 +43,9 @@ design/**
 dev/**
 !dev/living_room/
 !dev/living_room/*.py
+!dev/living_room/compose.yaml
+!dev/living_room/Caddyfile
+!dev/living_room/Dockerfile
 !dev/living_room/scenario-v1.schema.json
 !src/
 !src/**

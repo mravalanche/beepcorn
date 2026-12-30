@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from starlette.responses import JSONResponse
+from starlette.staticfiles import StaticFiles
 from starlette.types import Message, Receive, Scope, Send
 
 from beepcorn import plex_settings, settings
@@ -376,7 +377,9 @@ class Room:
             self._requests.discard(task)
 
 
-def create_host(room: Room, *, origin: str = LOCAL_ORIGIN) -> FastAPI:
+def create_host(
+    room: Room, *, origin: str = LOCAL_ORIGIN, static: Path | None = None
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(host: FastAPI) -> AsyncIterator[None]:
         async with room.running():
@@ -384,5 +387,7 @@ def create_host(room: Room, *, origin: str = LOCAL_ORIGIN) -> FastAPI:
 
     host = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     install(host, room, origin)
+    if static is not None:
+        host.mount("/room", StaticFiles(directory=static, html=True))
     host.mount("/", room.forward)
     return host

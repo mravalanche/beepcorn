@@ -39,6 +39,13 @@ def mount_distribution(app: FastAPI) -> None:
         for route in SPA_ROUTES:
             app.add_api_route(route, index_page, include_in_schema=False)
 
+        @app.get("/favicon.ico", include_in_schema=False)
+        async def favicon() -> FileResponse:
+            icon = web_root / "favicon.ico"
+            if not icon.is_file():
+                raise HTTPException(status_code=404, detail="Favicon unavailable.")
+            return FileResponse(icon, media_type="image/vnd.microsoft.icon")
+
     archive = os.environ.get("BEEPCORN_SOURCE_ARCHIVE")
     if archive:
         archive_file = Path(archive).resolve(strict=True)

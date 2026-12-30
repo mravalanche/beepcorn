@@ -41,6 +41,7 @@ export function ReferenceCollection({ initialSearch = "" }: { initialSearch?: st
       title="Reference collection"
       filters={
         <SearchFilters
+          activeFilters={[pairing, printing, genre].filter(Boolean).length}
           label="Card filters"
           search={
             <TextField

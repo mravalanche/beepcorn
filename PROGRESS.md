@@ -309,3 +309,10 @@ Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR an
 - Verification commands, outcomes and outstanding hardware evidence
 - Blockers and next ready ID
 - One self-contained continuation prompt
+
+## Mobile browser and icons · 2026-12-30 · checkpoint
+
+- Branch feature/mobile-browser from origin/develop 890b3c8. Shared shell, dialog, filters, theme and responsive CSS in frontend/src, Storybook fixtures, Playwright coverage and reviewed 390px baselines in frontend/visual. Desktop baselines unchanged. Browser icons generated from brand-mark.svg, public manifest, HTML and narrow FastAPI favicon route, distribution tests, Docker smoke checks and CONTRIBUTING.md.
+- Passed npm test --prefix frontend (76), npm run build and build-storybook --prefix frontend, Docker Playwright npm run test:visual (41 Chromium), uv run --locked pytest -W error (282), Ruff check and format --check, Pyright 1.1.408, Docker build and scripts/smoke-image.sh and scripts/smoke-browser.sh. Ran the documented icon generator. Fixture screenshots in /tmp/mobile-proof and /tmp/icons.png. No live devices or Safari verification.
+- Stopped at user request. WebKit run started (/tmp/mob-webkit.log). Check narrow print queue scroll measurements after resize, menu vertical spacing in WebKit, one-character title link targets and authenticated 992px fit. Existing Tailscale preview still serves the earlier build.
+- Continuation prompt: Resume feature/mobile-browser, review the WebKit results and remaining mobile checks above, update the user guide and rerun affected checks before submitting to develop.

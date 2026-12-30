@@ -1,0 +1,50 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.room-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-5);
+  overflow-wrap: anywhere;
+}
+
+.room-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  border-radius: 2rem;
+  padding: var(--ui-space-1) var(--ui-space-3);
+  background: color-mix(in srgb, var(--ui-primary) 20%, var(--ui-surface));
+  font-size: var(--ui-type-small);
+  font-weight: 700;
+}
+
+.room-banner::before {
+  content: "";
+  width: 0.8em;
+  height: 0.8em;
+  border: 0.125rem dashed currentColor;
+  border-radius: 50%;
+}
+
+.room-access {
+  display: grid;
+  justify-self: center;
+  inline-size: min(100%, 30rem);
+  gap: var(--ui-space-4);
+  margin-block: clamp(var(--ui-space-2), 8vh, var(--ui-space-9));
+}
+
+.room-access code {
+  display: block;
+  padding: var(--ui-space-3);
+  background: var(--ui-canvas);
+  border-radius: var(--ui-radius-field);
+}
+
+.room-household {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-block-size: var(--ui-target);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

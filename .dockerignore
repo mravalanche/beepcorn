@@ -48,6 +48,13 @@ dev/**
 !tests/**
 !frontend/
 !frontend/index.html
+!frontend/room/
+frontend/room/**
+!frontend/room/index.html
+!frontend/room/**/*.ts
+!frontend/room/**/*.tsx
+!frontend/room/**/*.css
+!frontend/room/tsconfig.json
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/tsconfig.json
@@ -68,6 +75,7 @@ dev/**
 **/.uv-cache
 **/node_modules
 /frontend/dist
+/frontend/dist-room
 /frontend/storybook-static
 /frontend/playwright-report
 /frontend/test-results

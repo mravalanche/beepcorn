@@ -323,6 +323,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-08** Integrated PlexTransport and test_plex_transport.py after review. Eight onboarding and PIN tests passed in a 42-case targeted run with pytest -W error plus Ruff and full Pyright. Scopes require a matching client, account, discovery and server identity in the same task. No guided URL followed.
 - **VLR-11** Reviewed ha_peer.py, injected jitter and sleep in home_assistant.py and exercised discovery, malformed frames, auth failure, delayed and reordered changes, loss and resubscription. All five peer and ten existing HA tests passed on loopback in the 42-case run. Pyright and Ruff clean. Ready for 12.
 - **VLR-10** Added sessions.py and test_sessions.py. Four session tests passed within the 42-case run plus Pyright and Ruff. One active writer per server, profile and item. Only natural completion marks a watch. Pause, seek, restart and intervention invalidate prior end timers. Hardware semantics unverified.
+- **VLR-29** Reviewed room entry, masked exchange, theme, shell and stories. Updated Vite script, Tailwind scope, Storybook, style policy and ignores. F with build:room passed 78 tests and three builds. Room markers occur only in dist-room. Storybook size advisory persists. Live access and visual matrix remain pending.
 
 ## Next prompt
 

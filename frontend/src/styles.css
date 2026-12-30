@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/fredoka";
-@import "tailwindcss";
+@import "tailwindcss" source("./");
 
 @theme inline {
   --color-canvas: var(--ui-canvas);

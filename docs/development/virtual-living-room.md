@@ -308,7 +308,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 
 ### Interactive room
 
-- [ ] **VLR-29 · Separate frontend** (06). Add `frontend/room/` Vite entry, TypeScript scope, shared theme, style checks and stories. F builds both outputs independently, with simulation banner, Source code link and no room imports in the app.
+- [x] **VLR-29 · Separate frontend** (06). Add `frontend/room/` Vite entry, TypeScript scope, shared theme, style checks and stories. F builds both outputs independently, with simulation banner, Source code link and no room imports in the app.
 - [ ] **VLR-30 · Living room scene** (29). Build TV, console, Shield, remote, room switcher and compact second-room preview. F reviews stories in both themes for standby, disagreement, offline and long-title playback.
 - [ ] **VLR-31 · Card shelf and readers** (29). Build prop selection, reader slots, drag and button alternatives, lift, report, rescan, phone and write controls. F covers keyboard and touch equivalents, busy and unsupported slots and distinct feedback states.
 - [ ] **VLR-32 · Live controls** (24, 27, 30, 31, 41, B). Connect scene, HA, Plex, profiles, history, time, reset and error recovery. B performs a live tap, pause, advance, disconnect and clean reset with coherent cross-tab state.
@@ -510,14 +510,14 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 10 of 54 complete. Next **VLR-09**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 11 of 54 complete. Next **VLR-09**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
 | Foundation | 01–06 | 6 complete | Done |
 | External world | 07–17 | 07, 08, 10, 11 complete | 09, 12, 13, 14, 15, 16, 17 |
 | Running app | 18–28 | Pending | 18 after 09 and 11 |
-| Interactive room | 29–35 | Pending | 29 |
+| Interactive room | 29–35 | 29 complete | 30, 31, 32, 33, 34, 35 |
 | Scenarios | 36–40 | Pending | 36 |
 | Journeys and resilience | 41–50 | Pending | 41 after 20 and 29 |
 | Delivery | 51–54 | Pending | 51 after 28, 40, 43 and 47 |

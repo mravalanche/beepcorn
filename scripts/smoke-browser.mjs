@@ -48,7 +48,14 @@ try {
   await page.getByText("Playback preferences saved.").waitFor();
   await page.reload();
   if (await page.getByLabel("Episode limit").inputValue() !== "2") throw new Error();
+  step = "signed-in header at the desktop breakpoint";
+  await page.setViewportSize({ width: 992, height: 768 });
+  await page.getByRole("navigation", { name: "Main" }).waitFor();
+  await page.getByRole("button", { name: "Sign out", exact: true }).waitFor();
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth ||
+    document.querySelector(".ui-shell-bar").offsetHeight > 72)) throw new Error();
   step = "mobile sign out";
+  await page.setViewportSize({ width: 320, height: 640 });
   await menu.click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByLabel("Password", { exact: true }).waitFor();

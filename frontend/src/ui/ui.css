@@ -291,6 +291,11 @@
   color: var(--ui-text);
 }
 
+/* WebKit can include the full native option text in the page's scroll width. */
+.ui-field select {
+  contain: paint;
+}
+
 .ui-field :is(input, select)[aria-invalid="true"] {
   border-color: var(--ui-error);
 }
@@ -396,6 +401,8 @@
 
 .ui-dialog {
   position: fixed;
+  block-size: max-content;
+  align-content: start;
   inline-size: min(calc(100% - var(--ui-space-7)), 34rem);
   inset-block-start: var(--ui-viewport-top, 0px);
   inset-block-end: calc(100dvh - var(--ui-viewport-height, 100dvh) - var(--ui-viewport-top, 0px));
@@ -549,6 +556,7 @@
 .ui-media-details a,
 .ui-feedback a {
   display: inline-flex;
+  min-inline-size: var(--ui-target);
   align-items: center;
   min-block-size: var(--ui-target);
 }

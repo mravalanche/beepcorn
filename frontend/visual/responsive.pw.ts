@@ -16,6 +16,7 @@ test("mobile menu is modal, restores focus and keeps nested Cards selected", asy
   await page.keyboard.press("Enter");
   await expect(menu.getByRole("button", { name: "Close" })).toBeFocused();
   await expect(menu.getByRole("link")).toHaveCount(5);
+  expect(await menu.evaluate((node) => node.clientHeight)).toBeLessThan(500);
   const cards = menu.getByRole("link", { name: "Cards" });
   await expect(cards).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Tab");
@@ -79,20 +80,35 @@ for (const id of [
     await page.setViewportSize({ width: 320, height: 568 });
     await story(page, id);
     await expect(page.locator("main h1").first()).toBeVisible();
-    for (const width of [320, 768, 844, 1024]) {
+    if (id === "print-queue--light") await expect(page.getByLabel("Design revision")).toBeVisible();
+    for (const width of [320, 390, 430, 768, 844, 1024]) {
       await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
       await expect(page.locator(".ui-shell-bar")).toHaveAttribute("data-compact", String(width < 992));
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      const undersized = await page.locator("button:visible, select:visible, input:visible").evaluateAll(
+      const undersized = await page.locator("button:visible, select:visible, input:visible, main a:visible").evaluateAll(
         (controls) => controls.filter((control) => {
           const check = control.matches('[type="checkbox"], [type="radio"]');
           const target = check ? control.closest("label")! : control;
           const rect = target.getBoundingClientRect();
           return rect.height < 44 || rect.width < 44 ||
-            (!check && !control.matches("button") && parseFloat(getComputedStyle(control).fontSize) < 16);
+            (!check && control.matches("input, select") && parseFloat(getComputedStyle(control).fontSize) < 16);
         }).map((control) => control.outerHTML),
       );
       expect(undersized).toEqual([]);
     }
   });
 }
+
+test("short and unbroken titles keep usable links within two columns", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await story(page, "collection-stored-media--cards-light");
+  const titles = page.getByRole("article").getByRole("link");
+  await expect(titles).toHaveCount(2);
+  await titles.evaluateAll(([short, long]) => {
+    short.textContent = "X";
+    long.textContent = "VeryLongTitle".repeat(8);
+  });
+  expect(await titles.first().evaluate((link) => link.getBoundingClientRect().width)).toBeGreaterThanOrEqual(44);
+  expect(await titles.last().evaluate((link) => link.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});

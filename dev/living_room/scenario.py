@@ -9,7 +9,7 @@ from pydantic import ConfigDict, Field, model_validator
 from beepcorn.pairing import Status
 from beepcorn.playback_policy import PlaybackOverrides
 from beepcorn.playback_settings import Preferences
-from dev.living_room.world import Alias, Operation, Outcome, Record, Source
+from dev.living_room.vocabulary import Alias, Operation, Outcome, Record, Source
 
 MAX_BYTES = 1 << 20
 MAX_STEPS = 5000
@@ -474,6 +474,8 @@ class Predicate(Scheduled):
                 "card": value in (None, *get_args(Prop)),
                 "connected": type(value) is bool,
                 "pairing": value in get_args(Status),
+                "success_cues": type(value) is int,
+                "failure_cues": type(value) is int,
             }
         elif target in get_args(Prop):
             checks = {"bound": type(value) is bool, "written": type(value) is bool}

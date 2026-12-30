@@ -126,6 +126,7 @@ class HABus:
         self._subscription: Subscription | None = None
         self._next_key = 1
         self._pending: dict[int, Pending] = {}
+        self.calls: deque[tuple[int, Service, bool]] = deque(maxlen=32)
         self._deliveries: dict[Channel, deque[Delivery]] = {
             "entities": deque(),
             "tags": deque(),
@@ -359,6 +360,7 @@ class HABus:
         self.peer.world.emit(
             "ha", "ha", "service", "accepted" if accepted else "rejected"
         )
+        self.calls.append((self.peer.world.clock.now_ms, pending.service, accepted))
         await result(request.socket, key, ok=accepted)
 
     async def _service_fault(

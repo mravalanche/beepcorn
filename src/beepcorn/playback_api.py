@@ -409,6 +409,7 @@ class Pipeline:
             advance,
             lock=self.dispatcher.lock(key),
             sleep=self.timing.sleep,
+            monotonic=self.timing.monotonic,
             timeout_scope=self.timing.timeout,
         )
 

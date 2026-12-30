@@ -62,6 +62,10 @@ class Clock:
         self._ticker: asyncio.Task[None] | None = None
         self.speed = 0
 
+    @property
+    def task_names(self) -> tuple[str, ...]:
+        return tuple(sorted(task.get_name() for task in self._tasks if not task.done()))
+
     def monotonic(self) -> float:
         return self.now_ms / 1000
 

@@ -6,8 +6,10 @@ import json
 import os
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+from uuid import uuid4
 
 from fastapi import FastAPI
 from starlette.responses import JSONResponse
@@ -23,7 +25,7 @@ from beepcorn.home_assistant import (
     StateSnapshot,
 )
 from beepcorn.timing import Timing
-from dev.living_room import RoomConfig
+from dev.living_room import RoomConfig, control
 from dev.living_room.access import LOCAL_ORIGIN, Access, body_limit, install
 from dev.living_room.clock import Clock, DestinationLock
 from dev.living_room.ha_bus import HABus, Service
@@ -151,11 +153,23 @@ class Room:
         self.household: Household | None = None
         self.access = Access()
         self.ready = False
+        self._admin = asyncio.Lock()
+        self._server = AsyncExitStack()
+        self._host: FastAPI | None = None
+        self._origin = LOCAL_ORIGIN
+        self.controls = control.Controls(self)
+        self._atlas = atlas
+        self.epoch = 0
+        self._owner = uuid4().hex
+        self._initialise(config)
+
+    def _initialise(self, config: RoomConfig) -> None:
+        self.restored = False
         self.config = config
         self.world = make_world(config)
         self.peer = HAPeer(self.world)
         self.readers = Readers(self.world)
-        self.plex = PlexTransport(self.world, Library(config.fixture), atlas)
+        self.plex = PlexTransport(self.world, Library(config.fixture), self._atlas)
         self.sessions = Sessions(self.world, self.plex.library)
         self._wiring = asyncio.Lock()
         self._connections = AsyncExitStack()
@@ -171,7 +185,6 @@ class Room:
         self.lifecycle = Lifecycle(self.sessions, self.registry.by_room, self.clients)
         self.peer.service = self._service
         self.app: FastAPI | None = None
-        self.epoch = 0
         self._requests: set[asyncio.Task[Any]] = set()
         self._stop = asyncio.Event()
         self._child: asyncio.Task[None] | None = None
@@ -323,20 +336,83 @@ class Room:
             await self._child
             self._child = None
 
+    def bind(self, host: FastAPI, origin: str) -> None:
+        self._host = host
+        self._origin = origin
+        self.household = Household(self, host, origin=origin)
+
+    async def restart_app(self) -> None:
+        async with self._admin:
+            if not self.ready:
+                raise RuntimeError("Room unavailable")
+            self.ready = False
+            await self.controls.close()
+            await self.stop()
+            await self.start()
+            self.world.emit("app", "app", "restart_app", "applied", revision=self.epoch)
+
+    async def _open(self) -> None:
+        data = self.config.data
+        if data.is_symlink():
+            raise RuntimeError("Unsafe room data")
+        if not data.exists():
+            data.mkdir(parents=True, mode=0o700)
+            (data / ".room-owner").write_text(self._owner)
+        await self._server.enter_async_context(self.peer.serve())
+        await self.start()
+        if self.household and not self.restored:
+            await self.household.seed()
+        self.ready_ms = self.world.clock.now_ms
+        self.ready_sequence = self.world.sequence
+
+    async def _close(self) -> None:
+        self.ready = False
+        await self.controls.close()
+        await self.world.clock.set_speed(0)
+        await self.stop()
+        if self.household:
+            await self.household.close()
+        await self._server.aclose()
+        await self.world.clock.close()
+
+    async def reset(
+        self, fixture: Literal["clean", "family"], *, seed: int | None = None
+    ) -> None:
+        config = replace(
+            self.config,
+            fixture=fixture,
+            seed=self.config.seed if seed is None else seed,
+        )
+        async with self._admin:
+            marker = self.config.data / ".room-owner"
+            if (
+                not self.ready
+                or self.config.data.is_symlink()
+                or marker.is_symlink()
+                or marker.read_text() != self._owner
+            ):
+                raise RuntimeError("Cannot reset unowned data")
+            self.access.rotate()
+            await self._close()
+            for suffix in ("", "-wal", "-shm", "-journal"):
+                (config.data / ("beepcorn.db" + suffix)).unlink(missing_ok=True)
+            self._initialise(config)
+            if self._host:
+                self.bind(self._host, self._origin)
+            try:
+                await self._open()
+            except BaseException:
+                self.ready = False
+                raise
+
     @asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
         check_environment()
-        async with self.peer.serve():
-            try:
-                await self.start()
-                if self.household:
-                    await self.household.seed()
-                yield
-            finally:
-                if self.household:
-                    await self.household.close()
-                await self.stop()
-                await self.world.clock.close()
+        try:
+            await self._open()
+            yield
+        finally:
+            await self._close()
 
     async def forward(self, scope: Scope, receive: Receive, send: Send) -> None:
         app = self.app
@@ -388,6 +464,12 @@ class Room:
                     )
                 ):
                     await self.reconcile(app)
+                if (
+                    message["type"] == "http.response.start"
+                    and 200 <= message["status"] < 300
+                    and scope["method"] in ("POST", "PATCH", "PUT", "DELETE")
+                ):
+                    self.world.emit("app", "app", "state", "applied")
                 await send(message)
 
             await app(scope, receive, committed)
@@ -404,8 +486,9 @@ def create_host(
             yield
 
     host = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    room.household = Household(room, host, origin=origin)
+    room.bind(host, origin)
     install(host, room, origin)
+    control.install(host, room)
     if static is not None:
         host.mount("/room", StaticFiles(directory=static, html=True))
     host.mount("/", room.forward)

@@ -10,132 +10,11 @@ from functools import cached_property
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
+from dev.living_room import scenario as scripts
 from dev.living_room.clock import Clock
-
-Alias = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{0,31}$")]
-Source = Literal[
-    "control",
-    "reader",
-    "card",
-    "ha",
-    "tv",
-    "shield",
-    "plex",
-    "app",
-    "clock",
-    "remote",
-    "fault",
-    "scenario",
-]
-Operation = Literal[
-    "present",
-    "report",
-    "lift",
-    "rescan",
-    "substitute",
-    "read",
-    "write",
-    "readback",
-    "phone",
-    "cue",
-    "connect",
-    "disconnect",
-    "subscribe",
-    "snapshot",
-    "state",
-    "service",
-    "scan",
-    "removed",
-    "wake_player",
-    "wake_tv",
-    "select_input",
-    "launch_plex",
-    "sleep",
-    "home",
-    "off",
-    "power",
-    "network",
-    "ready",
-    "discover",
-    "identity",
-    "pin",
-    "libraries",
-    "catalogue",
-    "poster",
-    "refresh",
-    "progress",
-    "profile",
-    "visibility",
-    "start",
-    "observe",
-    "playing",
-    "pause",
-    "resume",
-    "restart",
-    "seek",
-    "stop",
-    "end",
-    "autoplay",
-    "confirmation",
-    "verification",
-    "binding",
-    "lease",
-    "ownership",
-    "grant",
-    "request",
-    "outcome",
-    "advance",
-    "step",
-    "speed",
-    "reset",
-    "restart_app",
-    "inventory",
-    "availability",
-    "latency",
-    "feedback",
-    "arm",
-    "trigger",
-    "clear",
-    "record",
-    "replay",
-]
-Outcome = Literal[
-    "accepted",
-    "attempt",
-    "applied",
-    "observed",
-    "delivered",
-    "ignored",
-    "rejected",
-    "pending",
-    "failed",
-    "success",
-    "unknown",
-    "timeout",
-    "mismatch",
-    "unavailable",
-    "stale",
-    "dropped",
-    "muted",
-    "disabled",
-    "confirm",
-    "unknown_tag",
-    "completed",
-    "stopped",
-    "cancelled",
-    "expired",
-    "lost",
-    "blocked",
-    "read",
-]
-
-
-class Record(BaseModel):
-    model_config = ConfigDict(
-        frozen=True, extra="forbid", strict=True, hide_input_in_errors=True
-    )
+from dev.living_room.vocabulary import Alias, Operation, Outcome, Record, Source
 
 
 class Actor(Record):
@@ -160,6 +39,7 @@ class Button(Record):
         "connect",
         "disconnect",
         "step",
+        "restart",
         "restart_app",
     ]
 
@@ -174,12 +54,99 @@ class Speed(Record):
     value: Literal[0, 1, 10, 60, 600]
 
 
+class Seek(Record):
+    op: Literal["seek"]
+    position_ms: scripts.Milliseconds
+
+
+class Profile(Record):
+    op: Literal["profile"]
+    profile: scripts.Profile
+
+
+class Manual(Record):
+    op: Literal["manual_start"]
+    profile: scripts.Profile
+    item: scripts.Playable
+    position_ms: scripts.Milliseconds = 0
+
+
+class Television(Record):
+    op: Literal["television"]
+    control: Literal["power", "player", "network", "input", "app", "ready"]
+    value: bool | Literal["HDMI 1", "HDMI 2", "home", "plex"]
+
+
+class Inventory(Record):
+    op: Literal["inventory"]
+    item: scripts.Item
+    change: Literal[
+        "remove", "restore", "rename", "original", "replaced", "missing", "malformed"
+    ]
+
+
+class Reset(Record):
+    op: Literal["reset"]
+    fixture: Literal["clean", "family"]
+
+
+class Fault(Record):
+    op: Literal["fault"]
+    on: Operation
+    phase: Literal["before", "after", "observation"] = "before"
+    effect: Literal[
+        "delay",
+        "fail",
+        "drop",
+        "duplicate",
+        "reorder",
+        "disconnect",
+        "stale",
+        "corrupt",
+        "conflict",
+        "barrier",
+    ]
+    occurrence: scripts.Occurrences = 1
+    hits: scripts.Occurrences = 1
+    ttl_ms: scripts.Duration | None = None
+    ms: scripts.Duration | None = None
+    barrier: Alias | None = None
+    conflict: (
+        Literal["wrong_player", "wrong_profile", "wrong_item", "wrong_input"] | None
+    ) = None
+
+
+class Clear(Record):
+    op: Literal["clear"]
+    on: Operation | None = None
+
+
+class Release(Record):
+    op: Literal["release"]
+    barrier: Alias
+
+
 class Action(Record):
     generation: UUID
     action_id: UUID
     target: Alias
     version: int = Field(ge=0)
-    command: Annotated[Physical | Button | Advance | Speed, Field(discriminator="op")]
+    command: Annotated[
+        Physical
+        | Button
+        | Advance
+        | Speed
+        | Seek
+        | Profile
+        | Manual
+        | Television
+        | Inventory
+        | Reset
+        | Fault
+        | Clear
+        | Release,
+        Field(discriminator="op"),
+    ]
 
 
 class Receipt(Record):
@@ -237,6 +204,16 @@ class World:
             "chain", default=(None, None)
         )
         self._changed = asyncio.Event()
+        self._listeners: list[Callable[[Event], None]] = []
+
+    def listen(self, callback: Callable[[Event], None]) -> Callable[[], None]:
+        self._listeners.append(callback)
+
+        def remove() -> None:
+            if callback in self._listeners:
+                self._listeners.remove(callback)
+
+        return remove
 
     @cached_property
     def faults(self):
@@ -296,9 +273,19 @@ class World:
         )
         self.sequence = event.sequence
         self._events.append(event)
+        for listener in tuple(self._listeners):
+            try:
+                listener(event)
+            except Exception:  # noqa: BLE001 - evidence cannot change the device outcome
+                self._listeners.remove(listener)
         self._changed.set()
         self._changed = asyncio.Event()
         return event
+
+    def recent(self, limit: int) -> tuple[Event, ...]:
+        if limit < 0:
+            raise ValueError("Invalid event limit")
+        return tuple(self._events)[-limit:] if limit else ()
 
     def since(self, cursor: int) -> tuple[Event, ...]:
         if cursor < self.sequence - len(self._events) or cursor > self.sequence:

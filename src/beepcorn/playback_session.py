@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import Literal, Protocol
@@ -44,8 +45,10 @@ class SessionOwner:
     def __init__(self):
         self.current: Owned | None = None
         self._generation = 0
+        self.pending: tuple[str, float] | None = None
 
     def cancel(self):
+        self.pending = None
         self.current = None
         self._generation += 1
 
@@ -78,6 +81,7 @@ class SessionOwner:
         *,
         lock: asyncio.Lock | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
         timeout_scope: Deadline = asyncio.timeout,
     ):
         async def observe() -> DestinationSnapshot:
@@ -125,7 +129,14 @@ class SessionOwner:
         if action == "leave" or (action == "off" and not owned.woke_tv):
             return
         if owned.policy.delay_seconds:
-            await sleep(owned.policy.delay_seconds)
+            if self._generation != generation:
+                return
+            self.pending = (action, monotonic() + owned.policy.delay_seconds)
+            try:
+                await sleep(owned.policy.delay_seconds)
+            finally:
+                if self._generation == generation:
+                    self.pending = None
         async with lock or asyncio.Lock():
             if await observe() == idle and self._generation == generation:
                 async with timeout_scope(5):

@@ -24,7 +24,11 @@ class Lifecycle:
         self.world = sessions.world
         self.resolve = resolve
         self.clients = clients
+        self._manual: dict[str, str] = {}
         self._tasks: set[asyncio.Task[None]] = set()
+
+    def manual(self, alias: str, stream: Stream) -> bool:
+        return self._manual.get(alias) == stream.id
 
     def attach(self, pipeline: Pipeline) -> None:
         if self.sessions.on_end:
@@ -159,5 +163,6 @@ class Lifecycle:
         )
         client.profile_id = profile_id
         self._revoke(alias)
+        self._manual[alias] = stream.id
         self.world.emit("remote", alias, "start", "applied")
         return stream

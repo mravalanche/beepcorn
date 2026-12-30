@@ -74,6 +74,7 @@ class Observation:
 class Readers:
     def __init__(self, world: World):
         self.world = world
+        self.last_card: dict[str, str] = {}
         self.slots = {key: Slot(value) for key, value in CAPABILITIES.items()}
         self.props = {
             alias: Sticker(
@@ -108,6 +109,7 @@ class Readers:
         ):
             raise ValueError("Card unavailable")
         self._move(device, card=card, substituted=substitute)
+        self.last_card[device] = card
         self.world.emit(
             "reader", device, "substitute" if substitute else "present", "applied"
         )

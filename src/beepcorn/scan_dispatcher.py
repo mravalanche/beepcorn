@@ -135,6 +135,12 @@ class ScanDispatcher:
         self._confirmation_seconds = confirmation_seconds
         self._pending.clear()
 
+    def pending(self, destination_id: str) -> tuple[str, float] | None:
+        confirmation = self._pending.get(destination_id)
+        if confirmation and confirmation.deadline > self._clock():
+            return confirmation.reader_id, confirmation.deadline
+        return None
+
     def invalidate(self, destination_id: str):
         self._pending.pop(destination_id, None)
 

@@ -233,6 +233,7 @@ class Pipeline:
         if self.reader_allowed and not self.reader_allowed(str(reader_id), key):
             return Outcome(outcome="unavailable")
         epoch = self._epochs.get(key, 0)
+        admitted = self.preferences
         port = self.ports.get(key)
         request_id = uuid4()
         owner = self.owners.setdefault(key, SessionOwner())
@@ -282,7 +283,11 @@ class Pipeline:
                     )
 
         async def observe(destination_id: str):
-            if epoch != self._epochs.get(key, 0) or not port:
+            if (
+                admitted is not self.preferences
+                or epoch != self._epochs.get(key, 0)
+                or not port
+            ):
                 return DestinationSnapshot(0, available=False)
             try:
                 async with self.timing.timeout(5):
@@ -292,7 +297,7 @@ class Pipeline:
                 raise
             if not state.available:
                 self.destination_lost(key)
-            if epoch != self._epochs.get(key, 0):
+            if admitted is not self.preferences or epoch != self._epochs.get(key, 0):
                 return DestinationSnapshot(0, available=False)
             return state
 

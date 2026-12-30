@@ -24,6 +24,7 @@
 !uv.lock
 !docs/
 docs/**
+!docs/wordmark.svg
 !docs/api.md
 !docs/install.md
 !docs/plex-setup.png

@@ -25,7 +25,7 @@ from beepcorn.home_assistant import (
     StateSnapshot,
 )
 from beepcorn.timing import Timing
-from dev.living_room import RoomConfig, control
+from dev.living_room import RoomConfig, control, workbench
 from dev.living_room.access import LOCAL_ORIGIN, Access, body_limit, install
 from dev.living_room.clock import Clock, DestinationLock
 from dev.living_room.evidence import Evidence
@@ -42,6 +42,7 @@ from dev.living_room.plex_transport import (
     PlexTransport,
 )
 from dev.living_room.readers import CAPABILITIES, PROPS, Readers
+from dev.living_room.recording import Recorder
 from dev.living_room.registry import Registry
 from dev.living_room.sessions import Sessions
 from dev.living_room.television import Television
@@ -152,6 +153,7 @@ def make_world(config: RoomConfig) -> World:
 class Room:
     def __init__(self, config: RoomConfig, atlas: Path):
         self.household: Household | None = None
+        self.workbench: workbench.Workbench | None = None
         self.access = Access()
         self.ready = False
         self._admin = asyncio.Lock()
@@ -169,6 +171,7 @@ class Room:
         self.restored = False
         self.config = config
         self.world = make_world(config)
+        self.recorder = Recorder(self)
         self.peer = HAPeer(self.world)
         self.readers = Readers(self.world)
         self.plex = PlexTransport(self.world, Library(config.fixture), self._atlas)
@@ -300,7 +303,6 @@ class Room:
                     self.app = app
                     self.lifecycle.attach(app.state.playback)
                     await self.reconcile(app)
-                    self.ready = True
                     ready.set_result(None)
                     await self._stop.wait()
                 finally:
@@ -315,7 +317,7 @@ class Room:
             else:
                 raise RuntimeError("Household stopped unexpectedly") from None
 
-    async def start(self) -> None:
+    async def start(self, *, seeding: bool = False) -> None:
         if self._child is not None:
             raise RuntimeError("Household already active")
         self.epoch += 1
@@ -324,6 +326,7 @@ class Room:
         self._child = asyncio.create_task(self._run_child(ready))
         async with asyncio.timeout(15):
             await ready
+        self.ready = not seeding
 
     async def stop(self) -> None:
         self.ready = False
@@ -363,7 +366,7 @@ class Room:
             data.mkdir(parents=True, mode=0o700)
             (data / ".room-owner").write_text(self._owner)
         await self._server.enter_async_context(self.peer.serve())
-        await self.start()
+        await self.start(seeding=True)
         if self.household:
             if not self.restored:
                 await self.household.seed()
@@ -371,9 +374,12 @@ class Room:
                 await self.household.login()
         self.ready_ms = self.world.clock.now_ms
         self.ready_sequence = self.world.sequence
+        self.ready = True
 
     async def _close(self) -> None:
         self.ready = False
+        if self.workbench:
+            await self.workbench.abort()
         await self.controls.close()
         await self.world.clock.set_speed(0)
         await self.stop()
@@ -438,6 +444,12 @@ class Room:
 
         if app is None:
             return await reject(503)
+        if (
+            self.workbench
+            and self.workbench.blocked
+            and scope["method"] not in ("GET", "HEAD")
+        ):
+            return await reject(409)
         if path in ("/docs", "/docs/oauth2-redirect", "/redoc") or path.startswith(
             PLEX + "/sign-in"
         ):
@@ -483,6 +495,7 @@ class Room:
                     self.world.emit("app", "app", "state", "applied")
                 await send(message)
 
+            receive, send = self.recorder.wrap(scope, receive, send)
             await app(scope, receive, committed)
         finally:
             self._requests.discard(task)
@@ -500,6 +513,7 @@ def create_host(
     room.bind(host, origin)
     install(host, room, origin)
     control.install(host, room)
+    workbench.install(host, room)
     if static is not None:
         host.mount("/room", StaticFiles(directory=static, html=True))
     host.mount("/", room.forward)

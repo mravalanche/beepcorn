@@ -3,6 +3,7 @@
 
 import argparse
 import asyncio
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal
@@ -10,7 +11,7 @@ from typing import Literal
 from dev.living_room import RoomConfig
 from dev.living_room.host import Room, create_host
 from dev.living_room.interpreter import Interpreter, ReplayError
-from dev.living_room.scenario import Scenario, parse_scenario
+from dev.living_room.scenario import MAX_BYTES, Scenario, ScenarioError, parse_scenario
 from dev.living_room.trace import Trace
 
 PRESETS = Path(__file__).with_name("presets")
@@ -52,10 +53,24 @@ def main() -> None:
     catalogue = presets()
     parser = argparse.ArgumentParser()
     parser.add_argument("name", nargs="?")
+    parser.add_argument(
+        "--stdin",
+        action="store_true",
+        help="validate a saved scenario on standard input",
+    )
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--repeat", type=int, choices=range(1, 11), default=1)
     parser.add_argument("--seed", type=int)
     args = parser.parse_args()
+    if args.stdin:
+        try:
+            script = parse_scenario(sys.stdin.buffer.read(MAX_BYTES + 1))
+        except ScenarioError as exc:
+            parser.error(str(exc))
+        if args.all or args.name and args.name != script.name:
+            parser.error("Expected a single matching scenario")
+        args.name = script.name
+        catalogue = {script.name: script}
     if (
         not catalogue
         or args.all == bool(args.name)

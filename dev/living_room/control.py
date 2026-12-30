@@ -97,6 +97,7 @@ class Controls:
             task = world.clock.spawn(work, name="control")
         self.pending.add(task)
         task.add_done_callback(self.pending.discard)
+        self.room.recorder.control(action, device)
 
     async def close(self) -> None:
         jobs = self.pending.difference({asyncio.current_task()})
@@ -184,6 +185,8 @@ def install(host: FastAPI, room: "Room") -> None:
         if not room.ready:
             return error(503)
         try:
+            if room.workbench and room.workbench.blocked:
+                return error(409)
             action = Action.model_validate_json(await request.body())
             receipt = room.world.admit(action, room.controls.enqueue)
         except Conflict:
@@ -211,6 +214,7 @@ def install(host: FastAPI, room: "Room") -> None:
         async def authorised() -> AsyncGenerator[bytes, None]:
             room.controls.streams += 1
             try:
+                yield b": connected\n\n"
                 async for chunk in room.access.stream(
                     request, changes(room, generation, cursor)
                 ):

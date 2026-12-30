@@ -321,8 +321,8 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-36 · Scenario schema** (06). Implement v1 JSON models, schema, alias validation, bounds and fixtures. P validates the section 9 example and rejects malformed, oversized, unknown and backwards input without side effects.
 - [x] **VLR-37 · Fault rules** (12, 14, 17, 36). Attach phase-specific effects and counters to transports, services and actors. P distinguishes rejected, delayed and accepted-with-lost-response operations and tests expiry and cleanup.
 - [x] **VLR-38 · Headless interpreter** (26, 37). Implement `run`, step, barriers, household intents, assertions, trace diff and in-process replay CLI. Expose it through the launcher when 20 is available. R runs `slow-wake` and `lost-plex-reply` twice, checks identical normalised evidence and detects a deliberate assertion failure.
-- [ ] **VLR-39 · Record and replay** (25, 38). Add semantic recording, safe export, import preview and incomplete recording warnings. R round-trips setup aliases, pairing, time, intervention and one failing run. P checks no raw identifiers or untrusted input escape.
-- [ ] **VLR-40 · Preset library** (39). Check in all 13 scenarios from section 9 and parameterise tests from the same files. R runs each twice and checks hit counts, negative assertions and fixture compatibility.
+- [x] **VLR-39 · Record and replay** (25, 38). Add semantic recording, safe export, import preview and incomplete recording warnings. R round-trips setup aliases, pairing, time, intervention and one failing run. P checks no raw identifiers or untrusted input escape.
+- [x] **VLR-40 · Preset library** (39). Check in all 13 scenarios from section 9 and parameterise tests from the same files. R runs each twice and checks hit counts, negative assertions and fixture compatibility.
 
 ### Household journeys and resilience
 
@@ -510,7 +510,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 39 of 54 complete. Next **VLR-39**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 41 of 54 complete. Next **VLR-34**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -521,7 +521,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | External world | 07–17 | 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17 complete | Done |
 | Running app | 18–28 | 18, 19, 20, 21, 22, 23, 24, 25, 26, 27 complete | 28 |
 | Interactive room | 29–35 | 29, 30, 31, 32, 33 complete | 34, 35 |
-| Scenarios | 36–40 | 36, 37, 38 complete | 39, 40 |
+| Scenarios | 36–40 | 36, 37, 38, 39, 40 complete | Done |
 | Journeys and resilience | 41–50 | 41, 42, 43, 47 complete | 44, 45, 46, 48, 49, 50 |
 | Delivery | 51–54 | Pending | 51 after 28, 40, 43 and 47 |
 

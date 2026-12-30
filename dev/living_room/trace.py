@@ -125,7 +125,6 @@ class Evidence:
         self.epoch = world.clock.now_ms
         self.base = world.sequence
         self.events: list[Event] = []
-        self._requests: dict[int, int] = {}
         self.close = world.listen(self._capture)
 
     def _capture(self, event: Event) -> None:
@@ -143,10 +142,8 @@ class Evidence:
                     "parent": parent - self.base
                     if parent and parent > self.base
                     else None,
-                    "request": self._requests.setdefault(
-                        event.request, len(self._requests) + 1
-                    )
-                    if event.request
+                    "request": event.request - self.base
+                    if event.request and event.request > self.base
                     else None,
                     "revision": revision,
                 }

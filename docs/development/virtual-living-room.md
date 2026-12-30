@@ -276,7 +276,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-03 · Scheduler** (02). Build world clock, priority queue, named barriers, seed streams and bounded drain in `clock.py`. P compares chunked advances, equal deadlines, cancellation and loop cap.
 - [x] **VLR-04 · Application time** (03). Forward clocks from `app.py` to pairing, dispatcher and pipeline. Inject chooser on first and subsequent selections and sleep on finish. P checks exact confirmation, lease and end deadlines and unchanged defaults.
 - [x] **VLR-05 · Deadline propagation** (04). Thread deadline scopes through Android TV, Plex playback, play, observation and feedback. P parks each operation, advances to either side of expiry and proves no late success or leaked task.
-- [ ] **VLR-06 · World and event contract** (03). Add typed actors, commands, versions, immutable projections, redaction and bounded event log. P checks stale generation, duplicate action, saturation, safe aliases and deterministic order.
+- [x] **VLR-06 · World and event contract** (03). Add typed actors, commands, versions, immutable projections, redaction and bounded event log. P checks stale generation, duplicate action, saturation, safe aliases and deterministic order.
 
 ### External world
 
@@ -510,15 +510,15 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 6 of 54 complete. Next **VLR-06**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 7 of 54 complete. Next **VLR-08**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
-| Foundation | 01–06 | 5 complete | 06 |
-| External world | 07–17 | 07 complete | 08, 10, 11, 13 after 06 |
+| Foundation | 01–06 | 6 complete | Done |
+| External world | 07–17 | 07 complete | 08, 10, 11, 13 |
 | Running app | 18–28 | Pending | 18 after 09 and 11 |
-| Interactive room | 29–35 | Pending | 29 after 06 |
-| Scenarios | 36–40 | Pending | 36 after 06 |
+| Interactive room | 29–35 | Pending | 29 |
+| Scenarios | 36–40 | Pending | 36 |
 | Journeys and resilience | 41–50 | Pending | 41 after 20 and 29 |
 | Delivery | 51–54 | Pending | 51 after 28, 40, 43 and 47 |
 

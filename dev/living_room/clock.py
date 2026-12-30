@@ -8,6 +8,7 @@ import random
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
+from contextvars import Context, copy_context
 from dataclasses import dataclass, field
 from itertools import count
 from typing import Any, Literal
@@ -19,8 +20,11 @@ class Timer:
     sequence: int
     callback: Callable[[], None] | None = field(compare=False)
 
+    context: Context | None = field(default_factory=copy_context, compare=False)
+
     def cancel(self) -> None:
         self.callback = None
+        self.context = None
 
 
 def _milliseconds(seconds: float) -> int:
@@ -211,10 +215,10 @@ class Clock:
                     raise RuntimeError("Transition limit reached")
                 self.now_ms = due
                 timer = heapq.heappop(self._queue)
-                callback = timer.callback
+                callback, context = timer.callback, timer.context
                 timer.cancel()
-                assert callback
-                callback()
+                assert callback is not None and context is not None
+                context.run(callback)
                 processed += 1
                 await self.settle()
                 if ms is None:

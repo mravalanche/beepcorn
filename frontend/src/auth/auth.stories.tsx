@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { ThemeProvider, type Theme } from "../theme";
+import { ThemePicker, ThemeProvider, type Theme } from "../theme";
 import { AppShell } from "../ui";
 import { LoginForm, SetupForm } from "./AuthGate";
 
@@ -16,7 +16,7 @@ type Story = StoryObj<typeof meta>;
 function themed(theme: Theme): Decorator {
   return (Story) => (
     <ThemeProvider initialPreference={theme}>
-      <AppShell showNavigation={false}><Story /></AppShell>
+      <AppShell showNavigation={false} tools={<ThemePicker />}><Story /></AppShell>
     </ThemeProvider>
   );
 }

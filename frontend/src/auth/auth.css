@@ -34,3 +34,9 @@
   gap: var(--ui-space-2);
   justify-items: start;
 }
+
+@media (width >= 62rem) {
+  .auth-account {
+    max-inline-size: 9rem;
+  }
+}

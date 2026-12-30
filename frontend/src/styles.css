@@ -34,7 +34,7 @@ body {
 
 .theme-picker {
   display: inline-flex;
-  flex-wrap: wrap;
+  font-size: var(--ui-type-body);
   align-items: center;
   gap: var(--ui-space-2);
   color: var(--ui-text);

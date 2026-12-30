@@ -149,6 +149,7 @@ export function LibraryPage({ request = fetch }: { request?: typeof fetch }) {
         <a className="ui-button" data-variant="quiet" href="/settings">Plex settings</a>
       </>}
       filters={<SearchFilters
+        activeFilters={[filters.kind, filters.includeMissing].filter(Boolean).length}
         label="Library filters"
         search={<TextField
           type="search" label="Search library" maxLength={200} value={filters.search}

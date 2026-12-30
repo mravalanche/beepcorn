@@ -67,3 +67,20 @@ test("ignores an invalid saved preference", () => {
   showThemePicker();
   expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Theme" }).value).toBe("system");
 });
+
+test("browser chrome follows the selected surface even when the OS differs", () => {
+  const meta = document.createElement("meta");
+  meta.name = "theme-color";
+  meta.media = "(prefers-color-scheme: dark)";
+  document.head.append(meta);
+  try {
+    showThemePicker();
+    expect(meta.content).toBe(design.palette.plum);
+    fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "light" } });
+    expect(meta.content).toBe(design.light.surface);
+    fireEvent.change(screen.getByLabelText("Theme"), { target: { value: "system" } });
+    expect(meta.content).toBe(design.palette.plum);
+  } finally {
+    meta.remove();
+  }
+});

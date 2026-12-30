@@ -1,0 +1,12 @@
+{
+  "name": "Beepcorn",
+  "short_name": "Beepcorn",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#FFF9EF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/assets/icons/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

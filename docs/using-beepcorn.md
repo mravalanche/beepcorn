@@ -1,6 +1,6 @@
 # Use Beepcorn
 
-[Install and claim the instance](install.md) first. The browser interface covers Cards, Library, Print, Settings and Activity. Integration clients can also use the [HTTP API](api.md).
+[Install and claim the instance](install.md) first. On smaller screens, open the menu beside the Beepcorn logo to switch pages, change the theme or sign out. Before sign-in, only the theme selector is available in the menu. Integration clients can also use the [HTTP API](api.md).
 
 ## Connect Plex and choose libraries
 
@@ -15,7 +15,7 @@ If guided sign-in expires or is denied, start a new attempt. Use **Cancel setup*
 
 Open **Library** and choose **Refresh library** to import the selected Plex libraries. Automatic refresh runs hourly by default. If Plex is unreachable, you can still search the titles saved by the last successful refresh.
 
-Search by title or filter by media type. **Show unavailable** reveals titles that disappeared from Plex. These entries cannot be selected for new cards. Select up to 100 available titles across pages and choose **Create cards** to save them together. A successful manual refresh clears the selection so you can choose from the updated results.
+Search by title or filter by media type. On phones, tap **Filters** beside the search box in **Library** or **Cards**. Closing the filters keeps your choices and shows the number of active filters. **Show unavailable** reveals titles that disappeared from Plex. These entries cannot be selected for new cards. Select up to 100 available titles across pages and choose **Create cards** to save them together. A successful manual refresh clears the selection so you can choose from the updated results.
 
 Open **Cards** to browse the saved collection. You can search by title and filter by media type, pairing status and current print status. Cards remain in the collection if their titles disappear from Plex.
 

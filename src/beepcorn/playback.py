@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
-import asyncio
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -25,6 +24,7 @@ from beepcorn.scan_dispatcher import (
     ObservedSession,
     PlaybackIntent,
 )
+from beepcorn.timing import REAL_TIME, Timing
 
 
 class SeriesExhausted(PlaybackError): ...
@@ -64,11 +64,12 @@ async def play(
     request_id: str,
     policy: PlaybackPolicy,
     *,
+    timing: Timing = REAL_TIME,
     after_key: str | None = None,
     choose: Callable[[tuple[str, ...]], str] = random.choice,
 ) -> PlaybackResult:
     """Called inside the dispatcher lock. Never retry ambiguous commands."""
-    async with asyncio.timeout(50):
+    async with timing.timeout(50):
         await _check(destination, intent)
         current = intent.expected.session
         if intent.action in ("pause", "resume", "restart", "next_episode"):
@@ -119,7 +120,11 @@ async def play(
             selection = replace(selection, episode_budget=intent.episode_budget)
         await _check(destination, intent)
         woke = await prepare_tv(
-            destination.tv, before_command=lambda: _check(destination, intent)
+            destination.tv,
+            before_command=lambda: _check(destination, intent),
+            clock=timing.monotonic,
+            sleep=timing.sleep,
+            timeout_scope=timing.timeout,
         )
         await _check(destination, intent)
         request = StreamRequest(
@@ -129,6 +134,8 @@ async def play(
             selection,
             intent.expected,
         )
-        snapshot = await start_verified(destination.player, request)
+        snapshot = await start_verified(
+            destination.player, request, timeout_scope=timing.timeout
+        )
         assert snapshot.session
         return PlaybackResult(snapshot.session, snapshot.revision, woke, selection)

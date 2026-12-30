@@ -11,6 +11,7 @@ from beepcorn.episode_queue import EpisodeQueue
 from beepcorn.playback import PlaybackResult, SeriesExhausted
 from beepcorn.plex_playback import PlaybackError
 from beepcorn.scan_dispatcher import DestinationSnapshot, PlaybackIntent
+from beepcorn.timing import Deadline
 
 
 class EndPolicy(BaseModel):
@@ -77,7 +78,12 @@ class SessionOwner:
         *,
         lock: asyncio.Lock | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        timeout_scope: Deadline = asyncio.timeout,
     ):
+        async def observe() -> DestinationSnapshot:
+            async with timeout_scope(5):
+                return await port.snapshot()
+
         owned = self.current
         if not owned or owned.observed != prior or not prior.session:
             return
@@ -85,7 +91,7 @@ class SessionOwner:
         generation = self._generation
         if reason != "completed" or idle != DestinationSnapshot(prior.revision + 1):
             return
-        if await port.snapshot() != idle or self._generation != generation:
+        if await observe() != idle or self._generation != generation:
             return
         if owned.queue:
             queue = owned.queue.finish(reason)
@@ -104,7 +110,7 @@ class SessionOwner:
                     except SeriesExhausted:
                         pass
                     else:
-                        observed = await port.snapshot()
+                        observed = await observe()
                         if self._generation == generation:
                             self.accept(
                                 intent,
@@ -121,5 +127,6 @@ class SessionOwner:
         if owned.policy.delay_seconds:
             await sleep(owned.policy.delay_seconds)
         async with lock or asyncio.Lock():
-            if await port.snapshot() == idle and self._generation == generation:
-                await port.end_action(action, idle)
+            if await observe() == idle and self._generation == generation:
+                async with timeout_scope(5):
+                    await port.end_action(action, idle)

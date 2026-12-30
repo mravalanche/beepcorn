@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
-import asyncio
 import random
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Literal, Protocol
@@ -214,7 +213,7 @@ class Pipeline:
         async def cue(value: Cue):
             if self.feedback and tag and self.preferences.feedback:
                 try:
-                    async with asyncio.timeout(2):
+                    async with self.timing.timeout(2):
                         await self.feedback(reader.ha_device_id, value)
                 except (OSError, ValueError, RuntimeError):
                     log(
@@ -229,7 +228,7 @@ class Pipeline:
             if epoch != self._epochs.get(key, 0) or not port:
                 return DestinationSnapshot(0, available=False)
             try:
-                async with asyncio.timeout(5):
+                async with self.timing.timeout(5):
                     state = await port.snapshot()
             except (OSError, ValueError, RuntimeError, PlaybackError):
                 self.destination_lost(key)
@@ -271,7 +270,12 @@ class Pipeline:
             try:
                 prefs = self.preferences
                 result = await play(
-                    port, intent, str(request_id), prefs.policy, choose=self.choose
+                    port,
+                    intent,
+                    str(request_id),
+                    prefs.policy,
+                    timing=self.timing,
+                    choose=self.choose,
                 )
                 observed = await observe(key)
                 if prefs is self.preferences:
@@ -368,11 +372,12 @@ class Pipeline:
                     str(request_id),
                     self.preferences.policy,
                     after_key=after_key,
+                    timing=self.timing,
                     choose=self.choose,
                 )
-                if await port.snapshot() != DestinationSnapshot(
-                    result.revision, result.session
-                ):
+                async with self.timing.timeout(5):
+                    observed = await port.snapshot()
+                if observed != DestinationSnapshot(result.revision, result.session):
                     raise PlaybackError("session_mismatch")
             except SeriesExhausted:
                 record("playback_outcome", "ignored")
@@ -391,6 +396,7 @@ class Pipeline:
             advance,
             lock=self.dispatcher.lock(key),
             sleep=self.timing.sleep,
+            timeout_scope=self.timing.timeout,
         )
 
 

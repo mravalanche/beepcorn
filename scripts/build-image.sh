@@ -23,7 +23,10 @@ docker run --rm -v "$context:/src:ro" "$trivy" fs --scanners secret --format jso
   jq -e '[.Results[]? | .Target as $file | .Secrets[]? | [$file,.RuleID]] | ., (length == 0)'
 
 oci="$out/image.tar"
+# GHCR reads the multi-platform description from the index, not the individual images.
+description="Download the corresponding source without signing in at /source on your Beepcorn instance. For releases, see $url/releases."
 docker buildx build "$context" --platform linux/amd64,linux/arm64 \
+  --annotation "index:org.opencontainers.image.description=$description" \
   --provenance=false --sbom=false --output "type=oci,dest=$oci" \
   --build-arg BEEPCORN_REVISION="$revision" --build-arg BEEPCORN_VERSION="$version" \
   --build-arg BEEPCORN_SOURCE_URL="$url" --build-arg BEEPCORN_SOURCE_ARCHIVE_URL="$archive_url"
@@ -45,6 +48,7 @@ done
 cd "$out"
 sha256sum beepcorn-source.tar.gz > SHA256SUMS
 skopeo inspect --raw "oci-archive:$oci" > "$RUNNER_TEMP/index.json"
+jq -e --arg description "$description" '.annotations["org.opencontainers.image.description"] == $description' "$RUNNER_TEMP/index.json"
 {
   echo "revision $revision"
   echo "index sha256:$(sha256sum "$RUNNER_TEMP/index.json" | cut -d' ' -f1)"

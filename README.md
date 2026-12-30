@@ -1,10 +1,13 @@
-# Beepcorn 🍿
+<h1 align="center">
+  <img src="frontend/src/ui/brand-mark.svg" alt="" width="72" height="72" align="middle">
+  <img src="docs/wordmark.svg" alt="Beepcorn" width="184" height="48" align="middle">
+</h1>
 
-*Tap. Watch. Enjoy.*
+<p align="center"><strong>Tap. Watch. Enjoy.</strong></p>
 
-Beepcorn is a self-hosted app in development for making physical film and TV cards and starting playback with a tap. You can set up the app, configure Plex libraries, connect Home Assistant, save reader and destination settings, and inspect the Activity screen.
+Beepcorn is a self-hosted app for turning films and TV series from your Plex library into physical cards. Browse cached titles, create cards in batches and [print card inserts](docs/using-beepcorn.md#print-card-inserts) from saved artwork, even when Plex is offline.
 
-Use Library to browse cached Plex titles and create cards in batches. Cards shows separate print and [pairing](docs/using-beepcorn.md#pair-cards) statuses. In [Print](docs/using-beepcorn.md#print-card-inserts), you can preview sheets and download a PDF using saved artwork, even when Plex is offline. You can save [playback preferences](docs/using-beepcorn.md#set-playback-preferences) and per-card overrides. Physical pairing and TV playback remain disabled pending device verification. Live Plex sign-in still needs testing.
+You can connect Home Assistant, configure readers and destinations, and set [playback preferences](docs/using-beepcorn.md#set-playback-preferences) for individual cards. **Physical [pairing](docs/using-beepcorn.md#pair-cards) and TV playback are still disabled** pending device verification. Live Plex sign-in also needs testing.
 
 ![Plex setup in Beepcorn Settings, with the example Film library selected and the TV library unchecked](docs/plex-setup.png)
 
@@ -28,6 +31,8 @@ A running instance responds with `{"status":"ok"}`. The default port is availabl
 - [Use the HTTP API](docs/api.md)
 - [Develop and test Beepcorn](CONTRIBUTING.md)
 
-## Licence
+## Licence and source
+
+To download the source for the exact build you’re running, select **Source code** or open `/source` on your instance. No sign-in is required.
 
 Beepcorn software is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). It comes without warranty to the extent permitted by law. See the [licensing and distribution guide](LICENSING.md) for source availability and third-party notices.

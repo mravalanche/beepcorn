@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from starlette.responses import JSONResponse
-from starlette.types import Message, Receive, Scope, Send
+from starlette.types import Receive, Scope, Send
 
 from beepcorn import plex_settings, settings
 from beepcorn.app import create_app
@@ -20,6 +20,7 @@ from beepcorn.pairing import ReaderPort
 from beepcorn.playback_api import PlayerPort
 from beepcorn.timing import Timing
 from dev.living_room import RoomConfig
+from dev.living_room.access import LOCAL_ORIGIN, Access, body_limit, install
 from dev.living_room.clock import Clock
 from dev.living_room.ha_peer import HA_TOKEN, HA_URL, ROOMS, HAPeer
 from dev.living_room.library import PROFILES, SERVER, Library
@@ -119,30 +120,6 @@ def _allowed(path: str, body: bytes) -> bool:
     )
 
 
-async def body_limit(receive: Receive, limit: int) -> tuple[bytes, Receive]:
-    data = bytearray()
-    while True:
-        message = await receive()
-        if message["type"] != "http.request":
-            raise ConnectionError("Request interrupted")
-        data.extend(message.get("body", b""))
-        if len(data) > limit:
-            raise OverflowError
-        if not message.get("more_body"):
-            break
-    body = bytes(data)
-    delivered = False
-
-    async def replay() -> Message:
-        nonlocal delivered
-        if delivered:
-            return await receive()
-        delivered = True
-        return {"type": "http.request", "body": body, "more_body": False}
-
-    return body, replay
-
-
 def make_world(config: RoomConfig) -> World:
     actors = [
         Actor(alias="app", kind="app"),
@@ -160,6 +137,8 @@ def make_world(config: RoomConfig) -> World:
 
 class Room:
     def __init__(self, config: RoomConfig, atlas: Path):
+        self.access = Access()
+        self.ready = False
         self.config = config
         self.world = make_world(config)
         self.peer = HAPeer(self.world)
@@ -207,6 +186,7 @@ class Room:
                 try:
                     await clock.settle()
                     self.app = app
+                    self.ready = True
                     ready.set_result(None)
                     await self._stop.wait()
                 finally:
@@ -230,6 +210,7 @@ class Room:
             await ready
 
     async def stop(self) -> None:
+        self.ready = False
         self.app = None
         self.epoch += 1
         requests = tuple(self._requests)
@@ -298,12 +279,13 @@ class Room:
             self._requests.discard(task)
 
 
-def create_host(room: Room) -> FastAPI:
+def create_host(room: Room, *, origin: str = LOCAL_ORIGIN) -> FastAPI:
     @asynccontextmanager
     async def lifespan(host: FastAPI) -> AsyncIterator[None]:
         async with room.running():
             yield
 
     host = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    install(host, room, origin)
     host.mount("/", room.forward)
     return host

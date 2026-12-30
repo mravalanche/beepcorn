@@ -314,7 +314,8 @@ Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR an
 See the [ledger](docs/development/living-room-evidence.md) for checks and [§15](docs/development/virtual-living-room.md#15-hardware-verification-boundaries) for all outstanding hardware checks. All VLR results are simulated. Preserve the unrelated untracked PROGRESS-2026-12-29.md.
 
 - **VLR-01** Baseline at `56d4c1f`. Added the evidence ledger and source allowlist. Fetch confirmed develop at `890b3c8`, mobile #3 open with shell, distribution and smoke overlap. P and F in §12 passed including 30 targeted, 281 full and 75 frontend tests, Pyright, Ruff, packages and both web builds. Used approved execution for uv cache, loopback and npm after a sandbox cache error. Storybook warned about bundle size.
+- **VLR-02** Under `feat: isolate the development room package`, added explicit paths and seed, pytest imports, default route and driver tests and source allowlist. Full P passed (284 tests, Pyright including dev/living_room, all 64 wheel entries checked). No simulator is installed. Image gate remains 28.
 
 ## Next prompt
 
-Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-02 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.
+Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-03 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.

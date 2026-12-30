@@ -38,6 +38,10 @@ docs/development/**
 design/**
 !design/DESIGN.md
 !design/tokens.json
+!dev/
+dev/**
+!dev/living_room/
+!dev/living_room/*.py
 !src/
 !src/**
 !tests/

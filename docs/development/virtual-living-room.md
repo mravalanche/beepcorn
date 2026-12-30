@@ -272,7 +272,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 ### Foundation
 
 - [x] **VLR-01 · Baseline** (none). Recheck branch, PR overlap, SPEC and current test names. Create the requirement-to-test ledger in `docs/development/` with simulated and hardware columns. Run P and F. Record existing failures separately and ensure every section 12 row has an owner.
-- [ ] **VLR-02 · Package boundary** (01). Establish `dev/living_room`, test imports, source allowlist and dev-only entry contract. Inspect Python wheel and default `create_app`. P must prove ordinary imports and routes remain clean.
+- [x] **VLR-02 · Package boundary** (01). Establish `dev/living_room`, test imports, source allowlist and dev-only entry contract. Inspect Python wheel and default `create_app`. P must prove ordinary imports and routes remain clean.
 - [ ] **VLR-03 · Scheduler** (02). Build world clock, priority queue, named barriers, seed streams and bounded drain in `clock.py`. P compares chunked advances, equal deadlines, cancellation and loop cap.
 - [ ] **VLR-04 · Application time** (03). Forward clocks from `app.py` to pairing, dispatcher and pipeline. Inject chooser on first and subsequent selections and sleep on finish. P checks exact confirmation, lease and end deadlines and unchanged defaults.
 - [ ] **VLR-05 · Deadline propagation** (04). Thread deadline scopes through Android TV, Plex playback, play, observation and feedback. P parks each operation, advances to either side of expiry and proves no late success or leaked task.
@@ -510,11 +510,11 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 1 of 54 complete. Next **VLR-02**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 2 of 54 complete. Next **VLR-03**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
-| Foundation | 01–06 | 1 complete | 02 |
+| Foundation | 01–06 | 2 complete | 03 |
 | External world | 07–17 | Pending | 07 after 02 |
 | Running app | 18–28 | Pending | 18 after 09 and 11 |
 | Interactive room | 29–35 | Pending | 29 after 06 |

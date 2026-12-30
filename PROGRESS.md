@@ -298,9 +298,20 @@
 - The published image had source instructions in its platform labels but no index description. scripts/build-image.sh now sets and checks the GHCR index description for subsequent builds. No package, release or production changes made. Verify public visibility is intentional. The main-only release-automation environment still needs RELEASE_PLEASE_TOKEN.
 - The host lacked libatk. Used the project's Playwright container to check a 320 px header in both themes. The documentation link checker, `docker compose config --quiet`, `shellcheck scripts/build-image.sh`, `git diff --check` and all ten delivery tests passed. Live release and sync remain untested. Device evidence is unchanged.
 
-## Next prompt
+## Previous README follow-up
 
 Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR and develop CI read-only. After merge, verify the new commit-specific GHCR index description and public source instructions. Do not change package visibility, merge, promote, create secrets or publish. Keep hardware evidence separate.
+
+## Virtual Living Room · 2026-12-30 · planning only
+
+- Created `feat/virtual-living-room` at `origin/develop` `890b3c8`. Added the [implementation plan](docs/development/virtual-living-room.md) and allowed that exact path in `.dockerignore` for the tracked-source comparison. The untracked roadmap and open mobile PR #3 are separate. No application changes or implementation PR.
+- Planned a development-only host around the real application, with isolated protocol fixtures, device ports, a virtual clock, two browser tabs and replayable scenarios. Independent review caught prerequisite gaps and a delayed removal hazard. The checklist starts at 0 of 54. VLR-01 awaits a separate implementation goal.
+- `.venv/bin/python scripts/check-version.py` returned 0.1.0. The sandboxed distribution test stalled after the delivery tests. Repeated `.venv/bin/python -m pytest -q -W error tests/test_delivery.py tests/test_distribution.py` outside the sandbox and all 11 passed. The documentation skill's `check-links.py`, local anchor, dependency graph, scenario JSON and shell syntax checks passed. Removed a trailing blank line found by `git diff --cached --check`. Built the Docker source stage from a staged Git export and compared it with `scripts/verify-release.py`'s `_verify_source`. The first local comparison omitted the expected licence field and passed after correcting that input.
+- No full application suite, hosted CI, release build or real services. All existing hardware checks remain open, including live Plex attribution and limits, HA subscriptions, Shield and TV ownership, NFC presence and write verification, printer calibration and physical 45–46.
+
+## Next prompt
+
+Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Only with the separate implementation goal, resume feat/virtual-living-room at VLR-01. Check current develop and open PRs, preserve local work and follow the plan's verification and progress instructions. Keep all household interactions fictional and hardware checks pending. Do not merge or publish.
 
 ## Append per session
 

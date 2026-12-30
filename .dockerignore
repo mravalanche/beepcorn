@@ -26,6 +26,9 @@
 docs/**
 !docs/wordmark.svg
 !docs/api.md
+!docs/development/
+docs/development/**
+!docs/development/virtual-living-room.md
 !docs/install.md
 !docs/plex-setup.png
 !docs/playback-confirmation.png

@@ -1,0 +1,299 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.room-scene {
+  container: theatre / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.room-switcher {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: var(--ui-space-2);
+}
+
+.room-switcher button {
+  padding-inline: var(--ui-space-3);
+  min-inline-size: 0;
+  text-align: start;
+  justify-content: start;
+}
+
+.room-switcher button[aria-pressed="true"] {
+  border-color: var(--ui-text);
+  box-shadow: inset 0 -0.2rem var(--ui-primary);
+  background: color-mix(in srgb, var(--ui-primary) 9%, var(--ui-surface));
+}
+
+.room-switcher button > span {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--ui-space-1);
+  column-gap: var(--ui-space-3);
+  align-items: baseline;
+}
+
+.room-switcher strong {
+  font-family: var(--font-display);
+  font-size: var(--ui-type-card);
+}
+
+.room-switcher .ui-status {
+  font-weight: 500;
+  font-size: var(--ui-type-small);
+}
+
+.room-theatre {
+  --room-glow: var(--ui-canvas);
+  --room-shade: color-mix(in srgb, var(--ui-pending) 75%, var(--ui-canvas));
+  --room-wood: color-mix(in srgb, var(--ui-primary) 18%, var(--ui-surface));
+  --room-shadow: color-mix(in srgb, var(--ui-on-primary) 24%, transparent);
+  --room-screen-ink: var(--ui-surface);
+  --room-playing: color-mix(in srgb, var(--ui-ready) 35%, var(--room-screen-ink));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--ui-radius-panel);
+  border: 0.0625rem solid color-mix(in srgb, var(--ui-border) 60%, transparent);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 30% 60% at 90% 55%, color-mix(in srgb, var(--room-shade) 38%, transparent), transparent),
+    repeating-linear-gradient(90deg, transparent 0 2.6rem, color-mix(in srgb, var(--ui-border) 8%, transparent) 2.6rem 2.68rem),
+    color-mix(in srgb, var(--ui-ready) 11%, var(--ui-surface));
+}
+
+[data-theme="dark"] .room-theatre {
+  --room-glow: var(--ui-text);
+  --room-screen-ink: var(--ui-text);
+  --room-playing: var(--ui-ready);
+}
+
+.room-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(70%, 39rem) minmax(0, 1fr);
+  align-items: end;
+  justify-items: center;
+  padding-block-start: clamp(var(--ui-space-3), 3cqi, var(--ui-space-6));
+}
+
+.room-plant, .room-lamp {
+  inline-size: min(72%, 7rem);
+  filter: drop-shadow(0 0.25rem 0.25rem var(--room-shadow));
+}
+
+.room-television {
+  --tv-foot: clamp(0.5rem, 2cqi, 1.2rem);
+  position: relative;
+  display: grid;
+  align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  aspect-ratio: 16 / 9;
+  margin-block-end: var(--tv-foot);
+  border: clamp(0.35rem, 1cqi, 0.625rem) solid var(--ui-on-primary);
+  border-radius: var(--ui-radius-card);
+  box-shadow: 0 0.5rem 1rem var(--room-shadow), inset 0 0 0 0.0625rem var(--ui-border);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--room-screen-ink) 7%, transparent), transparent 55%),
+    var(--ui-on-primary);
+  color: var(--room-screen-ink);
+  padding: clamp(var(--ui-space-3), 3cqi, var(--ui-space-6));
+}
+
+.room-television::before, .room-television::after {
+  position: absolute;
+  content: "";
+  inset-block-start: 100%;
+  inline-size: 3%;
+  block-size: calc(var(--tv-foot) + 0.75rem);
+  background: var(--ui-on-primary);
+  z-index: 0;
+}
+
+.room-television::before { inset-inline-start: 14%; transform: skew(-25deg); }
+.room-television::after { inset-inline-end: 14%; transform: skew(25deg); }
+
+.room-television h2 {
+  font-family: var(--font-display);
+  line-height: 1.1;
+  font-size: clamp(var(--ui-type-card), 4cqi, var(--ui-type-page));
+  font-weight: 600;
+}
+
+.room-idle {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--ui-space-2);
+}
+
+.room-idle svg { inline-size: clamp(1.75rem, 6cqi, 3.25rem); }
+.room-television[data-on="false"] .room-idle svg { color: var(--room-glow); }
+
+.room-programme {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 27%) minmax(0, 1fr);
+  gap: clamp(var(--ui-space-3), 3cqi, var(--ui-space-6));
+}
+
+.room-programme > div {
+  display: grid;
+  gap: var(--ui-space-2);
+  min-inline-size: 0;
+}
+
+.room-cover {
+  border-radius: var(--ui-radius-field);
+  box-shadow: 0 0.3rem 0.5rem var(--room-shadow);
+}
+
+.room-screen-state {
+  color: var(--room-playing);
+  font-weight: 700;
+}
+
+.room-playhead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ui-space-1);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--ui-type-small);
+}
+
+.room-playhead progress {
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border: none;
+  border-radius: 1rem;
+  appearance: none;
+  background: color-mix(in srgb, var(--room-screen-ink) 26%, var(--ui-on-primary));
+  overflow: hidden;
+}
+
+.room-playhead progress::-webkit-progress-bar { background: transparent; }
+.room-playhead progress::-webkit-progress-value { background: var(--room-playing); }
+.room-playhead progress::-moz-progress-bar { background: var(--room-playing); }
+
+.room-console {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-1) var(--ui-space-3);
+  flex-wrap: wrap;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  background: var(--room-wood);
+  border-block-start: 0.3rem solid color-mix(in srgb, var(--ui-on-primary) 32%, var(--room-wood));
+  box-shadow: inset 0 0.18rem 0.2rem var(--room-shadow);
+  font-size: var(--ui-type-small);
+  font-weight: 600;
+}
+
+.room-box {
+  position: relative;
+  display: block;
+  inline-size: 4rem;
+  block-size: 1rem;
+  background: var(--ui-on-primary);
+  border-radius: var(--ui-space-1);
+  border: 0.0625rem solid var(--ui-border);
+  transform: skew(-12deg);
+}
+
+.room-box::after {
+  position: absolute;
+  inset: 0.26rem 0.5rem 0.26rem auto;
+  inline-size: 28%;
+  background: var(--ui-border);
+  content: "";
+}
+
+.room-box[data-awake="true"]::after { background: var(--room-glow); }
+
+.room-remote {
+  display: flex;
+  gap: var(--ui-space-2);
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: var(--ui-space-2);
+  border: 0.0625rem solid var(--ui-border);
+  border-radius: var(--ui-radius-panel);
+  background: color-mix(in srgb, var(--ui-border) 10%, var(--ui-surface));
+}
+
+.room-remote > span {
+  font-weight: 700;
+  padding-inline-end: var(--ui-space-2);
+}
+
+.room-remote button {
+  flex: 1;
+  gap: var(--ui-space-1);
+  padding-inline: var(--ui-space-2);
+}
+
+.room-remote svg {
+  flex: none;
+  inline-size: 1.125rem;
+}
+
+.room-source {
+  text-align: center;
+  color: var(--ui-muted);
+  font-size: var(--ui-type-small);
+}
+
+.room-devices summary {
+  min-block-size: var(--ui-target);
+  padding-block: var(--ui-space-2);
+  font-weight: 600;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.room-device-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-surface);
+}
+
+.room-device-settings select { min-inline-size: 0; }
+.room-seek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--ui-space-2);
+}
+.room-seek label {
+  display: grid;
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+.room-seek input {
+  inline-size: 100%;
+  min-block-size: var(--ui-target);
+  accent-color: var(--ui-primary);
+}
+
+@container theatre (width < 33rem) {
+  .room-stage { grid-template-columns: 1fr; padding-inline: var(--ui-space-3); }
+  .room-plant, .room-lamp, .room-remote > span { display: none; }
+  .room-television { aspect-ratio: auto; min-block-size: 9rem; }
+  .room-programme { font-size: var(--ui-type-small); }
+  .room-programme > div { gap: var(--ui-space-1); }
+  .room-remote { gap: var(--ui-space-1); padding: var(--ui-space-1); }
+  .room-remote button { font-size: var(--ui-type-small); padding-inline: var(--ui-space-1); }
+}
+
+@container theatre (width < 21rem) {
+  .room-remote svg, .room-box { display: none; }
+  .room-console { font-size: var(--ui-type-small); gap: var(--ui-space-1); }
+}

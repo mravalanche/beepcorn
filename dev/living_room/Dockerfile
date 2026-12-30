@@ -7,6 +7,7 @@ RUN npm ci --no-audit --no-fund
 COPY design/tokens.json /build/design/tokens.json
 COPY frontend/tsconfig.json ./
 COPY frontend/src src
+COPY frontend/public/assets/fixture-posters.webp public/assets/fixture-posters.webp
 COPY frontend/room room
 RUN npm run build:room
 
@@ -26,3 +27,16 @@ COPY --from=dashboard /build/frontend/dist-room /app/dashboard
 COPY dev/living_room /app/dev/living_room
 USER 10001:10001
 CMD ["python", "-m", "dev.living_room.runtime"]
+
+FROM python:3.12-slim-bookworm AS test-dependencies
+WORKDIR /build
+RUN pip install --no-cache-dir uv==0.13.7
+COPY pyproject.toml uv.lock ./
+RUN uv export --quiet --locked --only-group dev --no-emit-project -o tests.txt \
+    && uv pip install --no-cache --no-build --no-deps --require-hashes --target /tools -r tests.txt
+
+FROM room AS resilience
+COPY --from=test-dependencies /tools /app/tools
+COPY tests tests
+COPY frontend/public/assets/fixture-posters.webp frontend/public/assets/fixture-posters.webp
+ENV PYTHONPATH=/app/packages:/app/tools

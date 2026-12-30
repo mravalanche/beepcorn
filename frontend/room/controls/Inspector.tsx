@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Controls, Snapshot } from "../client";
 import type { Scene, Slot } from "../projection";
+import { Workbench } from "../scenarios/Workbench";
+import type { WorkbenchModel } from "../scenarios/service";
 import { Faults } from "./Faults";
 import { Connections, HomeAssistant, Inventory, Plex, Session } from "./Inspection";
 
@@ -28,16 +30,19 @@ function Guide() {
   );
 }
 
-export function Inspector({ view, room, reader, ...controls }: Controls & {
+export function Inspector({ view, room, reader, workbench, offline, ...controls }: Controls & {
   view: Snapshot;
   room: Scene;
   reader?: Slot;
+  workbench?: WorkbenchModel;
+  offline: boolean;
 }) {
   const props = { view, ...controls };
   return (
     <aside className="ui-panel room-inspector" aria-label="Inspector">
       <Session view={view} room={room} reader={reader} />
       <details><summary>Household setup</summary><Guide /></details>
+      {workbench && <Workbench model={workbench} disabled={offline} />}
       <details><summary>Client and history</summary><Plex {...props} room={room} /></details>
       <details><summary>Device connections</summary><Connections {...props} /></details>
       <details><summary>Home Assistant</summary><HomeAssistant ha={view.projection.ha} /></details>

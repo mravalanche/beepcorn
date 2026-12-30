@@ -36,7 +36,7 @@ check_owner() {
             fi
         done
     done
-    for name in "$project:app" "$project-room" "$project-gateway"; do
+    for name in "$project:app" "$project-room" "$project-gateway" "$project-tests"; do
         if engine image inspect "$name" >/dev/null 2>&1; then
             [[ $(engine image inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$name") == "$project" ]] ||
                 die 'Refusing foreign image'
@@ -77,7 +77,7 @@ down() {
     rm -f -- "$state/root.crt" "$state/project" "$state/options"
 }
 remove_images() {
-    for name in "$project:app" "$project-room" "$project-gateway"; do
+    for name in "$project:app" "$project-room" "$project-gateway" "$project-tests"; do
         if engine image inspect "$name" >/dev/null 2>&1; then
             [[ $(engine image inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$name") == "$project" ]] ||
                 die 'Refusing foreign image'
@@ -96,6 +96,8 @@ up() {
 }
 
 headless() (
+    local module=$1
+    shift
     project="beepcornvlr$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
     check_owner
     # shellcheck disable=SC2329 # EXIT trap
@@ -104,18 +106,32 @@ headless() (
     }
     trap remove_runner EXIT
     build_room room
-    engine run --rm --network none --read-only --tmpfs /tmp:size=256m,mode=1777 \
+    if [[ $module == soak ]]; then
+        engine build -f "$root/dev/living_room/Dockerfile" --target resilience \
+            --build-arg "APP_IMAGE=$project:app" --label "io.beepcorn.room=$project" \
+            -t "$project-tests" "$root"
+        engine run --rm -i --network none --read-only --tmpfs /tmp:size=256m,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 \
+            "$project-tests" python -m pytest -p no:cacheprovider -W error -q --tb=short \
+            tests/living_room/test_matrix.py tests/living_room/test_races.py
+    fi
+    engine run --rm -i --network none --read-only --tmpfs /tmp:size=256m,mode=1777 \
         --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 \
-        "$project-room" python -m dev.living_room.runner "$@"
+        "$project-room" python -m "dev.living_room.$module" "$@"
 )
 if [[ ${1:-} == run ]]; then
     shift
-    headless "$@"
+    headless runner "$@"
+    exit
+elif [[ ${1:-} == test && ${2:-} == --suite && ${3:-} == resilience ]]; then
+    shift 3
+    headless soak "$@"
     exit
 fi
 
 browser() (
-    local browser=$1 match=$2
+    local browser=$1 match=$2 seed=clean second=bootstrap
+    if [[ $match == @policies || $match == @boundaries || $match == @recovery ]]; then seed=family; second=login; fi
     local -a mounts=()
     if [[ $match == @visual ]]; then
         review=$(mktemp -d)
@@ -125,17 +141,37 @@ browser() (
     export XDG_STATE_HOME
     XDG_STATE_HOME=$(mktemp -d)
     launcher="$root/scripts/living-room"
+    worker=
+    exchange=$XDG_STATE_HOME/exchange
     browser_state=$XDG_STATE_HOME/beepcorn/living-room
     # shellcheck disable=SC2329 # EXIT trap
     cleanup() {
+        if [[ -n $worker ]]; then
+            kill "$worker" 2>/dev/null || true
+            wait "$worker" || true
+            rm -f -- "$exchange/request" "$exchange/code" "$exchange"/code.*
+            rmdir "$exchange"
+        fi
         if [[ -f $browser_state/project ]]; then "$launcher" down; fi
         rmdir "$browser_state" "$XDG_STATE_HOME/beepcorn" "$XDG_STATE_HOME"
     }
     trap cleanup EXIT
-    "$launcher" up
+    "$launcher" up --fixture "$seed"
     project=$(cat "$browser_state/project")
+    if [[ $match == @workbench ]]; then
+        mkdir "$exchange"
+        mounts+=(-v "$exchange:/exchange")
+        (
+            until [[ -f $exchange/request ]]; do sleep 0.1; done
+            rm -f -- "$exchange/request"
+            temp=$(mktemp "$exchange/code.XXXXXXXX")
+            "$launcher" access > "$temp"
+            mv -T -- "$temp" "$exchange/code"
+        ) &
+        worker=$!
+    fi
     # shellcheck disable=SC2016 # Positional arguments belong to the container shell.
-    { "$launcher" access && "$launcher" bootstrap; } |
+    { "$launcher" access && "$launcher" "$second"; } |
         engine run --rm -i "${mounts[@]}" --network "container:$project-gateway-1" --shm-size=256m \
             -v "$root/frontend:/work:ro" -w /work \
             -v "$browser_state/root.crt:/tmp/vlr-ca.crt:ro" \
@@ -150,7 +186,8 @@ browser() (
 )
 if [[ ${1:-} == test && ${2:-} == --browser && ${3:-} == --suite && $# == 4 ]]; then
     case "$4" in
-        controls|timeline|auth-off|journey-film|journey-series|visual) browser chromium "@$4" ;;
+        controls|timeline|auth-off|journey-film|journey-series|policies|boundaries|recovery|workbench|mobile|visual) browser chromium "@$4" ;;
+        mobile-webkit) browser webkit @mobile ;;
         visual-webkit) browser webkit @visual ;;
         smoke)
             browser chromium @smoke

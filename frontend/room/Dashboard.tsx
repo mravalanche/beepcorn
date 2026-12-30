@@ -7,6 +7,7 @@ import { Inspector } from "./controls/Inspector";
 import { RunControls } from "./controls/RunControls";
 import { Timeline } from "./controls/Timeline";
 import { CardShelf } from "./readers/CardShelf";
+import { useScenarios, type WorkbenchModel } from "./scenarios/service";
 import { RoomScene } from "./scene/RoomScene";
 import { useRoom } from "./useRoom";
 import "./dashboard.css";
@@ -33,7 +34,10 @@ function Issues({ view }: { view: Snapshot }) {
   );
 }
 
-export function Workspace({ view, ...controls }: Controls & { view: Snapshot }) {
+export function Workspace({ view, workbench, disabled, send }: Controls & { view: Snapshot; workbench?: WorkbenchModel }) {
+  const replay = workbench?.status?.replaying;
+  const recording = workbench?.status?.recording.active;
+  const controls = { disabled: disabled || !!workbench?.busy || !!replay, send };
   const [selected, setSelected] = useState("");
   const [device, setDevice] = useState("");
   const [inspect, setInspect] = useState(true);
@@ -46,6 +50,8 @@ export function Workspace({ view, ...controls }: Controls & { view: Snapshot }) 
       <div className="room-topline">
         <RunControls view={view} {...controls} />
         <Issues view={view} />
+        {recording && <StatusLabel tone="pending">Recording · {workbench.status?.recording.steps} steps</StatusLabel>}
+        {replay && <StatusLabel tone="pending">Replay · Step {workbench.status?.index}</StatusLabel>}
         <Button variant="quiet" aria-expanded={inspect} aria-controls="room-inspector" onClick={() => setInspect(!inspect)}>
           {inspect ? "Hide inspector" : "Show inspector"}
         </Button>
@@ -63,7 +69,7 @@ export function Workspace({ view, ...controls }: Controls & { view: Snapshot }) 
             }} />
         </div>
         <div id="room-inspector" hidden={!inspect}>
-          <Inspector view={view} room={room} reader={reader} {...controls} />
+          <Inspector workbench={workbench} offline={disabled} view={view} room={room} reader={reader} {...controls} />
         </div>
       </div>
       <Timeline view={view} />
@@ -73,6 +79,7 @@ export function Workspace({ view, ...controls }: Controls & { view: Snapshot }) 
 
 export function Dashboard({ csrf, lock }: { csrf: string; lock: () => void }) {
   const { view, connection, busy, notice, gap, disabled, send, retry, dismiss } = useRoom(csrf, lock);
+  const workbench = useScenarios(csrf, lock, view?.sequence);
   return (
     <RoomShell connection={connection} actions={<>
       {view && <span className="room-fixture">{view.fixture === "family" ? "Family" : "Clean"} · Run {view.epoch}</span>}
@@ -87,7 +94,7 @@ export function Dashboard({ csrf, lock }: { csrf: string; lock: () => void }) {
         <Button variant="quiet" onClick={dismiss}>Dismiss</Button>
       </Feedback>}
       {busy && <span className="room-wait" role="status">Sending action…</span>}
-      {view ? <Workspace key={view.generation} view={view} disabled={disabled} send={send} /> :
+      {view ? <Workspace workbench={workbench} key={view.generation} view={view} disabled={disabled} send={send} /> :
         <Loading label="Room unlocked. Loading the latest observations…" />}
     </RoomShell>
   );

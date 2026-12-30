@@ -62,7 +62,7 @@ export function Faults({ view, disabled, send }: Controls & { view: Snapshot }) 
         {view.projection.faults.map((fault, index) => <li className="room-line" key={index}>
           <span>{fault.target} · {fault.phase} {words(fault.on)} · {fault.effect}
             {fault.ms !== null && " " + fault.ms + " ms"} {fault.conflict && words(fault.conflict)}
-            <small>From match {fault.occurrence} · {fault.seen} seen · {fault.remaining} hits left</small>
+            <small>From match {fault.occurrence} · {fault.seen} seen · {fault.remaining} {fault.remaining === 1 ? "hit" : "hits"} left</small>
           </span>
           <Button variant="secondary" aria-label={"Clear " + fault.target + " " + words(fault.on)}
             disabled={disabled} onClick={() => send(fault.target, { op: "clear", on: fault.on })}>Clear</Button>

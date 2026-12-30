@@ -92,8 +92,9 @@
   #room-inspector { align-self: stretch; }
 }
 
+.room-clock .ui-button { column-gap: var(--ui-space-2); }
+
 @media (max-width: 36rem) {
-  .room-workspace { gap: var(--ui-space-3); }
   .room-fixture { display: none; }
   .room-topline > button { margin-inline-start: 0; }
   .room-clock button.ui-button { padding-inline: var(--ui-space-2); }
@@ -119,3 +120,12 @@
   padding: var(--ui-space-1);
 }
 .room-timeline .ui-activity-row h2 { font-size: 1rem; }
+
+@media (max-width: 36rem) {
+  .room-workspace, .room-interaction { gap: var(--ui-space-2); }
+  .room-clock .ui-button { font-size: var(--ui-type-small); }
+  .room-topline > button[aria-expanded="true"] { display: none; }
+  .room-interaction .room-scene { gap: var(--ui-space-1); }
+  .room-interaction .room-shelf { gap: var(--ui-space-2); }
+  .room-interaction .room-shelf-header { display: none; }
+}

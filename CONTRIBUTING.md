@@ -123,3 +123,31 @@ brand mark is a transparent 192 px raster of the shared Beepcorn SVG in
 - [Licensing and release checks](LICENSING.md) cover source access, notices and the release dry run.
 
 Keep the private reference boards local. Report simulated and live verification separately. Software contributions use the project's [AGPL-3.0-only licence](LICENSE).
+
+## Branches and releases
+
+Start from the latest integration branch. For example, run `git fetch origin` and `git switch -c feature/card-preview origin/develop`. Open a PR to `develop` with a Conventional Commit title such as `feat: preview a card`. Use `fix:` for corrections and mark breaking changes with `!` or a `BREAKING CHANGE:` footer. Squash feature PRs so their titles appear in release history.
+
+Both protected branches require a PR, resolved conversations and a green **CI required** check. There is no reviewer quota or administrator exception. Keep merge commits available on both branches. Only `main` requires the head to be up to date so a back-merge never requires putting development work into production first.
+
+### Check a change
+
+The delivery tests require Bash, Git and jq on Linux. Run `python3 scripts/check-version.py` with Python 3.12 and `bash scripts/audit.sh` from the repository root. The audit needs network access. Review unfixed Python advisories in the log. Fixable Python findings and high or critical npm findings block CI.
+
+In addition to the application checks above, CI scans the clean Git archive for secrets and scans both Debian images for fixable high and critical vulnerabilities. GitHub also scans pushes for secrets. Buildx produces one OCI archive. CI compares the bundled source with the Git archive, inspects native libraries and labels, and smoke-tests each platform including public source access. The arm64 run uses QEMU. Skipped, cancelled or failed mandatory jobs block the aggregate check.
+
+### Configure automation
+
+Create a fine-grained token limited to this repository with read and write access to **Contents**, **Pull requests** and **Issues** for branch updates, releases, PRs and labels. Store it as the Actions environment secret `RELEASE_PLEASE_TOKEN` in **release-automation**, restricted to the `main` branch. Keep it out of repository-wide secrets. PRs created with this token trigger CI and the sync merge triggers the development push workflow. A missing token stops automation. The built-in workflow token handles source uploads and GHCR writes in separate jobs. No registry password is needed.
+
+After the first successful development push, check [GitHub Packages](https://github.com/mravalanche?tab=packages). Confirm Beepcorn links to this repository, inherits its Actions access and has the intended visibility. Check the package description points to the public `/source` download and matching GitHub release. Keep the package private until distribution is authorised.
+
+### Promote and release
+
+1. Merging into `develop` runs CI again. Only a passing push can publish `ghcr.io/mravalanche/beepcorn:dev-<full commit SHA>`.
+2. When production promotion is authorised, manually open a PR from `develop` to `main`. Review the complete diff, passing checks and [licensing checklist](LICENSING.md). Choose **Create a merge commit**.
+3. After successful main CI, Release Please opens or updates a release PR. Review the semantic version, changelog, manifest, Python and npm manifests and locks, and Docker default. FastAPI uses installed package metadata. Only merge the release PR when ready to publish. Neither production PR merges automatically.
+4. On that merge, passing main CI lets Release Please create the GitHub release and protected `vMAJOR.MINOR.PATCH` tag. The workflow checks the tag against the exact tested main commit and latest release, uploads `beepcorn-source.tar.gz`, `SHA256SUMS` and `image-digests.txt`, then copies the verified OCI archive with digests preserved. Check the full version, major, major.minor and `latest` image tags against the recorded index digest. Download the archive and checksum file together and run `sha256sum -c SHA256SUMS`.
+5. Every main update opens or reuses a sync PR to `develop` when needed. It merges with a merge commit only after that PR's own CI succeeds and GitHub reports a clean merge. For a conflict, merge main into a temporary branch based on develop, resolve it there and PR that branch back to develop with a merge commit. Retry **Sync main to develop** on `main` after fixing failures.
+
+For failed uploads or publishing, rerun **failed jobs** within the seven-day artifact retention period. Existing release files and immutable image references must match. Investigate discrepancies without moving a tag or overwriting an asset. A manual **Release dry run** checks a version-matched tag reachable from main without publishing.

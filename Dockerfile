@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
+# x-release-please-start-version
+ARG BEEPCORN_VERSION="0.1.0"
+# x-release-please-end
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS frontend
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
@@ -34,7 +37,7 @@ RUN case "$TARGETARCH" in \
 
 FROM --platform=$BUILDPLATFORM python:3.12-slim-bookworm AS source
 ARG BEEPCORN_REVISION=""
-ARG BEEPCORN_VERSION="0.1.0"
+ARG BEEPCORN_VERSION
 ARG BEEPCORN_SOURCE_URL=""
 ARG BEEPCORN_SOURCE_ARCHIVE_URL=""
 COPY . /checkout
@@ -57,10 +60,11 @@ SH
 
 FROM python:3.12-slim-bookworm
 ARG BEEPCORN_REVISION=""
-ARG BEEPCORN_VERSION="0.1.0"
+ARG BEEPCORN_VERSION
 ARG BEEPCORN_SOURCE_URL=""
 ARG BEEPCORN_SOURCE_ARCHIVE_URL=""
 LABEL org.opencontainers.image.title="Beepcorn" \
+      org.opencontainers.image.description="Download corresponding source without signing in at /source on this instance or from the matching GitHub release." \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.revision="$BEEPCORN_REVISION" \
       org.opencontainers.image.version="$BEEPCORN_VERSION" \

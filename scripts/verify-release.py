@@ -86,7 +86,9 @@ def _image_evidence(
     raise ValueError("The image is missing its source archive or native dependency.")
 
 
-def _verify_source(content: bytes, expected: dict[str, str]) -> None:
+def _verify_source(
+    content: bytes, expected: dict[str, str], context: Path | None
+) -> None:
     with tarfile.open(fileobj=io.BytesIO(content), mode="r:gz") as archive:
         paths = {PurePosixPath(member.name) for member in archive if member.isfile()}
         required = {
@@ -105,6 +107,15 @@ def _verify_source(content: bytes, expected: dict[str, str]) -> None:
             raise ValueError(
                 f"Incomplete source archive: {', '.join(sorted(missing))}."
             )
+        if context is not None:
+            tracked = {
+                p.relative_to(context) for p in context.rglob("*") if p.is_file()
+            }
+            if paths != tracked | {Path("source-build.json")}:
+                raise ValueError(f"Source file list mismatch: {paths ^ tracked}")
+            for path in tracked:
+                if _read_member(archive, str(path)) != (context / path).read_bytes():
+                    raise ValueError(f"Source content differs: {path}")
         metadata = json.loads(_read_member(archive, "source-build.json"))
         python_package = tomllib.loads(
             _read_member(archive, "pyproject.toml").decode()
@@ -125,7 +136,14 @@ def _verify_source(content: bytes, expected: dict[str, str]) -> None:
 
 
 def verify(
-    oci: Path, *, revision: str, version: str, source_url: str, source_archive_url: str
+    oci: Path,
+    *,
+    revision: str,
+    version: str,
+    source_url: str,
+    source_archive_url: str,
+    context: Path | None = None,
+    output: Path | None = None,
 ) -> str:
     expected_source = {
         "revision": revision,
@@ -163,18 +181,22 @@ def verify(
                 raise ValueError(
                     f"Native dependency has the wrong architecture for linux/{architecture}."
                 )
-            _verify_source(source, expected_source)
+            _verify_source(source, expected_source, context)
             digests[architecture] = hashlib.sha256(source).hexdigest()
     if set(digests) != EXPECTED_ARCHITECTURES.keys() or len(set(digests.values())) != 1:
         raise ValueError(
             "Expected both architectures with one matching source archive."
         )
+    if output is not None:
+        output.write_bytes(source)
     return digests["amd64"]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("oci", type=Path)
+    parser.add_argument("--context", type=Path)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--source-url", required=True)

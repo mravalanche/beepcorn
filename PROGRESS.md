@@ -283,9 +283,17 @@
 - Backend checks from 07 passed (271 tests). Frontend checks in 38c passed (75 unit tests, 28 Chromium cases). The documentation skill's check-links.py passed for README.md, docs/*.md, ARCHITECTURE.md, CONTRIBUTING.md and PROGRESS.md. No external link audit, hosted CI, new multi-platform dry run or publication.
 - All currently ready hardware-free slices have been exercised. 02–10 still need live evidence. The production app has no registered playback or pairing driver. Real HA subscriptions, Plex command and session correlation, Apollo capabilities, history attribution, autoplay containment, physical 45 and 46, printer calibration, household usability and release 48 remain open. Keep the untracked roadmap PROGRESS-2026-12-29.md as the original snapshot at 4104538.
 
+## GitHub delivery · 2026-12-30 · PR #1
+
+- Inspected Photoframe and Primary Signal workflows, release history and live rulesets. Created `develop` at `f98687c`, retained the original branch and used the earliest service commit `ed4d98d` for `main`. Verified default branch, explicit no-bypass branch and tag rules, Actions read defaults, mandatory SHA pinning and main-only `release-automation` environment via `gh api`. No promotion, tag, release or registry write.
+- Updated CI, release dry run, sync workflow, Release Please config and manifest, Dockerfile, source allowlist, runtime version, delivery scripts and tests, AGENTS and CONTRIBUTING. Bumped Pillow and pypdf in pyproject and uv.lock after auditing. Pillow CVE-2026-137940 had no fix in the audit. Check again before release.
+- Local `uv run --locked pytest -W error` passed 281 tests. Ruff lint and format, Pyright 1.1.408, `uv build --no-sources`, `bash scripts/audit.sh`, actionlint, ShellCheck and documentation link checks passed. Trialled Release Please extra-file updates in memory. Built and verified an offline two-platform OCI archive and smoke-tested amd64. Tests simulate sync and registry operations.
+- Live initial develop and PR runs exposed an existing 41-character setup-python pin under mandatory pinning. Corrected it to the upstream v5.6.0 SHA. The first PR run passed both platform smoke checks including emulated arm64, audit, frontend and visual jobs. The failed backend blocked the aggregate and publishing as intended. See [PR #1](https://github.com/mravalanche/beepcorn/pull/1) for final checks. No hardware evidence changed.
+- The maintainer must add the main-only environment secret before promotion and check package access after the first dev publish. Live sync, release and GHCR publication remain untested.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md, MILESTONES.md, SPEC.md and ARCHITECTURE.md. Resume with live evidence for 09 only if the user has authorised observing an Apollo reader. Compare held, removed, repeated and reconnected events with tag_events.py using redacted samples. Do not write tags or start playback. If hardware access is unavailable, report the blocker and any newly ready independent milestone. Keep live evidence separate from fixtures and update the handover.
+Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check PR #1 and the latest develop CI with gh. If merged, verify the commit-specific development package and its source instructions read-only. Otherwise report outstanding checks. Do not merge, promote, create secrets or publish. Resume milestone 09 only with explicit authorisation for Apollo observation and keep device evidence separate.
 
 ## Append per session
 

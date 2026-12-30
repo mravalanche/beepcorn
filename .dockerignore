@@ -7,6 +7,10 @@
 !.github/workflows/
 !.github/workflows/ci.yml
 !.github/workflows/release-dry-run.yml
+!.github/workflows/sync.yml
+!release-please-config.json
+!.release-please-manifest.json
+!CHANGELOG.md
 !AGENTS.md
 !ARCHITECTURE.md
 !CONTRIBUTING.md

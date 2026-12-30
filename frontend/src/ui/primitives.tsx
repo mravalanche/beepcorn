@@ -159,7 +159,8 @@ export function Loading({ label = "Loading" }: { label?: string }) {
   );
 }
 
-export function Dialog({ title, open, onClose, children, actions }: {
+export function Dialog({ title, open, onClose, children, actions, variant }: {
+  variant?: "menu";
   title: string;
   open: boolean;
   onClose: () => void;
@@ -171,9 +172,22 @@ export function Dialog({ title, open, onClose, children, actions }: {
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (open && !element.open) element.showModal();
-    else if (!open && element.open) element.close();
+    // Some mobile keyboards resize only the visual viewport, leaving dvh unchanged.
+    const viewport = window.visualViewport;
+    function fitKeyboard() {
+      if (!viewport || !element || viewport.scale !== 1) return;
+      element.style.setProperty("--ui-viewport-height", `${viewport.height}px`);
+      element.style.setProperty("--ui-viewport-top", `${viewport.offsetTop}px`);
+    }
+    if (open && !element.open) {
+      element.showModal();
+      fitKeyboard();
+      viewport?.addEventListener("resize", fitKeyboard);
+      viewport?.addEventListener("scroll", fitKeyboard);
+    } else if (!open && element.open) element.close();
     return () => {
+      viewport?.removeEventListener("resize", fitKeyboard);
+      viewport?.removeEventListener("scroll", fitKeyboard);
       // Closing before unmount lets the browser restore focus to the opener.
       if (element.open) element.close();
     };
@@ -183,18 +197,29 @@ export function Dialog({ title, open, onClose, children, actions }: {
     <dialog
       ref={dialog}
       className="ui-dialog"
+      data-variant={variant}
+      onClick={(event) => {
+        if (variant !== "menu" || event.target !== event.currentTarget) return;
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+          onClose();
+        }
+      }}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
     >
-      <h2 id={titleId}>{title}</h2>
+      <div className="ui-dialog-heading">
+        <h2 id={titleId}>{title}</h2>
+        {variant === "menu" && <Button variant="quiet" onClick={onClose}>Close</Button>}
+      </div>
       {children}
-      <div className="ui-dialog-actions">
+      {variant !== "menu" && <div className="ui-dialog-actions">
         <Button variant="quiet" onClick={onClose}>Close</Button>
         {actions}
-      </div>
+      </div>}
     </dialog>
   );
 }

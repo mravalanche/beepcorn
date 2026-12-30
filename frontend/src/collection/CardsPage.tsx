@@ -57,6 +57,7 @@ export function CardsPage({ request = fetch }: { request?: typeof fetch }) {
       </>}
       filters={
         <SearchFilters
+          activeFilters={[query.kind, query.printed, query.paired].filter(Boolean).length}
           label="Card filters"
           search={<TextField type="search" label="Search cards" maxLength={200} value={query.title}
             onChange={(event) => update({ ...query, title: event.target.value, offset: 0 })} />}

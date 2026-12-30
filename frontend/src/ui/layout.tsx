@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
+import { Button, Dialog } from "./primitives";
+import { useMedia } from "./use-media";
 import brandMark from "./brand-mark.svg";
 
 const destinations = [
@@ -32,23 +34,52 @@ export function AppNav({ activePath }: { activePath: string }) {
   );
 }
 
+function CompactMenu({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="quiet" aria-label="Open menu" aria-haspopup="dialog" aria-expanded={open}
+        onClick={(event) => {
+          // Safari doesn't focus a tapped button before the dialog records its opener.
+          event.currentTarget.focus();
+          setOpen(true);
+        }}>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+          <path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </Button>
+      <Dialog title="Menu" variant="menu" open={open} onClose={() => setOpen(false)}>
+        {children}
+      </Dialog>
+    </>
+  );
+}
+
 export function AppShell({ activePath = "/", showNavigation = true, tools, children }: {
   activePath?: string;
   showNavigation?: boolean;
   tools?: ReactNode;
   children: ReactNode;
 }) {
+  const compact = useMedia("(width < 62rem)");
+  const controls = (
+    <>
+      {showNavigation && <AppNav activePath={activePath} />}
+      {tools && <div className="ui-shell-tools">{tools}</div>}
+    </>
+  );
   return (
     <div className="ui-shell">
       <a href="#main-content" className="ui-skip">Skip to content</a>
       <header className="ui-shell-header">
-        <div className="ui-shell-bar">
+        <div className="ui-shell-bar" data-compact={compact}>
           <a href="/" className="ui-brand" aria-label="Beepcorn home">
             <img src={brandMark} alt="" width="44" height="44" />
             <span>beepcorn</span>
           </a>
-          {showNavigation && <AppNav activePath={activePath} />}
-          {tools && <div className="ui-shell-tools">{tools}</div>}
+          {compact && (showNavigation || tools)
+            ? <CompactMenu key={showNavigation ? "main" : "locked"}>{controls}</CompactMenu>
+            : controls}
         </div>
       </header>
       <main id="main-content" tabIndex={-1} className="ui-shell-main">{children}</main>

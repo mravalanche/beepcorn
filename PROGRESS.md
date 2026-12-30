@@ -298,9 +298,31 @@
 - The published image had source instructions in its platform labels but no index description. scripts/build-image.sh now sets and checks the GHCR index description for subsequent builds. No package, release or production changes made. Verify public visibility is intentional. The main-only release-automation environment still needs RELEASE_PLEASE_TOKEN.
 - The host lacked libatk. Used the project's Playwright container to check a 320 px header in both themes. The documentation link checker, `docker compose config --quiet`, `shellcheck scripts/build-image.sh`, `git diff --check` and all ten delivery tests passed. Live release and sync remain untested. Device evidence is unchanged.
 
-## Previous README follow-up
+## README handover
 
 Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR and develop CI read-only. After merge, verify the new commit-specific GHCR index description and public source instructions. Do not change package visibility, merge, promote, create secrets or publish. Keep hardware evidence separate.
+
+## Append per session
+
+- ID, date, status and scope actually covered
+- Files changed and decisions
+- Verification commands, outcomes and outstanding hardware evidence
+- Blockers and next ready ID
+- One self-contained continuation prompt
+
+## Mobile browser and icons · 2026-12-30 · checkpoint
+
+- Branch feature/mobile-browser from origin/develop 890b3c8. Shared shell, dialog, filters, theme and responsive CSS in frontend/src, Storybook fixtures, Playwright coverage and reviewed 390px baselines in frontend/visual. Desktop baselines unchanged. Browser icons generated from brand-mark.svg, public manifest, HTML and narrow FastAPI favicon route, distribution tests, Docker smoke checks and CONTRIBUTING.md.
+- Passed npm test --prefix frontend (76), npm run build and build-storybook --prefix frontend, Docker Playwright npm run test:visual (41 Chromium), uv run --locked pytest -W error (282), Ruff check and format --check, Pyright 1.1.408, Docker build and scripts/smoke-image.sh and scripts/smoke-browser.sh. Ran the documented icon generator. Fixture screenshots in /tmp/mobile-proof and /tmp/icons.png. No live devices or Safari verification.
+- Stopped at user request. WebKit run started (/tmp/mob-webkit.log). Check narrow print queue scroll measurements after resize, menu vertical spacing in WebKit, one-character title link targets and authenticated 992px fit. Existing Tailscale preview still serves the earlier build.
+- Continuation prompt: Resume feature/mobile-browser, review the WebKit results and remaining mobile checks above, update the user guide and rerun affected checks before submitting to develop.
+
+## Mobile browser and icons · 2026-12-30 · local verification complete
+
+- Resumed 03b8422. Fixed WebKit native selects extending a 320px print queue to 384px and dialogs stretching to the viewport in frontend/src/ui/ui.css. Ensured a 44px minimum link width. Updated docs/using-beepcorn.md, frontend/visual/responsive.pw.ts and scripts/smoke-browser.mjs. Independent review flagged short titles and signed-in header fit. Both now have regression checks.
+- The first WebKit pass failed on print overflow. A subsequent menu height assertion caught the stretched dialog. After both fixes the Playwright Docker runs passed 42 Chromium checks (npm run test:visual) and 38 WebKit checks (--browser=webkit --grep-invert 'reference collection', excluding Chromium screenshot baselines). Reviewed fixture images including both themes, 320–1440px, landscape, the print sheet and the menu. Desktop baselines unchanged.
+- Repeated npm test --prefix frontend (76 passed), npm run build and build-storybook --prefix frontend, uv build --no-sources, docker build -t beepcorn:mobile-check ., bash scripts/smoke-image.sh beepcorn:mobile-check and bash scripts/smoke-browser.sh beepcorn:mobile-check. All passed. Python verification above still applies. No device Safari, physical keyboard inset, actual home screen installation or hardware checks. No production deployment.
+- Continuation prompt: Check CI required and review feedback on feature/mobile-browser against develop. If a physical iPhone is available, check Safari keyboard and safe area behaviour and the saved home screen icon. Keep simulation evidence separate.
 
 ## Virtual Living Room · 2026-12-30 · planning only
 
@@ -385,6 +407,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-50e** Both delayed visibility and delayed profile selection changed user after rebinding. Reproduced the same problem after losing the selected episode. Recheck the precise item, prepared player and active intent at effect. All 55 related regression cases passed.
 - **VLR-52a** Drafted first use, room controls, troubleshooting, optional proxy, architecture, scenarios, checks, visual review and hardware report. Verified 221 relative links and anchors. Updated household safety guidance. The mobile PR landed at 78bb825. Integrate before final rehearsals and recheck commands and captures.
 - **VLR-50f** Made buffering a real remote and scenario transition with frozen position, no authority and conservative resumption. Show revoked queue support and parked barriers, with a cancellation path after reload. Controls first exposed stale TV state after a lost scan. Verified the expected HA gap, fresh subscription after time advances and no replay. Controls and workbench passed in Chromium. 142 targeted backend cases and 20 focused frontend tests passed.
+- **VLR-50g** Merged origin/develop 78bb825 into the feature after mobile PR 3 landed. Kept its shared viewport-aware dialog instead of the earlier local fix, preserved both source archive checks and adapted the browser journey to the compact menu and filter controls. Repeat both browser engines, source comparison and existing mobile checks before sign-off.
 
 ## Next prompt
 

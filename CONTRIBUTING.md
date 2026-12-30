@@ -44,6 +44,12 @@ npm run build-storybook --prefix frontend
 
 Use `npm run storybook --prefix frontend` for the fixture-based component library. The app follows the system theme until the user chooses an override in the browser. Fonts and licence notices are bundled locally. Follow the [design direction](design/DESIGN.md) and reuse primitives and semantic tokens.
 
+After changing the mascot in `frontend/src/ui/brand-mark.svg`, regenerate the
+browser icons with `uv run --locked --with resvg-py==0.6.0 python scripts/generate-icons.py`.
+The SVG renderer is only needed for this step. Check the 16 and 32 pixel
+versions against light and dark backgrounds and commit the generated files
+in `frontend/public` with the artwork.
+
 After building Storybook, run the Chromium checks in the same browser environment as CI.
 
 ```sh

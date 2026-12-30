@@ -92,6 +92,7 @@ async function offline({ household, room }: Tabs) {
   await refresh.tap();
   await expect(household.getByText("Library refreshed.")).toBeVisible();
   await expect(household.getByText(/No titles match/)).toBeVisible();
+  await household.getByRole("button", { name: /^Filters/, expanded: false }).tap();
   await household.getByLabel("Show unavailable").check();
   await expect(original).toBeVisible();
   await expect(household.getByText("Unavailable", { exact: true })).toBeVisible();

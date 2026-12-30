@@ -5,6 +5,8 @@ import { test } from "./fixtures";
 import { film, navigate, series } from "./onboarding";
 
 async function createCards(page: Page) {
+  const filters = page.getByRole("button", { name: /^Filters/, expanded: false });
+  if (await filters.isVisible()) await filters.click();
   for (const [kind, title, count] of [
     ["film", film, 1], ["series", series, 1], ["film", "Beyond the Sound", 2],
   ] as const) {

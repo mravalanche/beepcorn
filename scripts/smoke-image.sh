@@ -62,6 +62,22 @@ with client.open(base_url + "/") as response:
 with client.open(base_url + script[1]) as response:
     assert response.read(), "The built JavaScript could not be served"
 
+for path, mime in (
+    ("/favicon.ico", "image/vnd.microsoft.icon"),
+    ("/assets/icons/favicon.svg", "image/svg+xml"),
+    ("/assets/icons/favicon-32.png", "image/png"),
+    ("/assets/icons/apple-touch-icon.png", "image/png"),
+    ("/assets/site.webmanifest", "application/manifest+json"),
+):
+    assert f'href="{path}"' in html, path
+    with client.open(base_url + path) as response:
+        assert response.headers.get_content_type() == mime, path
+        assert response.read(), path
+for size in (192, 512):
+    with client.open(f"{base_url}/assets/icons/icon-{size}.png") as response:
+        assert response.headers.get_content_type() == "image/png"
+        assert response.read()
+
 for route in ("/pair", "/print", "/settings", "/cards/1/design"):
     with client.open(base_url + route) as response:
         assert response.read().decode() == html
@@ -117,6 +133,7 @@ with tarfile.open(fileobj=source, mode="r:gz") as archive:
         "dev/living_room/host.py", "dev/living_room/presets/slow-wake.json",
         "dev/living_room/Caddyfile", "frontend/room/Dashboard.tsx",
         "frontend/room/e2e/trust.py", "scripts/living-room",
+        "scripts/generate-icons.py", "frontend/public/favicon.ico",
         "scripts/smoke-browser.sh", "scripts/smoke-browser.mjs",
         "src/beepcorn/fonts/LICENSE-dm-sans.txt", "src/beepcorn/fonts/LICENSE-fredoka.txt",
     }

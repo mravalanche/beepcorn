@@ -12,7 +12,13 @@ const catalogue = "room-catalogue";
 const restricted = "room-restricted";
 
 export async function navigate(page: Page, name: string) {
-  await page.getByRole("link", { name, exact: true }).click();
+  const menu = page.getByRole("button", { name: "Open menu" });
+  if (["Cards", "Library", "Print", "Activity", "Settings"].includes(name) && await menu.isVisible()) {
+    await menu.click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: true }).click();
+  } else {
+    await page.getByRole("link", { name, exact: true }).click();
+  }
 }
 
 async function savePlex(page: Page, account: "catalogue" | "restricted", invalidFirst = false) {
@@ -116,7 +122,7 @@ async function connect(page: Page) {
 export async function firstInstallation(tabs: Tabs) {
   const { household, room } = tabs;
   await test.step("settings", async () => {
-    await household.getByRole("link", { name: "Settings", exact: true }).click();
+    await navigate(household, "Settings");
     const limit = household.getByLabel("Episode limit");
     await expect(limit).toHaveValue("1");
     await limit.fill("2");

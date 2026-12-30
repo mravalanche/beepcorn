@@ -46,6 +46,10 @@ function applyTheme(root: HTMLElement, theme: Theme) {
     const token = name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
     root.style.setProperty(`--ui-${token}`, design.palette[value as keyof typeof design.palette] ?? value);
   }
+  // Both media queries must honour an explicit preference over the OS theme.
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    meta.content = root.style.getPropertyValue("--ui-surface");
+  }
 }
 
 function applyDimensions(root: HTMLElement) {

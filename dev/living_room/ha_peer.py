@@ -4,11 +4,11 @@
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
@@ -16,6 +16,9 @@ from websockets.exceptions import ConnectionClosed
 from beepcorn.home_assistant import HomeAssistantClient
 from beepcorn.settings import Settings
 from dev.living_room.world import World
+
+if TYPE_CHECKING:
+    from dev.living_room.ha_bus import HABus, Service
 
 HOST = "127.0.0.1"
 PORT = 18123
@@ -102,6 +105,9 @@ class HAPeer:
         self.malformed_snapshot = False
         self.epoch = 0
         self.entity_subscriptions = 0
+        self.tag_subscriptions = 0
+        self.bus: HABus | None = None
+        self.service: Callable[[Service], bool] | None = None
         self.connections = 0
         self._states = dict.fromkeys(PRESENCE.values(), "off")
         for room in ROOMS.values():
@@ -158,6 +164,8 @@ class HAPeer:
         """Drop active streams. Set online=False first for a sustained outage."""
         self.epoch += 1
         self._entities = None
+        if self.bus:
+            self.bus.invalidate()
         self.world.emit("ha", "ha", "disconnect", "lost", revision=self.epoch)
         await asyncio.gather(*(socket.close(1012) for socket in tuple(self._sockets)))
 
@@ -228,8 +236,15 @@ class HAPeer:
             await request.publish(
                 {"invalid": True} if self.malformed_snapshot else snapshot
             )
+        elif self.bus:
+            await self.bus.request(request, message)
         else:
             await result(socket, key, ok=False)
+
+    async def tag(self, device: str, tag_id: str, *, delay_ms: int = 0) -> bool:
+        if not self.bus:
+            return False
+        return await self.bus.tag(device, tag_id, delay_ms)
 
     async def update(
         self, changes: Mapping[str, str | None], *, delay_ms: int = 0
@@ -267,6 +282,16 @@ class HAPeer:
         if not stream:
             return
         revision = self._revision
+        bus = self.bus
+        stamp = (
+            bus.stamp(
+                tuple(
+                    device for device, sensor in PRESENCE.items() if sensor in changes
+                )
+            )
+            if bus
+            else None
+        )
         if delay_ms:
             await self.world.clock.sleep(delay_ms / 1000)
         if stream is not self._entities:
@@ -277,8 +302,14 @@ class HAPeer:
             await self.disconnect()
             return
         self._sent = revision
-        try:
-            await stream.publish({"a": added, "c": changed, "r": removed})
-        except ConnectionClosed:
-            return
+        event = {"a": added, "c": changed, "r": removed}
+        if bus and stamp:
+            if not await bus.deliver("entities", stamp, stream, event):
+                self.world.emit("ha", "ha", "state", "dropped", revision=revision)
+                return
+        else:
+            try:
+                await stream.publish(event)
+            except ConnectionClosed:
+                return
         self.world.emit("ha", "ha", "state", "delivered", revision=revision)

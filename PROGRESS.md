@@ -333,7 +333,8 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 
 - **VLR-09 integration** The full suite showed 22 playback timer failures after connecting scheduled catalogue sleep. Disabled automatic catalogue refresh only in deadline and timing fixtures that assert no other timers exist. The separate scheduled refresh race remains active. Full P passed 427 tests including pending TV and player work, Pyright, Ruff and both packages.
 - **VLR-15** Reviewed television.py and tests. Standby, warm, wrong input, automatic wake, intervention, delayed observation and independent failure passed through the real HA client and prepare_tv. Corrected a literal-key typing issue. Full P above.
+- **VLR-16** Carried optional internal card ID through play and StreamRequest. Reviewed player.py and its 33 cases covering distinct card matches, late and contradictory evidence, lost reply, manual takeover and external autoplay breach. Full P above. Ambiguous effects require reconciliation.
 
 ## Next prompt
 
-Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-16 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.
+Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-17 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.

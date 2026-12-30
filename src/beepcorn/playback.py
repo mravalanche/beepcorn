@@ -133,6 +133,7 @@ async def play(
             intent.profile_id,
             selection,
             intent.expected,
+            card_id=intent.card.id,
         )
         snapshot = await start_verified(
             destination.player, request, timeout_scope=timing.timeout

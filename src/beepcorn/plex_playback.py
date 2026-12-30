@@ -20,6 +20,7 @@ class StreamRequest:
     profile_id: str
     selection: PlaybackSelection
     expected: DestinationSnapshot
+    card_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

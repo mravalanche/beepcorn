@@ -291,9 +291,16 @@
 - Live initial develop and PR runs exposed an existing 41-character setup-python pin under mandatory pinning. Corrected it to the upstream v5.6.0 SHA. The first PR run passed both platform smoke checks including emulated arm64, audit, frontend and visual jobs. The failed backend blocked the aggregate and publishing as intended. See [PR #1](https://github.com/mravalanche/beepcorn/pull/1) for final checks. No hardware evidence changed.
 - The maintainer must add the main-only environment secret before promotion and check package access after the first dev publish. Live sync, release and GHCR publication remain untested.
 
+## README and development image review · 2026-12-30
+
+- PR #1 merged at `848b028`. Updated README.md with the existing mascot, a theme-aware outline of the bundled Fredoka 700 wordmark in docs/wordmark.svg and public source instructions. Added the wordmark to .dockerignore's allowlist. Kept the Compose quick start, screenshot and guides.
+- [Develop CI](https://github.com/mravalanche/beepcorn/actions/runs/52744270966) passed. The [public package](https://github.com/mravalanche/beepcorn/pkgs/container/beepcorn) links to this repository. The CLI token lacked read:packages. Verified the public page and used anonymous `skopeo copy --all --preserve-digests` for `dev-848b0283e87e7f62f31ca74ac2a55ceb78794cb8`. The index digest was `sha256:41a20478372c0221266d0df3995adca517d7926b5804391349e1ccd6caafa283`. `python3 scripts/verify-release.py` matched both architectures to a clean Git export and CI source SHA-256 `2986040c47463275c3666b7443a6d387a0553ea28728938cf9f796af917fcb48`. `bash scripts/smoke-image.sh` passed on the retrieved amd64 image. Arm64 runtime evidence comes from CI under QEMU.
+- The published image had source instructions in its platform labels but no index description. scripts/build-image.sh now sets and checks the GHCR index description for subsequent builds. No package, release or production changes made. Verify public visibility is intentional. The main-only release-automation environment still needs RELEASE_PLEASE_TOKEN.
+- The host lacked libatk. Used the project's Playwright container to check a 320 px header in both themes. The documentation link checker, `docker compose config --quiet`, `shellcheck scripts/build-image.sh`, `git diff --check` and all ten delivery tests passed. Live release and sync remain untested. Device evidence is unchanged.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check PR #1 and the latest develop CI with gh. If merged, verify the commit-specific development package and its source instructions read-only. Otherwise report outstanding checks. Do not merge, promote, create secrets or publish. Resume milestone 09 only with explicit authorisation for Apollo observation and keep device evidence separate.
+Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR and develop CI read-only. After merge, verify the new commit-specific GHCR index description and public source instructions. Do not change package visibility, merge, promote, create secrets or publish. Keep hardware evidence separate.
 
 ## Append per session
 

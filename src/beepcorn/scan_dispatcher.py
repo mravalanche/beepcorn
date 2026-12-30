@@ -157,10 +157,17 @@ class ScanDispatcher:
         *,
         web: bool = False,
         confirmation: UUID | None = None,
+        acknowledge: Callable[[], Awaitable[None]] | None = None,
     ) -> DispatchResult:
         """One discrete UI action or a fresh presentation gated by Pairing."""
+        # A presentation already in flight cannot approve a later prompt.
+        offered = self._pending.get(scan.destination_id)
+        if acknowledge:
+            await acknowledge()
         async with self.lock(scan.destination_id):
-            return await self._tap_locked(scan, observe, submit, web, confirmation)
+            return await self._tap_locked(
+                scan, observe, submit, web, confirmation, offered
+            )
 
     async def dispatch(
         self,
@@ -169,15 +176,17 @@ class ScanDispatcher:
         submit: Callable[[PlaybackIntent], Awaitable[None]],
     ) -> DispatchResult:
         """Submit within the lock. The callback must make the next observation current."""
+        offered = self._pending.get(scan.destination_id)
         lock = self.lock(scan.destination_id)
         async with lock:
-            return await self._dispatch_locked(scan, observe, submit)
+            return await self._dispatch_locked(scan, observe, submit, offered)
 
     async def _dispatch_locked(
         self,
         scan: TagScan,
         observe: Callable[[str], Awaitable[DestinationSnapshot]],
         submit: Callable[[PlaybackIntent], Awaitable[None]],
+        offered: _Confirmation | None,
     ) -> DispatchResult:
         presence = (scan.destination_id, scan.tag_id)
         if not scan.present:
@@ -188,7 +197,7 @@ class ScanDispatcher:
             return DispatchResult("held")
         self._held_tags[scan.reader_id] = presence
 
-        return await self._tap_locked(scan, observe, submit, False, None)
+        return await self._tap_locked(scan, observe, submit, False, None, offered)
 
     async def _tap_locked(
         self,
@@ -197,6 +206,7 @@ class ScanDispatcher:
         submit: Callable[[PlaybackIntent], Awaitable[None]],
         web: bool,
         confirmation: UUID | None,
+        offered: _Confirmation | None,
     ) -> DispatchResult:
         card = scan.card
         if card is None:
@@ -215,6 +225,7 @@ class ScanDispatcher:
         if confirmation is not None and (
             not web
             or not pending
+            or pending is not offered
             or pending.token != confirmation
             or pending.snapshot != snapshot
             or pending.card_id != card.id
@@ -240,6 +251,7 @@ class ScanDispatcher:
             now = self._clock()
             if (
                 pending is None
+                or pending is not offered
                 or pending.token != confirmation
                 or (web and confirmation is None)
                 or pending.deadline <= now

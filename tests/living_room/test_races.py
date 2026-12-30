@@ -567,3 +567,26 @@ async def test_r6_restart_joins_parked_writer(tmp_path: Path, phase: str) -> Non
         await clock.advance(300001)
         assert room.readers.props["spare"] == before
         assert bound(room) == saved and not starts(room)
+
+
+@pytest.mark.parametrize("wait", ["cue", "snapshot"])
+async def test_r4_presentations_before_prompt_cannot_confirm_each_other(
+    tmp_path: Path, wait: str
+):
+    async with home(tmp_path) as (house, _):
+        room = house.room
+        clock = room.world.clock
+        prior = room.lifecycle.manual_start("lounge", "702", "42", "42")
+        fault(room, "desk" if wait == "cue" else "lounge", wait, "delay", ms=1000)
+        await room.ingress.present("desk", "series")
+        await clock.advance(100)
+        assert not project(room).rooms[0].pending
+        await room.ingress.rescan("desk")
+        await clock.advance(1001)
+        room.world.faults.verify()
+        current = room.sessions.current("lounge")
+        assert current and current.id == prior.id and not starts(room)
+        assert project(room).rooms[0].pending[0].action == "confirm"
+        await room.ingress.rescan("desk")
+        await clock.settle()
+        assert starts(room) == ["attempt", "accepted"]

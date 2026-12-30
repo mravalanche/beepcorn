@@ -348,12 +348,18 @@ class Pipeline:
                 owner.cancel()
                 raise
 
-        if tag:
+        async def acknowledge() -> None:
             log("scan", "pending")
             await cue("read")
+
         try:
             result = await self.dispatcher.tap(
-                scan, observe, submit, web=tag is None, confirmation=confirmation
+                scan,
+                observe,
+                submit,
+                web=tag is None,
+                confirmation=confirmation,
+                acknowledge=acknowledge if tag else None,
             )
         except TimeoutError:
             response = Outcome(outcome="timeout")

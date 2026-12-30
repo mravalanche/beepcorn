@@ -33,7 +33,8 @@ async def check_connection(request: Request) -> ConnectionCheck:
             status_code=409, detail="Save a Home Assistant URL and token first."
         )
     try:
-        discovery = await HomeAssistantClient(settings).discover()
+        client: HomeAssistantClient = request.app.state.ha_client(settings)
+        discovery = await client.discover()
     except HomeAssistantAuthenticationError:
         raise HTTPException(
             status_code=502, detail="Home Assistant rejected the token."

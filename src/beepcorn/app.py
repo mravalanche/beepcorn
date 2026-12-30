@@ -31,6 +31,7 @@ from beepcorn import (
 )
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 from beepcorn.distribution import mount_distribution
+from beepcorn.home_assistant import HomeAssistantClient
 from beepcorn.plex import suppress_wire_debug
 from beepcorn.plex_sign_in import PlexSignIn
 from beepcorn.timing import Timing
@@ -40,6 +41,8 @@ def create_app(
     data_dir: Path | None = None,
     *,
     plex_transport: AsyncBaseTransport | None = None,
+    ha_client: Callable[[settings.Settings], HomeAssistantClient] = HomeAssistantClient,
+    catalogue_interval: int | None = None,
     pairing_ports: Mapping[str, pairing.ReaderPort] | None = None,
     playback_ports: Mapping[str, playback_api.PlayerPort] | None = None,
     feedback: playback_api.Feedback | None = None,
@@ -53,7 +56,11 @@ def create_app(
         app.state.settings_overrides = settings.read_environment()
         app.state.plex_token_override = plex_settings.read_environment()
         app.state.plex_sign_in = PlexSignIn(timing.monotonic if timing else None)
-        catalogue_interval = catalogue.read_sync_interval()
+        interval = (
+            catalogue.read_sync_interval()
+            if catalogue_interval is None
+            else catalogue_interval
+        )
         suppress_wire_debug()
         engine = create_database_engine(
             get_data_dir() if data_dir is None else data_dir
@@ -83,8 +90,8 @@ def create_app(
             app.state.catalogue_refresher = refresher
             async with create_task_group() as tasks:
                 await tasks.start(activity.maintain_activity, engine)
-                if catalogue_interval:
-                    tasks.start_soon(refresher.maintain, catalogue_interval)
+                if interval:
+                    tasks.start_soon(refresher.maintain, interval)
                 try:
                     yield
                 finally:
@@ -95,6 +102,7 @@ def create_app(
     app = FastAPI(title="Beepcorn", version=version("beepcorn"), lifespan=lifespan)
     app.state.auth_controls = auth.AuthControls()
     app.state.plex_transport = plex_transport
+    app.state.ha_client = ha_client
     app.include_router(auth.router)
     app.include_router(settings.router, dependencies=[Depends(auth.require_access)])
     app.include_router(

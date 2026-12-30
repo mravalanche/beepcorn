@@ -5,6 +5,7 @@ on:
   push:
     branches: [develop, main]
   pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
     branches: [develop, main]
 
 permissions:
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065b # v5.6.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Install uv
@@ -110,10 +111,14 @@ jobs:
     if: always()
     needs: [backend, frontend, visual, audit, image]
     runs-on: ubuntu-24.04
-    permissions: {}
+    permissions:
+      pull-requests: read
     steps:
       - name: Require every result and check promotion source
+        shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
           RESULTS: ${{ toJSON(needs) }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
@@ -121,18 +126,24 @@ jobs:
           if [[ "$GITHUB_BASE_REF" == main ]]; then
             test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
             case "$GITHUB_HEAD_REF" in
-              develop|release-please--branches--main--components--beepcorn) ;;
+              develop) ;;
+              release-please--branches--main--components--beepcorn)
+                gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" |
+                  jq -se 'map(.[].filename) | sort == [
+                    ".release-please-manifest.json", "CHANGELOG.md", "Dockerfile",
+                    "frontend/package-lock.json", "frontend/package.json", "pyproject.toml", "uv.lock"
+                  ]' ;;
               *) exit 1 ;;
             esac
           fi
 
   release:
+    environment: release-automation
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'mravalanche/beepcorn'
-    needs: [required, image]
+    needs: required
     concurrency: release-please-main
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
+    permissions: {}
     outputs:
       tag: ${{ steps.please.outputs.tag_name }}
       created: ${{ steps.please.outputs.release_created }}
@@ -150,38 +161,48 @@ jobs:
           target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  source:
+    needs: [release, image]
+    if: needs.release.outputs.created == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.please.outputs.release_created == 'true'
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
-        if: steps.please.outputs.release_created == 'true'
         with:
           name: verified-${{ github.sha }}
           path: ${{ runner.temp }}/verified
       - name: Attach corresponding source and verified digests
-        if: steps.please.outputs.release_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.please.outputs.tag_name }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
           EXPECTED_SHA256: ${{ needs.image.outputs.checksum }}
         run: |
-          # The tag was created after the CI checkout.
           bash scripts/verify-download.sh
           cd "$RUNNER_TEMP/verified"
-          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            beepcorn-source.tar.gz SHA256SUMS image-digests.txt
+          assets=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets)
+          for file in beepcorn-source.tar.gz SHA256SUMS image-digests.txt; do
+            if jq -e --arg file "$file" 'any(.assets[]; .name==$file)' <<< "$assets"; then
+              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" -p "$file" -O - | cmp "$file" -
+            else
+              gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$file"
+            fi
+          done
 
   publish:
-    needs: [required, image, release]
+    needs: [required, image, release, source]
     if: >-
       ${{ !cancelled() && github.repository == 'mravalanche/beepcorn' &&
       github.event_name == 'push' && needs.required.result == 'success' &&
       needs.image.result == 'success' &&
       (github.ref == 'refs/heads/develop' ||
        (github.ref == 'refs/heads/main' && needs.release.result == 'success' &&
-        needs.release.outputs.created == 'true')) }}
+        needs.release.outputs.created == 'true' && needs.source.result == 'success')) }}
     concurrency: publish-${{ github.ref_name == 'develop' && github.sha || 'stable' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20

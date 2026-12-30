@@ -13,6 +13,7 @@ concurrency:
 
 jobs:
   sync:
+    environment: release-automation
     if: github.repository == 'mravalanche/beepcorn' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 55

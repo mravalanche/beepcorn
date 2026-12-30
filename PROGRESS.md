@@ -358,6 +358,8 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-27** Added bounded private snapshot recovery, reset, start options, admin CLI and ownership checks. All four persistence tests and Pyright passed. Docker retained the physical film at 11111 ms across app, container and down/up with no ownership or fresh tap. Fixed a cursor assertion and reset option shift. Verified resets, truncation rejection, guarded destroy and foreign volume refusal. ShellCheck passed.
 - **VLR-32** Reviewed Dashboard, useRoom and controls. After correcting a TypeScript ref and connecting HA before expecting observed playback, the pinned Chromium controls journey passed present, report, lift, manual start, pause, advance, resume, disconnect and reset. 38 room and style checks passed.
 - **VLR-33** Reviewed timeline and causal filters alongside the live scene. Chromium passed simultaneous two-tab taps, failure inspection, follow pause, scoped reader filters and resynchronisation after child restart with held prop. Dashboard visual matrix in progress.
+- **VLR-42** Verified print before film pairing and after series pairing on clean TLS stacks, complementing the password and auth-off installation, title scope and PDF checks above.
+- **VLR-43** Both journey-film and journey-series passed through natural end, delayed power off, application restart and held report in pinned Chromium. Corrected the film selector to use the exact title. Three headless journey cases also passed with independent stream, binding, Activity and offset checks.
 
 ## Next prompt
 

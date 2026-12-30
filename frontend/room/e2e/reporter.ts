@@ -4,6 +4,7 @@ import type { Reporter, TestCase, TestResult, TestStep } from "@playwright/test/
 // Never echo error text, the page, URLs, attachment contents or fill arguments.
 export default class RoomReporter implements Reporter {
   private stage = "launch";
+  private file = "";
   private line = 0;
   private failed = false;
 
@@ -11,6 +12,7 @@ export default class RoomReporter implements Reporter {
 
   onTestBegin() {
     this.stage = "launch";
+    this.file = "";
     this.line = 0;
     this.failed = false;
   }
@@ -24,21 +26,32 @@ export default class RoomReporter implements Reporter {
       "upload", "queue", "a4", "letter", "print status",
       "physical reports", "manual playback", "device connection", "clean reset",
       "two readers", "resume stream",
-      "writer setup", "writing", "verification", "visual review",
+      "writer setup", "writing", "verification", "visual idle", "visual held", "visual writing",
+      "visual playing", "visual failure", "visual inspector", "visual modal", "visual reset",
       "print after pairing", "destinations", "playback", "natural end", "restart",
+      "record", "import", "replay", "rotated access",
+      "offline cache", "mobile switch",
+      "film defaults", "series choices", "episode budget", "play on",
+      "reader rejects", "phone pairing", "two destinations", "reader confirmation",
     ].includes(step.title)) this.stage = step.title;
-    if (step.location?.line) this.line = step.location.line;
+    if (step.location?.line) {
+      const file = step.location.file.split("/").at(-1);
+      if (file && /^(?:(?:auth-off|controls|household|journey|mobile|policies|boundaries|timeline|visual|workbench)\.pw|cards|fixtures|onboarding|pairing|room)\.ts$/.test(file)) {
+        this.file = file;
+        this.line = step.location.line;
+      }
+    }
   }
 
   onStepEnd(_test: TestCase, _result: TestResult, step: TestStep) {
-    if (step.error) this.failed = true;
+    if (step.error && step.category === "test.step") this.failed = true;
   }
 
   onTestEnd(test: TestCase, result: TestResult) {
     const project = test.parent.project()?.name;
     const browser = project === "chromium" || project === "webkit" ? project : "unknown";
     console.log(JSON.stringify({
-      browser, status: result.status, step: this.stage, line: this.line,
+      browser, status: result.status, step: this.stage, file: this.file, line: this.line,
       durationMs: result.duration,
     }));
   }

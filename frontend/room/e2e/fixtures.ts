@@ -32,10 +32,11 @@ async function cookie(context: BrowserContext, name: string) {
     && entry.domain === "localhost" && entry.path === "/").toBe(true);
 }
 
-export const test = base.extend<{ tabs: Tabs; signIn: boolean }>({
+export const test = base.extend<{ tabs: Tabs; signIn: boolean | "unclaimed" | "family" }>({
   signIn: [true, { option: true }],
   tabs: async ({ context, page: household, signIn }, use) => {
     const { access, bootstrap } = await base.step("private inputs", privateInputs);
+    const family = signIn === "family";
     const room = await context.newPage();
     let local = true;
     let extraTab = false;
@@ -51,7 +52,7 @@ export const test = base.extend<{ tabs: Tabs; signIn: boolean }>({
 
     await base.step("two tabs", async () => {
       await household.goto("/");
-      await expect(household.getByRole("heading", { name: "Set up Beepcorn" })).toBeVisible();
+      await expect(household.getByRole("heading", { name: family ? "Sign in to Beepcorn" : "Set up Beepcorn" })).toBeVisible();
       await room.goto("/room/");
       await expect(room.getByRole("heading", { name: "Virtual Living Room" })).toBeVisible();
       await expect(room.getByText("Simulation", { exact: true })).toBeVisible();
@@ -66,18 +67,24 @@ export const test = base.extend<{ tabs: Tabs; signIn: boolean }>({
       const field = room.getByLabel("Room code");
       await expect(field).toHaveAttribute("type", "password");
       await field.fill(access);
-      await room.getByRole("button", { name: "Unlock room" }).click();
-      await expect(room.getByText("Connected", { exact: true })).toBeVisible();
+      const [exchange] = await Promise.all([
+        room.waitForResponse("**/room/api/v1/access", { timeout: 10000 }),
+        room.getByRole("button", { name: "Unlock room" }).click(),
+      ]);
+      expect(exchange.ok()).toBe(true);
+      await exchange.finished();
       await cookie(context, "__Host-beepcorn-room");
+      await expect(room.getByRole("button", { name: "Clock settings" })).toBeVisible();
+      await expect(room.getByText("Connected", { exact: true })).toBeVisible({ timeout: 15000 });
       await room.reload();
-      await expect(room.getByText("Connected", { exact: true })).toBeVisible();
-      await expect(household.getByLabel("Setup secret")).toBeVisible();
+      await expect(room.getByText("Connected", { exact: true })).toBeVisible({ timeout: 15000 });
+      await expect(household.getByLabel(family ? "Password" : "Setup secret", { exact: true })).toBeVisible();
       const status = await household.evaluate(async () => (await fetch("/api/v1/cards")).status);
-      expect(status).toBe(403);
+      expect(status).toBe(family ? 401 : 403);
     });
 
-    const password = randomUUID();
-    await base.step("claim", async () => {
+    const password = family ? bootstrap : randomUUID();
+    if (!family && signIn !== "unclaimed") await base.step("claim", async () => {
       const field = household.getByLabel("Setup secret");
       await expect(field).toHaveAttribute("type", "password");
       await field.fill(bootstrap);
@@ -96,7 +103,7 @@ export const test = base.extend<{ tabs: Tabs; signIn: boolean }>({
       await expect(household.getByRole("heading", { name: "Sign in to Beepcorn" })).toBeVisible();
     });
 
-    if (signIn) await base.step("login", async () => {
+    if (family || signIn === true) await base.step("login", async () => {
       const field = household.getByLabel("Password", { exact: true });
       await expect(field).toHaveAttribute("type", "password");
       await field.fill(randomUUID());
@@ -105,7 +112,9 @@ export const test = base.extend<{ tabs: Tabs; signIn: boolean }>({
       await expect(household.getByRole("alert")).toContainText("That password was not accepted.");
       await field.fill(password);
       await submit.click();
-      await expect(household.getByText(/No cards yet/)).toBeVisible();
+      if (family) {
+        await expect(household.getByRole("article").getByText("Paired", { exact: true })).toHaveCount(2);
+      } else await expect(household.getByText(/No cards yet/)).toBeVisible();
       await cookie(context, "__Host-beepcorn-session");
       await cookie(context, "__Host-beepcorn-room");
     });

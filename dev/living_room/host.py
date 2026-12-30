@@ -253,7 +253,9 @@ class Room:
                 return
             self.registry.reconcile(app)
             if self.registry.enabled and not self._listening:
-                await self._connections.enter_async_context(self.bus.listen())
+                await self._connections.enter_async_context(
+                    self.bus.listen(allow_pending=not self.ready)
+                )
                 self._listening = True
                 self.registry.reconcile(app)
             elif not self.registry.enabled and self._listening:
@@ -324,8 +326,14 @@ class Room:
         self._stop = asyncio.Event()
         ready = asyncio.get_running_loop().create_future()
         self._child = asyncio.create_task(self._run_child(ready))
-        async with asyncio.timeout(15):
-            await ready
+        try:
+            async with asyncio.timeout(15):
+                await ready
+        except BaseException:
+            self._child.cancel()
+            await asyncio.gather(self._child, return_exceptions=True)
+            self._child = None
+            raise
         self.ready = not seeding
 
     async def stop(self) -> None:
@@ -496,7 +504,11 @@ class Room:
                 await send(message)
 
             receive, send = self.recorder.wrap(scope, receive, send)
-            await app(scope, receive, committed)
+            if scope["method"] in ("POST", "PUT", "PATCH", "DELETE"):
+                with self.world.clock.adopt():
+                    await app(scope, receive, committed)
+            else:
+                await app(scope, receive, committed)
         finally:
             self._requests.discard(task)
 

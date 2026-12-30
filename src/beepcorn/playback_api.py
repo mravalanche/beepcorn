@@ -3,6 +3,7 @@
 import random
 from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
+from dataclasses import replace
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
@@ -301,6 +302,15 @@ class Pipeline:
                 return DestinationSnapshot(0, available=False)
             return state
 
+        def still_bound() -> bool:
+            with self.engine.connect() as db:
+                return (
+                    db.scalar(
+                        select(bindings.c.card_id).where(bindings.c.tag_id == tag)
+                    )
+                    == card_id
+                )
+
         async def submit(intent: PlaybackIntent):
             assert port
             with self.engine.connect() as db:
@@ -326,6 +336,8 @@ class Pipeline:
                     )
                 ):
                     raise PlaybackError("configuration_changed")
+            if tag:
+                intent = replace(intent, binding_current=still_bound)
             log("playback_request", "pending")
             if intent.action in ("start", "switch", "next_episode"):
                 owner.cancel()

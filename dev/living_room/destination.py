@@ -86,6 +86,8 @@ class Destination:
         return self.player.snapshot()
 
     def _target(self, intent: PlaybackIntent) -> str:
+        if intent.binding_current and not intent.binding_current():
+            raise PlaybackError("configuration_changed")
         if self.reader_allowed and not self.reader_allowed(intent.reader_id, self.key):
             raise PlaybackError("reader_changed")
         if intent.destination_id != self.key or not self.current():

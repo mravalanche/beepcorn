@@ -4,7 +4,7 @@ import asyncio
 import math
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -78,6 +78,10 @@ class PlaybackIntent:
     expected: DestinationSnapshot
     # A missing budget for same-item actions preserves the existing session budget.
     episode_budget: int | None = None
+    # Recheck admission at delayed device effects without exposing a physical tag.
+    binding_current: Callable[[], bool] | None = field(
+        default=None, repr=False, compare=False
+    )
 
 
 @dataclass(frozen=True, slots=True)

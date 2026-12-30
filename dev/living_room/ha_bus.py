@@ -189,11 +189,11 @@ class HABus:
             self.on_loss()
 
     @asynccontextmanager
-    async def listen(self) -> AsyncIterator[None]:
+    async def listen(self, *, allow_pending: bool = False) -> AsyncIterator[None]:
         if self.peer.bus is not None or self._closing:
             raise RuntimeError("HA listener already used")
         self.peer.bus = self
-        task = self.peer.world.clock.spawn(self._run(), name="ha-bus")
+        task = self.peer.world.clock.spawn(self._run(allow_pending), name="ha-bus")
         try:
             # The worker owns socket watchdogs. Its virtual faults can park
             # indefinitely while the clock is paused by a scene operator.
@@ -218,7 +218,7 @@ class HABus:
             self._wake_first = None
         self._first.set()
 
-    async def _run(self) -> None:
+    async def _run(self, allow_pending: bool) -> None:
         attempts = 0
         try:
             while True:
@@ -226,7 +226,7 @@ class HABus:
                 previous = self._sessions
                 epoch = self.peer.epoch
                 try:
-                    await self._session()
+                    await self._session(self._attempted if allow_pending else None)
                 except HomeAssistantAuthenticationError:
                     self._failure = "authentication"
                     return
@@ -255,8 +255,11 @@ class HABus:
             self._attempted()
             self._stopped.set()
 
-    async def _session(self) -> None:
-        if (await self.peer.world.faults.apply("ha", "connect", ALL)).blocked:
+    async def _session(self, on_wait: Callable[[], None] | None) -> None:
+        # A delayed peer must not hold the household restart that enables the clock.
+        if (
+            await self.peer.world.faults.apply("ha", "connect", ALL, on_wait=on_wait)
+        ).blocked:
             raise ConnectionError("HA unavailable")
         client = self.peer.client()
         epoch = self.peer.epoch
@@ -266,7 +269,11 @@ class HABus:
         ):
             async with asyncio.timeout(5):
                 await client._authenticate(socket)
-            if (await self.peer.world.faults.apply("ha", "subscribe", ALL)).blocked:
+            if (
+                await self.peer.world.faults.apply(
+                    "ha", "subscribe", ALL, on_wait=on_wait
+                )
+            ).blocked:
                 raise ConnectionError("HA subscription unavailable")
             async with asyncio.timeout(5):
                 await socket.send(
@@ -287,7 +294,9 @@ class HABus:
                 ):
                     raise HomeAssistantError("Unable to subscribe")
                 snapshot = await anext(stream)
-            fault = await self.peer.world.faults.apply("ha", "snapshot", ALL)
+            fault = await self.peer.world.faults.apply(
+                "ha", "snapshot", ALL, on_wait=on_wait
+            )
             if (
                 fault.blocked
                 or not isinstance(snapshot, StateSnapshot)

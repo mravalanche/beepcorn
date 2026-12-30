@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Scoped, ordered fault admission on the world's single writer."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -172,6 +173,7 @@ class Faults:
         phase: Phase | tuple[Phase, ...] = "before",
         *,
         also: str | None = None,
+        on_wait: Callable[[], None] | None = None,
     ) -> Effects:
         # Reserve hits before yielding. Concurrent commands cannot consume the
         # same one-shot while its first consumer is delayed.
@@ -180,6 +182,9 @@ class Faults:
         self._waiting.update(gates)
         try:
             for rule in rules:
+                if on_wait and (rule.ms or rule.barrier):
+                    on_wait()
+                    on_wait = None
                 if rule.ms:
                     await self.world.clock.sleep(rule.ms / 1000)
                 if name := rule.barrier:

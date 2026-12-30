@@ -125,7 +125,8 @@ headless() (
         engine run --rm -i --network none --read-only --tmpfs /tmp:size=256m,mode=1777 \
             --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 \
             "$project-tests" python -m pytest -p no:cacheprovider -W error -q --tb=short \
-            tests/living_room/test_matrix.py tests/living_room/test_races.py
+            tests/living_room/test_matrix.py tests/living_room/test_races.py \
+            tests/living_room/test_stale_work.py tests/living_room/test_web_timing.py
     fi
     engine run --rm -i --network none --read-only --tmpfs /tmp:size=256m,mode=1777 \
         --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 \

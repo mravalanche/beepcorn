@@ -6,8 +6,8 @@ import heapq
 import math
 import random
 from collections import defaultdict
-from collections.abc import AsyncIterator, Callable, Coroutine
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import Context, copy_context
 from dataclasses import dataclass, field
 from itertools import count
@@ -110,6 +110,24 @@ class Clock:
         if not task.cancelled() and (error := task.exception()):
             self._errors.append(error)
         self._changed.set()
+
+    @contextmanager
+    def adopt(self) -> Iterator[None]:
+        """Track external work until it leaves the room, without owning its result."""
+        task = asyncio.current_task()
+        assert task
+        if task in self._tasks:
+            # Replayed requests already belong to a longer-lived scenario task.
+            yield
+            return
+        if self._closed or len(self._tasks) >= self.limit:
+            raise RuntimeError("Clock unavailable")
+        self._tasks.add(task)
+        try:
+            yield
+        finally:
+            self._tasks.discard(task)
+            self._changed.set()
 
     @asynccontextmanager
     async def park(self, name: str) -> AsyncIterator[Callable[[], None]]:

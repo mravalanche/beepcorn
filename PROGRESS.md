@@ -327,6 +327,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 
 - **VLR-03 correction** Reproduced 2007 and 4001 ms scheduling one millisecond late. Fixed exact integer round trips in clock.py without shortening fractional waits. All ten clock tests passed with -W error.
 - **VLR-09** Reviewed catalogue paging, image and deadline transport in plex_transport.py. Injected scheduled sleep in app.py and catalogue.py. 47 targeted tests passed including frozen PDF, offline snapshots, scheduled conflict, restricted account and 100001 cap. Scoped Pyright and Ruff passed. Host should own a clock-tracked maintenance task for deterministic draining.
+- **VLR-13** Added readers.py and test_slots.py. Five slot cases passed in the 47-test run and scoped Pyright and Ruff passed. Physical placement persists across failed reads and disconnect. Substitution has no intervening empty event. Programming capability also needs saved role at wiring.
 
 ## Next prompt
 

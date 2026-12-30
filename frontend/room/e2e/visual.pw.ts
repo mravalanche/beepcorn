@@ -48,6 +48,13 @@ async function capture(room: Page, browser: string, state: State) {
         !/room-ha-token|room-catalogue/.test(document.body.innerText));
       expect(safe).toBe(true);
       await expect(room.getByText("Connected", { exact: true })).toBeVisible();
+      if (name === "phone" && !modal) {
+        const sizes = await room.locator(".room-clock button, .room-reader-selection button, .room-remote button")
+          .evaluateAll(controls => controls.filter(control => control.getClientRects().length)
+            .map(control => control.getBoundingClientRect()).map(box => Math.min(box.height, box.width)));
+        expect(sizes.length).toBeGreaterThanOrEqual(4);
+        expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
+      }
       const overflow = await room.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       const label = [browser, state, theme, name].join("-");
       if (overflow) console.log("Horizontal overflow", label);
@@ -56,6 +63,16 @@ async function capture(room: Page, browser: string, state: State) {
       });
       thumbnails.push({ label: theme + " · " + name, image: image.toString("base64") });
       expect.soft(overflow).toBe(false);
+      if (modal && name === "phone") {
+        // Fixed-position WebKit dialogs can otherwise stretch to the viewport
+        // and distribute all surplus height between the heading and actions.
+        const bounds = await room.getByRole("dialog").evaluate(dialog => {
+          const rect = dialog.getBoundingClientRect();
+          return { height: rect.height / innerHeight, inside: rect.top >= 0 && rect.bottom <= innerHeight };
+        });
+        expect.soft(bounds.inside).toBe(true);
+        expect.soft(bounds.height).toBeLessThan(state === "reset" ? 0.65 : 0.85);
+      }
     }
   }
   await room.evaluate(() => { document.documentElement.style.zoom = ""; });
@@ -98,6 +115,7 @@ test("@visual inspect live room layouts with frozen time", async ({ tabs, browse
   await button("Present").focus();
   await button("Present").press("Enter");
   await expect(button("Lift")).toBeEnabled();
+  await expect(room.locator(".room-reader-selection [aria-live=polite]")).toContainText("Waiting for a lift");
   await review("held");
   if (browserName === "webkit") await button("Lift").tap();
   else await button("Lift").click();
@@ -117,7 +135,13 @@ test("@visual inspect live room layouts with frozen time", async ({ tabs, browse
   await button("Disconnect Plex").click();
   await expect(button("Connect Plex")).toBeEnabled();
   await review("failure");
-  await button("Clock settings").click();
+  const clock = button("Clock settings");
+  await clock.focus();
+  await clock.press("Enter");
+  await expect(room.getByRole("dialog").getByLabel("Speed")).toBeFocused();
+  await room.keyboard.press("Escape");
+  await expect(clock).toBeFocused();
+  await clock.press("Enter");
   await review("modal");
   await button("Reset room…").click();
   await review("reset");

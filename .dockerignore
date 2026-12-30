@@ -31,6 +31,13 @@ docs/development/**
 !docs/development/virtual-living-room.md
 !docs/development/living-room-evidence.md
 !docs/development/living-room.md
+!docs/development/living-room/
+docs/development/living-room/**
+!docs/development/living-room/*.md
+!docs/development/living-room/screenshots/
+docs/development/living-room/screenshots/**
+!docs/development/living-room/screenshots/chromium-*.png
+!docs/development/living-room/screenshots/webkit-*.png
 !docs/install.md
 !docs/plex-setup.png
 !docs/playback-confirmation.png

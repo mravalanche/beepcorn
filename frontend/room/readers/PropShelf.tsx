@@ -26,6 +26,12 @@ export function PropArt({ card }: { card: Card }) {
   ) : <Poster tile={card.tile} />;
 }
 
+function pickerLabel(card: Card) {
+  if (card.alias === "blank") return "Sticker 1";
+  if (card.alias === "spare") return "Sticker 2";
+  return card.alias[0].toUpperCase() + card.alias.slice(1);
+}
+
 export function PropShelf({ cards, readers, selected, onSelect, onDragStart, onDragEnd, disabled }: {
   cards: readonly Card[];
   readers: readonly Reader[];
@@ -40,7 +46,7 @@ export function PropShelf({ cards, readers, selected, onSelect, onDragStart, onD
       <div className="room-card-picker">
         <SelectField label="Physical card" value={selected.alias} onChange={event => onSelect(event.target.value)}>
           {cards.map(card => (
-            <option key={card.alias} value={card.alias}>{card.alias[0].toUpperCase() + card.alias.slice(1)}</option>
+            <option key={card.alias} value={card.alias}>{pickerLabel(card)}</option>
           ))}
         </SelectField>
       </div>

@@ -375,6 +375,9 @@
 
 .ui-dialog {
   position: fixed;
+  inset-block: 50% auto;
+  block-size: auto;
+  translate: 0 -50%;
   inline-size: min(calc(100% - var(--ui-space-7)), 34rem);
   max-block-size: calc(100% - var(--ui-space-7));
   margin: auto;

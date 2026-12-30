@@ -160,3 +160,12 @@ test("phone verification after lift explains the next action without asking for 
   expect(screen.getByText(/Copy the phone write here/)).toBeTruthy();
   expect(screen.queryByText(/Lift the card/)).toBeNull();
 });
+
+test("keeps physical sticker names stable after programming", () => {
+  const programmed = cards.map(card => card.alias === "blank" ? { ...cards[0], alias: card.alias } : card);
+  render(<CardShelf cards={programmed} readers={[desk]} onCommand={vi.fn()} />);
+  const picker = screen.getByLabelText("Physical card");
+  expect(within(picker).getByText("Sticker 1").getAttribute("value")).toBe("blank");
+  expect(within(picker).getByText("Sticker 2").getAttribute("value")).toBe("spare");
+  expect(within(picker).queryByText("Blank")).toBeNull();
+});

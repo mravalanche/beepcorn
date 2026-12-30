@@ -125,7 +125,11 @@ class Readers:
         ):
             self.world.emit("reader", device, "read", "unavailable")
             return Observation(device, slot.generation, "unavailable")
-        if not card.enabled or not card.readable:
+        if (
+            not card.enabled
+            or not card.readable
+            or self.world.faults.capture_failed(device, "read")
+        ):
             self.world.emit(
                 "reader", device, "read", "failed" if card.enabled else "disabled"
             )
@@ -150,6 +154,8 @@ class Readers:
         )
 
     def connect(self, device: str, connected: bool) -> Observation:
+        if connected and self.world.faults.capture_failed(device, "connect"):
+            connected = False
         slot = self._move(device, connected=connected)
         self.world.emit(
             "reader", device, "connect" if connected else "disconnect", "applied"

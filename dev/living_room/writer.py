@@ -12,6 +12,7 @@ from fastapi import HTTPException
 
 from beepcorn.pairing import Method, Pairing
 from beepcorn.tag_events import TAG_URL_PREFIX
+from dev.living_room.faults import ALL, OBSERVED
 from dev.living_room.readers import Readers
 
 
@@ -127,17 +128,25 @@ class Writer:
 
     async def _perform(self, command: Write) -> None:
         world = self.readers.world
+        fault = await world.faults.apply(self.device, "write")
+        if not self._current(command):
+            world.emit("reader", self.device, "write", "stale")
+            return
+        if fault.disconnect:
+            self.pairing.disconnect(self.device)
+        if fault.failed or fault.disconnect or fault.dropped or fault.stale:
+            world.emit("reader", self.device, "write", "rejected")
+            return
+        effect = "corrupt" if fault.corrupt or fault.conflict else self.effect
         world.emit("reader", self.device, "write", "accepted")
         await world.clock.sleep(self.write_ms / 1000)
         if not self._current(command):
             world.emit("reader", self.device, "write", "stale")
             return
         sticker = self.readers.props[command.card]
-        if self.effect != "unchanged":
+        if effect != "unchanged":
             content = (
-                command.content
-                if self.effect == "write"
-                else TAG_URL_PREFIX + str(uuid4())
+                command.content if effect == "write" else TAG_URL_PREFIX + str(uuid4())
             )
             self.readers.props[command.card] = replace(sticker, content=content)
             world.changed(command.card)
@@ -145,10 +154,25 @@ class Writer:
             "reader",
             self.device,
             "write",
-            "applied" if self.effect == "write" else "failed",
+            "applied" if effect == "write" else "failed",
         )
+        after = await world.faults.apply(self.device, "write", OBSERVED)
+        if after.blocked:
+            if after.disconnect and self._current(command):
+                self.pairing.disconnect(self.device)
+            world.emit("reader", self.device, "readback", "lost")
+            return
         await world.clock.sleep(self.readback_ms / 1000)
-        if self.verification == "lost":
+        read = await world.faults.apply(self.device, "readback", ALL)
+        if read.disconnect and self._current(command):
+            self.pairing.disconnect(self.device)
+        if (
+            self.verification == "lost"
+            or read.dropped
+            or read.disconnect
+            or read.failed
+            or read.stale
+        ):
             world.emit("reader", self.device, "readback", "lost")
             return
         if not self._current(command):
@@ -158,8 +182,16 @@ class Writer:
         if observed.kind not in ("tag", "blank"):
             world.emit("reader", self.device, "readback", "failed")
             return
-        for _ in range(2 if self.verification == "duplicate" else 1):
-            self.pairing.readback(command.session, command.version, observed.content)
+        content = (
+            TAG_URL_PREFIX + str(uuid4())
+            if read.corrupt or read.conflict
+            else observed.content
+        )
+        duplicate = (
+            self.verification == "duplicate" or read.duplicate or after.duplicate
+        )
+        for _ in range(2 if duplicate else 1):
+            self.pairing.readback(command.session, command.version, content)
             world.emit("reader", self.device, "readback", "observed")
 
     def phone(self, session_id: UUID, version: int, card: str) -> None:

@@ -4,7 +4,7 @@
 import json
 from typing import Annotated, Literal, Self, get_args
 
-from pydantic import Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from beepcorn.pairing import Status
 from beepcorn.playback_policy import PlaybackOverrides
@@ -247,8 +247,10 @@ class Pair(Scheduled):
     method: Literal["writer", "phone"]
 
 
-class RecordedPreferences(Preferences, frozen=True):
+class RecordedPreferences(Preferences):
     """Keep every nested value immutable after preview."""
+
+    model_config = ConfigDict(frozen=True)
 
 
 class Defaults(Scheduled):
@@ -357,8 +359,36 @@ class Fault(Scheduled):
 
     @model_validator(mode="after")
     def parameters(self) -> Self:
+        if self.on == "autoplay" and self.effect != "fail":
+            raise ValueError("Use fail for an external autoplay breach")
         if self.on not in _allowed(self.target):
             raise ValueError("Invalid fault target")
+        if (
+            self.target in get_args(Reader)
+            and self.on in ("read", "connect")
+            and self.effect not in ("fail", "drop", "corrupt")
+        ):
+            raise ValueError("Use scan for delivery faults")
+        if self.effect == "duplicate" and not (
+            self.on in ("scan", "report", "removed", "readback", "end")
+            or (self.on == "state" and self.target == "ha")
+            or (self.on == "observe" and self.target not in get_args(Shield))
+            or (self.on == "start" and self.phase == "observation")
+            or (self.on == "write" and self.phase != "before")
+        ):
+            raise ValueError("Duplicate requires delivered evidence")
+        if self.conflict is not None:
+            if self.conflict == "wrong_input":
+                if self.on not in ("select_input", "state", "ready"):
+                    raise ValueError("Invalid TV evidence")
+            elif not (
+                self.target not in get_args(Shield)
+                and (
+                    self.on == "observe"
+                    or (self.on == "start" and self.phase == "observation")
+                )
+            ):
+                raise ValueError("Invalid playback evidence")
         if (self.effect in ("delay", "reorder")) != (
             self.ms is not None
         ) or self.at_ms + (self.ms or 0) > MAX_MS:

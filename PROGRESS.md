@@ -341,6 +341,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-18** Added host.py, injectable HA client and catalogue schedule ownership. 21 ASGI and HA cases passed including setup, both fictional services, hourly refresh, blocked guided navigation, poisoned settings, proxy rejection and a no-egress sentinel. Pyright passed after using the Starlette message type. Room access guard follows in 19.
 - **VLR-19** Added access.py and admin.py, separate one-use room code and session, private Unix CLI socket, exact origin, size limits, CSP and expiring stream wrapper. Host and access tests passed in the 83-case focused run with Pyright. Fixed a closure lint issue and reran expiry. TLS cookie delivery remains 20.
 - **VLR-21** Integrated registry.py and test_registry.py, added reader scope to the pipeline and fail-closed handling of disappearing ports. All eight mapping cases passed in 247 room tests with -W error and full Pyright. Tested held leases, mid-command edits, invalid scope, ownership and app restart.
+- **VLR-37** Reviewed bounded fault rules, schema validation and adapter hooks. Added scoped snapshot and progress failures. 80 targeted fault, scenario and destination tests passed after the 247-case run. Pyright clean. End and autoplay consumers follow in 23.
 
 ## Next prompt
 

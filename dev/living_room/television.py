@@ -9,6 +9,7 @@ from typing import Literal
 
 from beepcorn.android_tv import Command, TVState
 from beepcorn.scan_dispatcher import DestinationSnapshot
+from dev.living_room.faults import ALL, OBSERVED, Effects
 from dev.living_room.ha_bus import HABus, Service
 from dev.living_room.ha_peer import ROOMS
 from dev.living_room.world import World
@@ -114,7 +115,21 @@ class Television:
                 changes[key] = None
         await self.bus.peer.update(changes, delay_ms=self.observation_delay_ms)
 
+    async def _fault(self, effect: Effects, player: bool) -> None:
+        if effect.disconnect:
+            await self.set_online("shield" if player else "tv", False)
+        if effect.blocked:
+            raise ConnectionError("Missing or conflicting television state")
+
     async def observe(self) -> TVState:
+        faults = self.world.faults
+        await self._fault(await faults.apply(self.room, "state", ALL), False)
+        await self._fault(
+            await faults.apply(
+                self.player, ("observe", "state", "network", "ready"), ALL
+            ),
+            True,
+        )
         if not self.available:
             self.world.emit("ha", self.room, "observe", "unavailable")
             raise ConnectionError("Missing or conflicting television state")
@@ -185,6 +200,11 @@ class Television:
         self.world.emit(source, target, action, "attempt")
         token = self._request.set(request)
         try:
+            await self._fault(
+                await self.world.faults.apply(target, action), player_command
+            )
+            if not self._current(request):
+                raise ConnectionError("Stale command")
             await self.bus.call(self.room, action)
         except OSError:
             self.world.emit(source, target, action, "failed")
@@ -226,6 +246,14 @@ class Television:
                 self.tv = replace(self.tv, power=False)
         self.world.changed(target)
         self.world.emit(source, target, action, "applied")
+        await self._fault(
+            await self.world.faults.apply(target, action, OBSERVED), player_command
+        )
+        if (
+            self._intervention != request.intervention
+            or self.bus.peer.epoch != request.epoch
+        ):
+            raise ConnectionError("Stale television response")
         await self.sync()
 
     def _intervene(self, target: str) -> None:

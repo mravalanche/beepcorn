@@ -12,6 +12,7 @@ from typing import Literal
 
 from beepcorn.plex_playback import PlaybackError, StreamEvidence, StreamRequest
 from beepcorn.scan_dispatcher import DestinationSnapshot, ObservedSession
+from dev.living_room.faults import ALL, OBSERVED, Effects
 from dev.living_room.library import PROFILES
 from dev.living_room.sessions import Sessions, Stream, Transition
 from dev.living_room.world import Operation, Outcome
@@ -160,9 +161,11 @@ class Player:
     async def switch_profile(
         self, profile_id: str, expected: DestinationSnapshot
     ) -> None:
+        injected = await self.world.faults.apply(self.alias, "profile", also="plex")
         self._check(expected)
         if (
-            not self._profile_exists(profile_id)
+            injected.blocked
+            or not self._profile_exists(profile_id)
             or profile_id in self.client.blocked_profiles
         ):
             self._emit("profile", "blocked")
@@ -170,6 +173,14 @@ class Player:
         self.client.profile_id = profile_id
         self.world.changed(self.alias)
         self._emit("profile", "applied")
+        after = await self.world.faults.apply(
+            self.alias, "profile", OBSERVED, also="plex"
+        )
+        if after.dropped:
+            self._emit("profile", "lost")
+            await self._missing_reply()
+        if after.blocked:
+            raise PlaybackError("profile_blocked")
 
     async def single_item_supported(self) -> bool:
         return (
@@ -198,8 +209,13 @@ class Player:
         return None
 
     async def visible(self, profile_id: str, media_key: str) -> bool:
+        injected = await self.world.faults.apply(
+            self.alias, "visibility", ALL, also="plex"
+        )
         visible = (
-            self._available() and self._title_key(profile_id, media_key) is not None
+            not injected.blocked
+            and self._available()
+            and self._title_key(profile_id, media_key) is not None
         )
         self._emit("visibility", "observed" if visible else "blocked")
         return visible
@@ -213,6 +229,14 @@ class Player:
     async def start(self, request: StreamRequest) -> None:
         self._emit("start", "attempt")
         try:
+            before = await self.world.faults.apply(self.alias, "start", also="plex")
+            if before.dropped:
+                self._emit("start", "lost")
+                await self._missing_reply()
+            if before.blocked:
+                if before.disconnect:
+                    self.invalidate()
+                raise PlaybackError("command_rejected")
             if self.client.start_ms:
                 await self.world.clock.sleep(self.client.start_ms / 1000)
             self._check(request.expected)
@@ -255,14 +279,20 @@ class Player:
             self.sessions.revision(self.alias),
         )
         self._pending = pending
-        if self.client.reply == "lost":
-            self._emit("start", "lost")
-            try:
+        try:
+            after = await self.world.faults.apply(
+                self.alias, "start", "after", also="plex"
+            )
+            if self.client.reply == "lost" or after.dropped:
+                self._emit("start", "lost")
                 await self._missing_reply()
-            finally:
-                self._ambiguous(pending)
+            if after.blocked:
+                raise PlaybackError("unverified_stream")
+        except BaseException:
+            self._ambiguous(pending)
+            raise
 
-    def _evidence(self, pending: _Pending) -> StreamEvidence:
+    def _evidence(self, pending: _Pending, injected: Effects) -> StreamEvidence:
         actual = self.sessions.current(self.alias)
         revision = self.sessions.revision(self.alias)
         if (
@@ -280,7 +310,8 @@ class Player:
         destination = self.destination_id
         session = observation.session
         assert session
-        match self.client.evidence:
+        mode = "stale" if injected.stale else injected.conflict or self.client.evidence
+        match mode:
             case "wrong_player":
                 destination = "unrelated-player"
             case "wrong_profile":
@@ -304,10 +335,31 @@ class Player:
         try:
             if self.client.observation_ms:
                 await self.world.clock.sleep(self.client.observation_ms / 1000)
-            if self.client.evidence == "missing":
+            start = await self.world.faults.apply(
+                self.alias, "start", "observation", also="plex"
+            )
+            observation = await self.world.faults.apply(
+                self.alias, "observe", ALL, also="plex"
+            )
+            if (
+                self.client.evidence == "missing"
+                or start.dropped
+                or observation.dropped
+            ):
                 self._emit("observe", "lost")
                 await self._missing_reply()
-            evidence = self._evidence(pending)
+            for effect in (start, observation):
+                if (
+                    effect.failed
+                    or effect.disconnect
+                    or effect.corrupt
+                    or effect.conflict == "wrong_input"
+                ):
+                    self._emit("observe", "failed")
+                    raise PlaybackError("unverified_stream")
+            evidence = self._evidence(pending, start if start.blocked else observation)
+            if start.duplicate or observation.duplicate:
+                self._emit("observe", "ignored")
             self.last_observation = evidence
             snapshot = evidence.snapshot
             session = snapshot.session

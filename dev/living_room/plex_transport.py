@@ -10,6 +10,7 @@ from weakref import WeakKeyDictionary
 
 import httpx
 
+from dev.living_room.faults import OBSERVED, Effects
 from dev.living_room.library import LIBRARIES, PROFILES, SERVER, Library, poster_png
 from dev.living_room.world import Operation, Outcome, World
 
@@ -177,22 +178,17 @@ class PlexTransport(httpx.AsyncBaseTransport):
         data = poster_png(self.atlas, int(version))
         return httpx.Response(200, content=data, headers={"Content-Type": "image/png"})
 
-    async def _delay(self, operation: Operation, scope: _Scope | None) -> None:
-        delay = self.latency_ms.get(operation, 0)
-        if type(delay) is not int or delay < 0:
-            raise ValueError("Invalid transport delay")
-        # HTTPX timeouts only govern network I/O. Model its 10 s read
-        # deadline here and the 120 s catalogue bound across page requests.
-        clock = self.world.clock
-        remaining = 10_000
-        if operation == "catalogue" and scope:
-            remaining = min(remaining, scope.started_ms + 120_000 - clock.now_ms)
-        if delay and remaining > 0:
-            self.world.emit("plex", "plex", operation, "pending")
-            await clock.sleep(min(delay, remaining) / 1000)
-        if delay >= remaining:
-            self.world.emit("plex", "plex", operation, "timeout")
-            raise httpx.ReadTimeout("Virtual Plex deadline reached")
+    async def _failure(self, injected: Effects) -> httpx.Response | None:
+        if injected.dropped:
+            # The enclosing virtual read deadline expires before the reply.
+            await self.world.clock.sleep(11)
+        if injected.disconnect:
+            raise httpx.ConnectError("Simulated Plex disconnect")
+        if injected.failed:
+            return httpx.Response(503)
+        if injected.corrupt or injected.conflict or injected.stale:
+            return httpx.Response(200, content=b"invalid fixture data")
+        return None
 
     def _server(self, request: httpx.Request, token: str) -> httpx.Response:
         if page := _PAGE.fullmatch(str(request.url)):
@@ -269,43 +265,25 @@ class PlexTransport(httpx.AsyncBaseTransport):
         scope = self._scopes.get(task)
         if scope and operation == "identity":
             scope.verified = False
-        if operation != "request" and self.online:
-            await self._delay(operation, scope)
         if operation == "request":
             response = httpx.Response(400)
         elif not self.online:
             response = httpx.Response(503)
         else:
-            token = request.headers.get("X-Plex-Token", "")
-            client = request.headers["X-Plex-Client-Identifier"]
-            if operation in ("pin", "identity") and "X-Plex-Token" in request.headers:
-                response = httpx.Response(401)
-            elif operation == "pin":
-                response = self._pin_response(request)
-            elif operation == "discover":
-                response = self._account(str(request.url), token)
-                if response.is_success and request.url.path == "/api/v2/resources":
-                    self._scopes[task] = _Scope(
-                        client,
-                        token == RESTRICTED_TOKEN,
-                        self._starts.pop(task, self.world.clock.now_ms),
-                    )
-            elif operation == "identity":
-                if scope and scope.client == client and self.identity == SERVER.id:
-                    scope.verified = True
-                response = httpx.Response(
-                    200, text=f'<MediaContainer machineIdentifier="{self.identity}"/>'
-                )
-            elif (
-                scope is None
-                or not scope.verified
-                or scope.client != client
-                or token != scope.token
-                or self.identity != SERVER.id
-            ):
-                response = httpx.Response(401)
-            else:
-                response = self._server(request, token)
+            # HTTPX timeouts only govern network I/O. Bound all injected delays,
+            # including a lost response, within the same read and sync deadlines.
+            clock = self.world.clock
+            remaining = 10_000
+            if operation == "catalogue" and scope:
+                remaining = min(remaining, scope.started_ms + 120_000 - clock.now_ms)
+            try:
+                if remaining <= 0:
+                    raise TimeoutError
+                async with clock.timeout(remaining / 1000):
+                    response = await self._exchange(request, operation, task, scope)
+            except TimeoutError:
+                self.world.emit("plex", "plex", operation, "timeout")
+                raise httpx.ReadTimeout("Virtual Plex deadline reached") from None
         outcome: Outcome = "delivered"
         if response.status_code == 503:
             outcome = "unavailable"
@@ -316,4 +294,63 @@ class PlexTransport(httpx.AsyncBaseTransport):
         elif operation == "identity" and self.identity != SERVER.id:
             outcome = "mismatch"
         self.world.emit("plex", "plex", operation, outcome)
+        return response
+
+    async def _exchange(
+        self,
+        request: httpx.Request,
+        operation: Operation,
+        task: asyncio.Task,
+        scope: _Scope | None,
+    ) -> httpx.Response:
+        actions: tuple[Operation, ...] = (
+            ("catalogue", "refresh") if operation == "catalogue" else (operation,)
+        )
+        before = await self.world.faults.apply("plex", actions)
+        failed = await self._failure(before)
+        if failed is not None:
+            return failed
+        delay = self.latency_ms.get(operation, 0)
+        if type(delay) is not int or delay < 0:
+            raise ValueError("Invalid transport delay")
+        if delay:
+            self.world.emit("plex", "plex", operation, "pending")
+            await self.world.clock.sleep(delay / 1000)
+        if not self.online:
+            return httpx.Response(503)
+        token = request.headers.get("X-Plex-Token", "")
+        client = request.headers["X-Plex-Client-Identifier"]
+        if operation in ("pin", "identity") and "X-Plex-Token" in request.headers:
+            response = httpx.Response(401)
+        elif operation == "pin":
+            response = self._pin_response(request)
+        elif operation == "discover":
+            response = self._account(str(request.url), token)
+            if response.is_success and request.url.path == "/api/v2/resources":
+                self._scopes[task] = _Scope(
+                    client,
+                    token == RESTRICTED_TOKEN,
+                    self._starts.pop(task, self.world.clock.now_ms),
+                )
+        elif operation == "identity":
+            if scope and scope.client == client and self.identity == SERVER.id:
+                scope.verified = True
+            response = httpx.Response(
+                200, text=f'<MediaContainer machineIdentifier="{self.identity}"/>'
+            )
+        elif (
+            scope is None
+            or not scope.verified
+            or scope.client != client
+            or token != scope.token
+            or self.identity != SERVER.id
+        ):
+            response = httpx.Response(401)
+        else:
+            response = self._server(request, token)
+        after = await self.world.faults.apply("plex", actions, OBSERVED)
+        failed = await self._failure(after)
+        if failed is not None:
+            self._scopes.pop(task, None)
+            return failed
         return response

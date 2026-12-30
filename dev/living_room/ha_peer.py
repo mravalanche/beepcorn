@@ -15,6 +15,7 @@ from websockets.exceptions import ConnectionClosed
 
 from beepcorn.home_assistant import HomeAssistantClient
 from beepcorn.settings import Settings
+from dev.living_room.faults import ALL
 from dev.living_room.world import World
 
 if TYPE_CHECKING:
@@ -292,12 +293,22 @@ class HAPeer:
             if bus
             else None
         )
+        # The original epoch, revision and reader serials travel with a
+        # delayed state. A late empty observation cannot re-arm a slot.
+        fault = await self.world.faults.apply("ha", "state", ALL)
+        for device, sensor in PRESENCE.items():
+            if changes.get(sensor) == "off":
+                removal = await self.world.faults.apply(
+                    device, "removed", ALL, also="ha"
+                )
+                if removal.blocked or (removal.duplicate and not fault.blocked):
+                    fault = removal
         if delay_ms:
             await self.world.clock.sleep(delay_ms / 1000)
         if stream is not self._entities:
             self.world.emit("ha", "ha", "state", "stale", revision=revision)
             return
-        if revision != self._sent + 1:
+        if fault.blocked or revision != self._sent + 1:
             # A gap could hide a lift. Force a full replacement snapshot.
             await self.disconnect()
             return
@@ -313,3 +324,6 @@ class HAPeer:
             except ConnectionClosed:
                 return
         self.world.emit("ha", "ha", "state", "delivered", revision=revision)
+        if fault.duplicate and stream is self._entities:
+            # A repeated state revision is ambiguous even if values match.
+            await self.disconnect()

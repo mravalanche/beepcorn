@@ -30,6 +30,7 @@ from beepcorn.home_assistant import (
 )
 from beepcorn.playback_api import Cue
 from beepcorn.tag_events import normalise_tag_id
+from dev.living_room.faults import ALL, OBSERVED, Phase
 from dev.living_room.ha_peer import (
     PRESENCE,
     READERS,
@@ -244,6 +245,8 @@ class HABus:
             self._stopped.set()
 
     async def _session(self) -> None:
+        if (await self.peer.world.faults.apply("ha", "connect", ALL)).blocked:
+            raise ConnectionError("HA unavailable")
         client = self.peer.client()
         epoch = self.peer.epoch
         async with (
@@ -252,6 +255,8 @@ class HABus:
         ):
             async with asyncio.timeout(5):
                 await client._authenticate(socket)
+                if (await self.peer.world.faults.apply("ha", "subscribe", ALL)).blocked:
+                    raise ConnectionError("HA subscription unavailable")
                 await socket.send(
                     json.dumps(
                         {
@@ -270,7 +275,12 @@ class HABus:
                 ):
                     raise HomeAssistantError("Unable to subscribe")
                 snapshot = await anext(stream)
-                if not isinstance(snapshot, StateSnapshot) or self.peer.epoch != epoch:
+                fault = await self.peer.world.faults.apply("ha", "snapshot", ALL)
+                if (
+                    fault.blocked
+                    or not isinstance(snapshot, StateSnapshot)
+                    or self.peer.epoch != epoch
+                ):
                     raise ConnectionError("Lost HA snapshot")
                 self._epoch = epoch
                 self._socket = socket
@@ -340,16 +350,39 @@ class HABus:
         )
         await result(request.socket, key, ok=accepted)
 
+    async def _service_fault(
+        self, service: Service, phase: Phase | tuple[Phase, ...]
+    ) -> None:
+        rules = self.peer.world.faults
+        if service.command == "cue":
+            fault = await rules.apply(
+                service.device, ("cue", "feedback", "service"), phase, also="ha"
+            )
+        else:
+            fault = await rules.apply("ha", "service", phase)
+        if fault.disconnect:
+            await self.peer.disconnect()
+        if fault.dropped:
+            await self.peer.world.clock.sleep(5)
+        if fault.blocked:
+            raise ConnectionError("HA service failed")
+
     async def call(
         self, device: str, command: ServiceName, cue: Cue | None = None
     ) -> None:
         service = Service(device, command, cue)
+        socket = self._socket
+        await self._service_fault(service, "before")
+        if (
+            not self.ready
+            or socket is None
+            or socket is not self._socket
+            or len(self._pending) >= MAX_PENDING
+        ):
+            raise ConnectionError("HA service unavailable")
         self._next_key += 1
         key = self._next_key
         frame = service.frame(key)
-        socket = self._socket
-        if not self.ready or socket is None or len(self._pending) >= MAX_PENDING:
-            raise ConnectionError("HA service unavailable")
         pending = Pending(service, asyncio.get_running_loop().create_future())
         self._pending[key] = pending
         try:
@@ -361,6 +394,9 @@ class HABus:
             raise ConnectionError("HA disconnected") from None
         finally:
             self._pending.pop(key, None)
+        await self._service_fault(service, OBSERVED)
+        if socket is not self._socket:
+            raise ConnectionError("HA disconnected")
 
     def stamp(self, devices: tuple[str, ...]) -> Delivery:
         for device in devices:
@@ -401,19 +437,35 @@ class HABus:
         if not stream or not self.ready:
             return False
         stamp = self.stamp((device,))
+        fault = await self.peer.world.faults.apply(
+            device, ("scan", "report"), ALL, also="ha"
+        )
         if delay_ms:
             await self.peer.world.clock.sleep(delay_ms / 1000)
         if stream is not self._subscription:
             return False
-        return await self.deliver(
-            "tags",
-            stamp,
-            stream,
-            {
-                "event_type": "tag_scanned",
-                "data": {"device_id": device, "tag_id": tag_id},
+        if fault.disconnect:
+            await self.peer.disconnect()
+            return False
+        if fault.dropped or fault.failed:
+            return False
+        if fault.stale:
+            stamp.serials[device] -= 1
+        event = {
+            "event_type": "tag_scanned",
+            "data": {
+                "device_id": "invalid" if fault.corrupt else device,
+                "tag_id": tag_id,
             },
-        )
+        }
+        accepted = await self.deliver("tags", stamp, stream, event)
+        if accepted and fault.duplicate and stream is self._subscription:
+            # Re-deliver the exact frame, retaining the sender's sequence.
+            duplicate = Delivery(
+                stamp.epoch, stamp.serials, asyncio.get_running_loop().create_future()
+            )
+            await self.deliver("tags", duplicate, stream, event)
+        return accepted
 
     def _take(self, channel: Channel) -> Delivery:
         queue = self._deliveries[channel]

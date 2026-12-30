@@ -16,6 +16,7 @@ from beepcorn.plex_playback import PlaybackError
 from beepcorn.plex_settings import read_stored_settings
 from beepcorn.readers import readers
 from beepcorn.scan_dispatcher import DestinationSnapshot, PlaybackIntent
+from dev.living_room.faults import ALL
 from dev.living_room.library import PROFILES, SERVER
 from dev.living_room.player import Client, Player
 from dev.living_room.plex_transport import (
@@ -75,6 +76,13 @@ class Destination:
         return self
 
     async def snapshot(self) -> DestinationSnapshot:
+        result = await self.sessions.world.faults.apply(
+            self.television.room, "snapshot", ALL
+        )
+        if result.blocked:
+            return DestinationSnapshot(
+                self.sessions.revision(self.television.room), available=False
+            )
         return self.player.snapshot()
 
     def _target(self, intent: PlaybackIntent) -> str:
@@ -148,6 +156,11 @@ class Destination:
         return self._target(intent)
 
     async def progress(self, intent: PlaybackIntent) -> tuple[MediaProgress, ...]:
+        result = await self.sessions.world.faults.apply(
+            self.television.room, "progress", ALL, also="plex"
+        )
+        if result.blocked:
+            raise PlaybackError("progress_unavailable")
         key = self._target(intent)
         if self.player.snapshot() != intent.expected:
             raise PlaybackError("destination_changed")

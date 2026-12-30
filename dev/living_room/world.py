@@ -6,6 +6,7 @@ from collections import OrderedDict, deque
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import cached_property
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -236,6 +237,12 @@ class World:
             "chain", default=(None, None)
         )
         self._changed = asyncio.Event()
+
+    @cached_property
+    def faults(self):
+        from dev.living_room.faults import Faults
+
+        return Faults(self)
 
     def snapshot(self) -> Snapshot:
         return Snapshot(

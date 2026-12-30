@@ -360,6 +360,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-33** Reviewed timeline and causal filters alongside the live scene. Chromium passed simultaneous two-tab taps, failure inspection, follow pause, scoped reader filters and resynchronisation after child restart with held prop. Dashboard visual matrix in progress.
 - **VLR-42** Verified print before film pairing and after series pairing on clean TLS stacks, complementing the password and auth-off installation, title scope and PDF checks above.
 - **VLR-43** Both journey-film and journey-series passed through natural end, delayed power off, application restart and held report in pinned Chromium. Corrected the film selector to use the exact title. Three headless journey cases also passed with independent stream, binding, Activity and offset checks.
+- **VLR-47** Reviewed 41 R1–R3 cases in test_matrix.py, all passed with -W error. Includes transient starts, profile identity, ambiguous delivery and write failures, cue loss, two-room independence and deadline edges. R4–6 exposed separate regressions.
 
 ## Next prompt
 

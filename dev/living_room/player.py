@@ -7,6 +7,7 @@ card associations belong to the adapter and never survive its replacement.
 
 import asyncio
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -56,6 +57,7 @@ class Player:
         resolve: Callable[[int], str],
         client: Client,
         on_loss: Callable[[], None],
+        check_profile: Callable[[str], None] | None = None,
     ):
         self.sessions = sessions
         self.alias = alias
@@ -66,6 +68,12 @@ class Player:
         self.resolve = resolve
         self.client = client
         self.on_loss = on_loss
+        self.check_profile = check_profile
+        # Keep the visibility precondition local to this launch, including when
+        # concurrent callers select different episodes of the same series.
+        self._visible: ContextVar[tuple[str, str] | None] = ContextVar(
+            "visible", default=None
+        )
         self.last_observation: StreamEvidence | None = None
         self.uncertain = False
         self._pending: _Pending | None = None
@@ -174,6 +182,11 @@ class Player:
         ):
             self._emit("profile", "blocked")
             raise PlaybackError("profile_blocked")
+        visible = self._visible.get()
+        if not visible or visible[0] != profile_id or self._title_key(*visible) is None:
+            raise PlaybackError("item_unavailable")
+        if self.check_profile:
+            self.check_profile(profile_id)
         self.client.profile_id = profile_id
         self.world.changed(self.alias)
         self._emit("profile", "applied")
@@ -221,6 +234,7 @@ class Player:
             and self._available()
             and self._title_key(profile_id, media_key) is not None
         )
+        self._visible.set((profile_id, media_key) if visible else None)
         self._emit("visibility", "observed" if visible else "blocked")
         return visible
 

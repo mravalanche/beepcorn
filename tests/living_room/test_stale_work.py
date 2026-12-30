@@ -12,12 +12,13 @@ from dev.living_room import scenario as s
 pytestmark = pytest.mark.anyio
 
 
-@pytest.mark.parametrize("stage", ["start", "wake_tv"])
+@pytest.mark.parametrize("stage", ["start", "wake_tv", "profile", "visibility"])
 async def test_rebinding_revokes_admitted_command(tmp_path: Path, stage: str):
     async with home(tmp_path) as (house, _):
         room = house.room
         clock = room.world.clock
         saved = bound(room)
+        initial_profile = room.clients["lounge"].profile_id
         fault(room, "lounge", stage, "barrier", barrier="held")
         await room.ingress.present("desk", "series")
         await clock.settle()
@@ -40,6 +41,8 @@ async def test_rebinding_revokes_admitted_command(tmp_path: Path, stage: str):
         room.world.faults.release("held")
         await clock.advance(50001)
         assert not effects(room) and "accepted" not in starts(room)
+        if stage in ("profile", "visibility"):
+            assert room.clients["lounge"].profile_id == initial_profile
         assert not any(
             e.action == stage and e.outcome == "applied" for e in trace(room)
         )
@@ -93,3 +96,21 @@ async def test_cancelled_start_does_not_leave_a_child(tmp_path: Path):
         with pytest.raises(asyncio.CancelledError):
             await startup
         assert room._child is None and not room.ready
+
+
+async def test_lost_episode_before_profile_change_leaves_client_alone(tmp_path: Path):
+    async with home(tmp_path) as (house, _):
+        room = house.room
+        before = room.clients["lounge"].profile_id
+        fault(room, "lounge", "profile", "barrier", barrier="held")
+        await room.ingress.present("desk", "series")
+        await room.world.clock.settle()
+        room.plex.library.set_available("511", False)
+        room.world.faults.release("held")
+        await room.world.clock.advance(50001)
+        assert not effects(room)
+        assert room.clients["lounge"].profile_id == before
+        assert not any(
+            e.action == "profile" and e.outcome == "applied" for e in trace(room)
+        )
+        room.world.faults.verify()

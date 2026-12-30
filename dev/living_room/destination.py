@@ -63,6 +63,7 @@ class Destination:
                 and television.available
             ),
             resolve=self._resolve_start,
+            check_profile=self._check_profile,
             client=client,
             on_loss=on_loss,
         )
@@ -150,6 +151,16 @@ class Destination:
         ):
             raise PlaybackError("item_unavailable")
         return title.rating_key
+
+    def _check_profile(self, profile_id: str) -> None:
+        intent = self._intent.get()
+        if (
+            not intent
+            or profile_id != intent.profile_id
+            or not self.television.prepared
+        ):
+            raise PlaybackError("destination_changed")
+        self._target(intent)
 
     def _resolve_start(self, card_id: int) -> str:
         intent = self._intent.get()

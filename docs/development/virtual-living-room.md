@@ -331,7 +331,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-43 · End-to-end acceptance** (33, 42, B). Deliver the uninterrupted 15-step journey below plus film and series variants. B and P compare real Activity, bindings, cues, command order, bounded completion and persisted state after restart.
 - [ ] **VLR-44 · Playback policies** (38, 43, B). Implement J3–J4 with the shared scenarios, settings and Play on… controls. P, R and B verify exact offsets, grants, fallback, inheritance and explicit confirmation.
 - [ ] **VLR-45 · Reader and room boundaries** (38, 43, B). Implement J5–J6 including negative scans, phone retry, competing and independent players. P and B prove no unintended commands or cross-user effects.
-- [ ] **VLR-46 · Mobile and offline** (43, B). Implement J7–J8 on narrow Chromium and WebKit. B verifies pairing, playback, offline reprint, refresh, restart and accessible control alternatives across tabs.
+- [x] **VLR-46 · Mobile and offline** (43, B). Implement J7–J8 on narrow Chromium and WebKit. B verifies pairing, playback, offline reprint, refresh, restart and accessible control alternatives across tabs.
 - [x] **VLR-47 · Fault matrix** (38, 43). Parameterise R1–R3 below in pytest around the real pipeline. P and R verify command counts, attribution, binding integrity, reconnection and failure visibility.
 - [ ] **VLR-48 · Concurrency and recovery** (40, 45, 47). Implement R4–R6 with barriers, seeded permutations and repeated restarts. P and R preserve the first failing order and demonstrate no stale actions or unbounded grants.
 - [ ] **VLR-49 · Scale and soak** (48, D). Add the bounded extended profile, resource counters and large library cases. Run L twice. Compare memory, queued work, streams, runtime and replay stability against section 12.
@@ -510,7 +510,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 42 of 54 complete. Next **VLR-44**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 43 of 54 complete. Next **VLR-44**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -522,7 +522,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | Running app | 18–28 | 18, 19, 20, 21, 22, 23, 24, 25, 26, 27 complete | 28 |
 | Interactive room | 29–35 | 29, 30, 31, 32, 33, 34 complete | 35 |
 | Scenarios | 36–40 | 36, 37, 38, 39, 40 complete | Done |
-| Journeys and resilience | 41–50 | 41, 42, 43, 47 complete | 44, 45, 46, 48, 49, 50 |
+| Journeys and resilience | 41–50 | 41, 42, 43, 46, 47 complete | 44, 45, 48, 49, 50 |
 | Delivery | 51–54 | Pending | 51 after 28, 40, 43 and 47 |
 
 After each meaningful slice, tick only verified items, update the count, next ready IDs and blockers, and append a dated handover. Include scope, files, decisions, actual commands and results, failures and fixes, review findings, residual risks, exact outstanding hardware checks and one self-contained continuation prompt. Link evidence to the tested revision or commit subject. Keep partially finished work unticked and list safe next steps. If the implementation goal authorises consecutive milestones, continue through the dependency graph, including independent work when blocked. Otherwise follow the one-slice agreement.

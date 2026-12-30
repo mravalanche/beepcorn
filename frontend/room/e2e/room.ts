@@ -22,7 +22,7 @@ export async function chooseReader(room: Page, alias: string, name: string) {
   else await room.getByRole("button", { name: "Select " + name + " reader", exact: true }).click();
 }
 
-export async function manualFilm(room: Page) {
+export async function manualFilm(room: Page, destination = "Lounge", startMs = 0) {
   const button = (name: string) => room.getByRole("button", { name, exact: true });
   await button("TV on").click();
   await expect(button("TV off")).toBeEnabled();
@@ -39,8 +39,9 @@ export async function manualFilm(room: Page) {
   await profile.selectOption("alex");
   await expect(profile).toHaveValue("alex");
   await room.getByLabel("Film or episode").selectOption("film");
+  await room.getByLabel("Start at (ms)").fill(String(startMs));
   await button("Start manual playback").click();
-  const tv = room.getByRole("group", { name: "Lounge TV" });
+  const tv = room.getByRole("group", { name: destination + " TV" });
   await expect(tv.getByText("Playing · Alex")).toBeVisible();
   return tv;
 }

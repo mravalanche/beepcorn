@@ -32,11 +32,11 @@ export default class RoomReporter implements Reporter {
       "record", "import", "replay", "rotated access",
       "offline cache", "mobile switch",
       "film defaults", "series choices", "episode budget", "play on",
-      "reader rejects", "phone pairing", "two destinations", "reader confirmation",
+      "reader rejects", "phone pairing", "partial batch", "unrelated stream", "two destinations", "reader confirmation",
     ].includes(step.title)) this.stage = step.title;
     if (step.location?.line) {
       const file = step.location.file.split("/").at(-1);
-      if (file && /^(?:(?:auth-off|controls|household|journey|mobile|policies|boundaries|timeline|visual|workbench)\.pw|cards|fixtures|onboarding|pairing|room)\.ts$/.test(file)) {
+      if (file && /^(?:(?:auth-off|controls|household|journey|mobile|policies|boundaries|recovery|timeline|visual|workbench)\.pw|cards|fixtures|onboarding|pairing|room)\.ts$/.test(file)) {
         this.file = file;
         this.line = step.location.line;
       }

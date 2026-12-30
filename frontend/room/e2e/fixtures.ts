@@ -99,8 +99,15 @@ export const test = base.extend<{ tabs: Tabs; signIn: boolean | "unclaimed" | "f
       }
       await household.getByLabel("Require a password").check();
       await household.getByLabel("New password").fill(password);
-      await household.getByRole("button", { name: "Complete setup" }).click();
-      await expect(household.getByRole("heading", { name: "Sign in to Beepcorn" })).toBeVisible();
+      const [setup] = await Promise.all([
+        household.waitForResponse("**/api/v1/auth/setup", { timeout: 15000 }),
+        household.getByRole("button", { name: "Complete setup" }).click(),
+      ]);
+      const headers = setup.request().headers();
+      expect(!headers.origin || headers.origin === origin).toBe(true);
+      expect(headers["x-beepcorn-request"]).toBe("1");
+      expect(setup.status()).toBe(204);
+      await expect(household.getByRole("heading", { name: "Sign in to Beepcorn" })).toBeVisible({ timeout: 15000 });
     });
 
     if (family || signIn === true) await base.step("login", async () => {

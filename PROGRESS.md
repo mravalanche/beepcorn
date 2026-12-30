@@ -367,6 +367,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-40** Networkless run --all --repeat 2 passed all 13 presets with correlation, fault counts and causal comparison. Replayed lost-plex-reply twice over --stdin. Duplicate-key input was rejected without leaking the canary. Launcher changes accompany the dashboard.
 - **VLR-49a** Added extended networkless test target and reviewed soak counters. L passed 86 matrix and race cases and two 24 h trials. Measured 22.3 and 23.9 seconds, 191 MiB process peak, 10751 events and unchanged task/socket counts. Added budgets, to repeat with expanded regressions.
 - **VLR-34** Integrated the scenario workbench, live fault state and private one-use reset handoff. Fixed missing poster atlas in dev Docker. Browser workbench passed recording, clear, export, rejection, import, reset, step and failed expectation. Four Vitest workbench checks and ShellCheck passed.
+- **VLR-46** Changed the development referrer policy to same-origin after WebKit rejected setup. Exact origin checks remain in force. Narrow Chromium and WebKit passed setup, pairing, offline cache and byte-identical reprint, removal, interrupted refresh, confirmation, restart and reload. Headless offline and access tests passed. Visual captures passed on both engines, review continues.
 
 ## Next prompt
 

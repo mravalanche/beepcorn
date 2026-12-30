@@ -154,7 +154,8 @@ class Guard:
             if message["type"] == "http.response.start":
                 out = MutableHeaders(scope=message)
                 out["Content-Security-Policy"] = CSP
-                out["Referrer-Policy"] = "no-referrer"
+                # WebKit uses an opaque Origin for some same-origin writes under no-referrer.
+                out["Referrer-Policy"] = "same-origin"
                 out["X-Frame-Options"] = "DENY"
                 out["X-Content-Type-Options"] = "nosniff"
                 if room:

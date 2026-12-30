@@ -124,7 +124,7 @@ export function Workbench({ model, disabled }: { model: WorkbenchModel; disabled
               <Button variant="quiet" disabled={blocked} onClick={() => void run({ op: "abort" })}>Abort replay</Button>
             </div>
           </> : <>
-            <Button variant="secondary" disabled={blocked} onClick={() => void run({ op: "export" })}>Download scenario</Button>
+            <Button variant="secondary" disabled={blocked} onClick={() => void run({ op: "export", revision: status.revision })}>Download scenario</Button>
             <Button disabled={blocked} onClick={() => setConfirm({ revision: status.revision, scenario: selected })}>Replay from start…</Button>
             {confirm && <Dialog title="Reset and replay?" open onClose={() => setConfirm(undefined)}
               actions={<Button variant="danger" disabled={blocked || confirm.revision !== status.revision} onClick={() => {

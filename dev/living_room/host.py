@@ -490,17 +490,14 @@ class Room:
                     message["type"] == "http.response.start"
                     and 200 <= message["status"] < 300
                     and scope["method"] in ("POST", "PATCH", "PUT", "DELETE")
-                    and path.startswith(
+                ):
+                    if path.startswith(
                         (SETTINGS, "/api/v1/readers", "/api/v1/playback-destinations")
-                    )
-                ):
-                    await self.reconcile(app)
-                if (
-                    message["type"] == "http.response.start"
-                    and 200 <= message["status"] < 300
-                    and scope["method"] in ("POST", "PATCH", "PUT", "DELETE")
-                ):
-                    self.world.emit("app", "app", "state", "applied")
+                    ):
+                        await self.reconcile(app)
+                    # Login only changes browser access, not the replay baseline.
+                    if path not in ("/api/v1/auth/login", "/api/v1/auth/logout"):
+                        self.world.emit("app", "app", "state", "applied")
                 await send(message)
 
             receive, send = self.recorder.wrap(scope, receive, send)

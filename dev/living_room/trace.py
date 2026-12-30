@@ -168,6 +168,7 @@ class Evidence:
         self.world = world
         self.epoch = world.clock.now_ms
         self.base = world.sequence
+        self.restarts = 0
         self.events: list[Event] = []
         self.close = world.listen(self._capture)
 
@@ -178,6 +179,10 @@ class Evidence:
         revision = event.revision
         if event.action == "trigger" and revision:
             revision -= self.base
+        elif event.source == "app" and event.action == "restart_app":
+            # The host epoch also counts resets before this scenario started.
+            self.restarts += 1
+            revision = self.restarts
         self.events.append(
             event.model_copy(
                 update={

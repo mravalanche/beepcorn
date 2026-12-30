@@ -207,8 +207,8 @@ def install(host: FastAPI, room: "Room") -> None:
         return desk.status()
 
     @host.get(PATH + "/export")
-    async def export() -> Response:
-        if not desk.selected or room.recorder.active:
+    async def export(revision: int) -> Response:
+        if revision != desk.revision or not desk.selected or room.recorder.active:
             return error(409)
         return Response(
             encoded(desk.selected),

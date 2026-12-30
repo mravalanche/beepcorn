@@ -87,3 +87,18 @@ test("shows the first replay divergence and does not report success", () => {
   expect(screen.getByRole("region", { name: "First divergence" }).textContent).toContain("Observed playing");
   expect(screen.queryByText("Replay complete.")).toBeNull();
 });
+
+test("downloads only the previewed revision and rejects stale exports without retry", async () => {
+  render(<Workbench model={model} disabled={false} />);
+  fireEvent.click(screen.getByText("Scenarios and recordings"));
+  fireEvent.click(screen.getByRole("button", { name: "Download scenario" }));
+  expect(model.run).toHaveBeenCalledWith({ op: "export", revision: 4 });
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 409 }));
+  vi.stubGlobal("fetch", fetch);
+  await expect(scenarioRequest("csrf-demo", new AbortController().signal, model.run.mock.calls[0][0]))
+    .rejects.toMatchObject({ status: 409 });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledWith("/room/api/v1/scenarios/export?revision=4", expect.objectContaining({
+    credentials: "same-origin", cache: "no-store", redirect: "error",
+  }));
+});

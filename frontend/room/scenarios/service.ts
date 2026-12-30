@@ -32,13 +32,15 @@ export type Change =
   | { op: "select" | "record"; name: string }
   | { op: "expect"; metric: string; equals: boolean | number | string | null }
   | { op: "begin"; confirm: true; revision: number }
-  | { op: "stop" | "step" | "run" | "abort" | "export" };
+  | { op: "export"; revision: number }
+  | { op: "stop" | "step" | "run" | "abort" };
 
 const base = "/room/api/v1/scenarios";
 const maximum = 1 << 20;
 
 export async function scenarioRequest(csrf: string, signal: AbortSignal, action?: Change): Promise<ScenarioStatus | undefined> {
-  const url = action ? base + "/" + action.op : base;
+  const url = action?.op === "export" ? base + "/export?revision=" + action.revision
+    : action ? base + "/" + action.op : base;
   const init: RequestInit = {
     credentials: "same-origin", cache: "no-store", redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
@@ -69,7 +71,7 @@ function guidance(change?: Change) {
     case "record": return "Recording needs a fresh, paused fixture. Reset the room before making a new recording.";
     case "import": return "Import rejected. Use a version 1 scenario up to 1 MiB with unique keys and supported actions.";
     case "expect": return "Check that the expectation matches this fixture and recording is active.";
-    case "export": return "The scenario could not be downloaded. Finish recording and check for incomplete steps.";
+    case "export": return "The scenario could not be downloaded. Refresh scenarios and check the selected recording is complete.";
     default: return "The scenario status could not be confirmed. Refresh before doing anything else.";
   }
 }

@@ -377,6 +377,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-51** Added sixth read-only job, bounded launcher cleanup, strict result keys and allowlisted failure JSON. CI smoke passed two networkless TLS cases in 83.6 s and 13 double replays in 36.1 s. Set 12 minutes for cold hosts. 12 delivery tests including failure, skip, cancellation, missing result and canary controls passed. actionlint 1.7.12, ShellCheck and audit passed. Pillow CVE-2026-137940 has no available fix in the audit report. Hosted jobs still queued.
 - **VLR-49** Repeated L after interruption. All 105 R1–6 cases and both extended trials passed including measured limits, 21 refreshes, 10751 events each, 20.6 and 22.2 s elapsed, peak 189 MiB, 1 task and 2 sockets before and after. See ledger for final repeat.
 - **VLR-50a** Independent review found two presentations admitted before a switch prompt could confirm each other. Both delayed cue and delayed snapshot reproduced interruption. Captured the offered confirmation before acknowledgement and lock acquisition. 104 dispatcher, pipeline, race, access and boundary regressions passed including a subsequent deliberate switch.
+- **VLR-50c** Bound reset consent to the reviewed scenario revision across tabs, suppress contradictory completion on divergence and distinguish edited imports from shipped presets in reproduction commands. Workbench passed in networkless Chromium including the exact failing step. Focused frontend tests and TypeScript passed.
 
 ## Next prompt
 

@@ -9,7 +9,7 @@ const preset = {
   faults: 0, assertions: 1, restart: false, reset: true,
 } as const;
 const status: ScenarioStatus = {
-  presets: [preset], selected: preset, complete: false, failure: null, divergence: null,
+  revision: 4, presets: [preset], selected: preset, complete: false, failure: null, divergence: null,
   recording: { active: false, name: null, steps: 0, incomplete: null },
   index: 0, replaying: false,
 };
@@ -45,13 +45,25 @@ test("requires preview and explicit destructive confirmation before beginning re
     showModal(this: HTMLDialogElement) { this.open = true; },
     close(this: HTMLDialogElement) { this.open = false; },
   });
-  render(<Workbench model={model} disabled={false} />);
+  const view = render(<Workbench model={model} disabled={false} />);
   fireEvent.click(screen.getByText("Scenarios and recordings"));
   expect(screen.getByText("family@1 · Seed 2")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Replay from start…" }));
   expect(model.run).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Reset for replay" }));
-  expect(model.run).toHaveBeenCalledWith({ op: "begin", confirm: true });
+  const next = { ...status, revision: 5, selected: { ...preset, name: "replacement" } };
+  view.rerender(<Workbench model={{ ...model, status: next }} disabled={false} />);
+  const dialog = screen.getByRole("dialog");
+  expect(dialog.textContent).toContain("film-night");
+  expect(dialog.textContent).not.toContain("replacement");
+  expect(screen.getByRole("alert").textContent).toContain("selection changed");
+  const reset = () => screen.getByRole("button", { name: "Reset for replay" });
+  expect(reset().hasAttribute("disabled")).toBe(true);
+  fireEvent.click(reset());
+  expect(model.run).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(screen.getByRole("button", { name: "Replay from start…" }));
+  fireEvent.click(reset());
+  expect(model.run).toHaveBeenCalledWith({ op: "begin", confirm: true, revision: 5 });
 });
 
 test("keeps expectations typed and offers no download for an active incomplete recording", () => {

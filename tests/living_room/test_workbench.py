@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
+import httpx
 import pytest
 from test_control import action, send, unlock
-from test_host import isolated  # noqa: F401
+from test_host import GUARD, ORIGIN, isolated  # noqa: F401
 from test_household import home
 
 from dev.living_room.access import API
@@ -40,14 +41,26 @@ async def test_preview_and_reset_require_explicit_consent(tmp_path: Path):
         ).status_code == 413
         for value in [False, 1, "true", None]:
             assert (
-                await client.post(PATH + "/begin", json={"confirm": value})
+                await client.post(
+                    PATH + "/begin",
+                    json={
+                        "confirm": value,
+                        "revision": (await client.get(PATH)).json()["revision"],
+                    },
+                )
             ).status_code == 422
         assert room.world.generation == generation
         assert (await client.get(PATH + "/export")).content == saved
         for _ in range(2):
-            assert (await client.post(PATH + "/begin", json={"confirm": True})).json()[
-                "replaying"
-            ]
+            assert (
+                await client.post(
+                    PATH + "/begin",
+                    json={
+                        "confirm": True,
+                        "revision": (await client.get(PATH)).json()["revision"],
+                    },
+                )
+            ).json()["replaying"]
             assert room.world.generation != generation
             generation = room.world.generation
             assert (await client.get(PATH)).status_code == 401
@@ -80,7 +93,13 @@ async def test_record_failing_run_and_abort(tmp_path: Path):
         raw = (await client.get(PATH + "/export")).content
         assert (await client.post(PATH + "/import", content=raw)).status_code == 200
         for op in ["abort", "run", "run"]:
-            await client.post(PATH + "/begin", json={"confirm": True})
+            await client.post(
+                PATH + "/begin",
+                json={
+                    "confirm": True,
+                    "revision": (await client.get(PATH)).json()["revision"],
+                },
+            )
             await unlock(room, client)
             result = (await client.post(PATH + "/" + op, json={})).json()
             assert not result["complete"] and not result["replaying"]
@@ -95,3 +114,31 @@ async def test_incomplete_recording_cannot_export_a_previous_selection(tmp_path:
         report = (await client.post(PATH + "/stop", json={})).json()
         assert report["recording"]["incomplete"] and not report["selected"]
         assert (await client.get(PATH + "/export")).status_code == 409
+
+
+async def test_another_tab_cannot_replace_the_reviewed_reset(tmp_path: Path):
+    async with home(tmp_path) as (house, client):
+        room = house.room
+        await unlock(room, client)
+        original = room.world.generation
+        preview = (
+            await client.post(PATH + "/select", json={"name": "slow-wake"})
+        ).json()
+        document = (await client.get(PATH + "/export")).json()
+        assert room._host
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=room._host),
+            base_url=ORIGIN,
+            headers=GUARD,
+        ) as other:
+            await unlock(room, other)
+            document["seed"] += 1
+            changed = await other.post(PATH + "/import", json=document)
+            assert changed.status_code == 200
+            assert preview["revision"] != changed.json()["revision"]
+        result = await client.post(
+            PATH + "/begin", json={"confirm": True, "revision": preview["revision"]}
+        )
+        assert result.status_code == 409
+        assert original == room.world.generation and room.ready
+        assert not (await client.get(PATH)).json()["replaying"]

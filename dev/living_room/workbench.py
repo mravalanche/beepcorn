@@ -21,6 +21,7 @@ PATH = API + "/scenarios"
 
 
 class Report(Record):
+    revision: int
     presets: tuple[Preview, ...]
     recording: Status
     selected: Preview | None
@@ -36,6 +37,7 @@ class Name(Record):
 
 
 class Confirm(Record):
+    revision: int
     confirm: bool
 
 
@@ -48,9 +50,10 @@ def encoded(script: s.Scenario) -> bytes:
 
 class Workbench:
     def __init__(self, room: "Room"):
-        from dev.living_room.runner import presets
+        from dev.living_room.trace import presets
 
         self.room = room
+        self.revision = 0
         self.presets = presets()
         self.previews = tuple(
             preview(encoded(script)) for script in self.presets.values()
@@ -73,6 +76,7 @@ class Workbench:
 
     def status(self) -> Response:
         report = Report(
+            revision=self.revision,
             presets=self.previews,
             recording=self.room.recorder.status,
             selected=preview(encoded(self.selected)) if self.selected else None,
@@ -90,6 +94,7 @@ class Workbench:
             self.replay = None
 
     def _select(self, script: s.Scenario | None) -> None:
+        self.revision += 1
         if self.selected != script:
             self.baseline = None
         self.selected = script
@@ -169,8 +174,11 @@ class Workbench:
             encoded(script)
             self._select(script)
         elif op == "begin" and self.selected:
-            if not Confirm.model_validate_json(raw).confirm:
+            consent = Confirm.model_validate_json(raw)
+            if not consent.confirm:
                 return error(422)
+            if consent.revision != self.revision:
+                return error(409)
             script = self.selected
             self._select(script)
             await room.reset(

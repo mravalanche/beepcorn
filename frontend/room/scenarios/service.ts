@@ -16,6 +16,7 @@ export type Preview = {
 };
 
 export type ScenarioStatus = {
+  revision: number;
   presets: readonly Preview[];
   recording: { active: boolean; name: string | null; steps: number; incomplete: string | null };
   selected: Preview | null;
@@ -30,7 +31,7 @@ export type Change =
   | { op: "import"; file: File }
   | { op: "select" | "record"; name: string }
   | { op: "expect"; metric: string; equals: boolean | number | string | null }
-  | { op: "begin"; confirm: true }
+  | { op: "begin"; confirm: true; revision: number }
   | { op: "stop" | "step" | "run" | "abort" | "export" };
 
 const base = "/room/api/v1/scenarios";
@@ -64,6 +65,7 @@ export async function scenarioRequest(csrf: string, signal: AbortSignal, action?
 
 function guidance(change?: Change) {
   switch (change?.op) {
+    case "begin": return "Replay could not begin. Refresh scenarios and review the current selection before confirming.";
     case "record": return "Recording needs a fresh, paused fixture. Reset the room before making a new recording.";
     case "import": return "Import rejected. Use a version 1 scenario up to 1 MiB with unique keys and supported actions.";
     case "expect": return "Check that the expectation matches this fixture and recording is active.";

@@ -12,20 +12,9 @@ from dev.living_room import RoomConfig
 from dev.living_room.host import Room, create_host
 from dev.living_room.interpreter import Interpreter, ReplayError
 from dev.living_room.scenario import MAX_BYTES, Scenario, ScenarioError, parse_scenario
-from dev.living_room.trace import Trace
+from dev.living_room.trace import Trace, presets
 
-PRESETS = Path(__file__).with_name("presets")
 ATLAS = Path("/app/web/assets/fixture-posters.webp")
-
-
-def presets() -> dict[str, Scenario]:
-    result = {}
-    for path in sorted(PRESETS.glob("*.json")):
-        scenario = parse_scenario(path.read_bytes())
-        if scenario.name != path.stem:
-            raise ValueError("Preset name mismatch")
-        result[scenario.name] = scenario
-    return result
 
 
 async def execute(scenario: Scenario, atlas: Path) -> Trace:

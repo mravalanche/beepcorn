@@ -233,9 +233,33 @@ async def test_safe_divergence_and_cleanup(
         with pytest.raises(ReplayError, match=message) as error:
             await runner.run()
         assert error.value.step == 1 and error.value.seed == 27
-        assert "run test-scene --seed 27" in error.value.command
+        assert (
+            error.value.command
+            == "./scripts/living-room run --stdin --seed 27 < beepcorn-scenario.json"
+        )
         assert not runner.world.faults.active
         assert not runner.trace.steps
+
+
+@pytest.mark.parametrize("source", ["preset", "custom", "collision", "fixture"])
+def test_reproduction_uses_complete_scenario(source: str) -> None:
+    script = parse_scenario((PRESETS / "film-night.json").read_bytes())
+    update: dict = {"seed": 41}
+    if source == "custom":
+        update["name"] = "recorded-film"
+    elif source == "collision":
+        update["steps"] = script.steps[:-1]
+    elif source == "fixture":
+        update["fixture"] = "clean@1"
+    script = script.model_copy(update=update)
+    command = "./scripts/living-room run "
+    command += "film-night" if source == "preset" else "--stdin"
+    command += " --seed 41"
+    redirect = "" if source == "preset" else " < beepcorn-scenario.json"
+    assert ReplayError(script, 1, "Failure").command == command + redirect
+    trace = Trace.capture(script, (), ())
+    delta = trace.diff(trace.model_copy(update={"seed": 42}))
+    assert delta and delta.command == command + " --repeat 2" + redirect
 
 
 def test_independent_order_and_causal_diff_ignore_ring_truncation() -> None:

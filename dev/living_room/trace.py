@@ -2,10 +2,12 @@
 """Bounded replay evidence, independent of the dashboard's sliding event ring."""
 
 from collections import defaultdict
+from functools import cache
 from itertools import zip_longest
+from pathlib import Path
 
-from dev.living_room.scenario import MAX_EVENTS
-from dev.living_room.vocabulary import Record
+from dev.living_room.scenario import MAX_EVENTS, Scenario, parse_scenario
+from dev.living_room.vocabulary import Alias, Record
 from dev.living_room.world import Event, World
 
 Value = int | str | bool | None
@@ -33,8 +35,34 @@ class Divergence(Record):
     actual: str
 
 
-def reproduce(name: str, seed: int) -> str:
-    return f"./scripts/living-room run {name} --seed {seed}"
+@cache
+def _shipped() -> tuple[Scenario, ...]:
+    # Only enumerate trusted local files. An imported name never becomes a path.
+    result = []
+    for path in sorted(Path(__file__).with_name("presets").glob("*.json")):
+        scenario = parse_scenario(path.read_bytes())
+        if scenario.name != path.stem:
+            raise ValueError("Preset name mismatch")
+        result.append(scenario)
+    return tuple(result)
+
+
+def presets() -> dict[str, Scenario]:
+    return {script.name: script for script in _shipped()}
+
+
+def is_preset(script: Scenario) -> bool:
+    preset = presets().get(script.name)
+    return (
+        preset is not None and preset.model_copy(update={"seed": script.seed}) == script
+    )
+
+
+def reproduce(name: str, seed: int, *, preset: bool, compare: bool = False) -> str:
+    source = name if preset else "--stdin"
+    repeat = " --repeat 2" if compare else ""
+    redirect = "" if preset else " < beepcorn-scenario.json"
+    return f"./scripts/living-room run {source} --seed {seed}{repeat}{redirect}"
 
 
 class _Order:
@@ -76,18 +104,34 @@ class _Order:
 
 
 class Trace(Record):
-    name: str
+    name: Alias
+    preset: bool = False
     fixture: str
     seed: int
     steps: tuple[Frame, ...]
     events: tuple[Event, ...]
+
+    @classmethod
+    def capture(
+        cls, script: Scenario, steps: tuple[Frame, ...], events: tuple[Event, ...]
+    ) -> "Trace":
+        return cls(
+            name=script.name,
+            preset=is_preset(script),
+            fixture=script.fixture,
+            seed=script.seed,
+            steps=steps,
+            events=events,
+        )
 
     def diff(self, other: "Trace") -> Divergence | None:
         def mismatch(step: int, left: object, right: object) -> Divergence:
             return Divergence(
                 step=step,
                 seed=self.seed,
-                command=reproduce(self.name, self.seed),
+                command=reproduce(
+                    self.name, self.seed, preset=self.preset, compare=True
+                ),
                 expected=str(left)[:512],
                 actual=str(right)[:512],
             )

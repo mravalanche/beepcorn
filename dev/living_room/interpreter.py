@@ -8,7 +8,15 @@ from dev.living_room import scenario as s
 from dev.living_room.devices import Device, operate
 from dev.living_room.household import Intent
 from dev.living_room.metrics import Metrics
-from dev.living_room.trace import Evidence, Frame, Reading, Trace, Value, reproduce
+from dev.living_room.trace import (
+    Evidence,
+    Frame,
+    Reading,
+    Trace,
+    Value,
+    is_preset,
+    reproduce,
+)
 
 if TYPE_CHECKING:
     from dev.living_room.host import Room
@@ -21,7 +29,9 @@ class ReplayError(AssertionError):
         self.step = step
         self.seed = scenario.seed
         self.reason = reason
-        self.command = reproduce(scenario.name, scenario.seed)
+        self.command = reproduce(
+            scenario.name, scenario.seed, preset=is_preset(scenario)
+        )
         super().__init__(
             f"{scenario.name} step {step}, seed {self.seed}: {reason}. {self.command}"
         )
@@ -56,12 +66,8 @@ class Interpreter:
 
     @property
     def trace(self) -> Trace:
-        return Trace(
-            name=self.scenario.name,
-            fixture=self.scenario.fixture,
-            seed=self.scenario.seed,
-            steps=tuple(self._frames),
-            events=tuple(self._evidence.events),
+        return Trace.capture(
+            self.scenario, tuple(self._frames), tuple(self._evidence.events)
         )
 
     @property

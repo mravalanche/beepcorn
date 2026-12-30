@@ -56,7 +56,7 @@ function Expectation({ model, disabled }: { model: WorkbenchModel; disabled: boo
 }
 
 export function Workbench({ model, disabled }: { model: WorkbenchModel; disabled: boolean }) {
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<{ revision: number; scenario: Preview }>();
   const { status, run, busy, notice } = model;
   const blocked = busy || disabled;
   const recorded = status?.recording;
@@ -107,7 +107,7 @@ export function Workbench({ model, disabled }: { model: WorkbenchModel; disabled
         </>}
         {selected && !recorded?.active && <>
           <Summary scenario={selected} />
-          {status?.complete && <Feedback tone="ready">Replay complete.</Feedback>}
+          {status?.complete && !divergence && !status.failure && <Feedback tone="ready">Replay complete.</Feedback>}
           {status?.failure && <Feedback tone="error">Replay failed. {status.failure}</Feedback>}
           {divergence && <section className="room-group" aria-label="First divergence">
             <h3>First divergence · Step {divergence.step}</h3>
@@ -125,15 +125,18 @@ export function Workbench({ model, disabled }: { model: WorkbenchModel; disabled
             </div>
           </> : <>
             <Button variant="secondary" disabled={blocked} onClick={() => void run({ op: "export" })}>Download scenario</Button>
-            <Button disabled={blocked} onClick={() => setConfirm(true)}>Replay from start…</Button>
-            {confirm && <Dialog title="Reset and replay?" open={confirm} onClose={() => setConfirm(false)}
-              actions={<Button variant="danger" disabled={blocked} onClick={() => {
-                setConfirm(false);
-                void run({ op: "begin", confirm: true });
+            <Button disabled={blocked} onClick={() => setConfirm({ revision: status.revision, scenario: selected })}>Replay from start…</Button>
+            {confirm && <Dialog title="Reset and replay?" open onClose={() => setConfirm(undefined)}
+              actions={<Button variant="danger" disabled={blocked || confirm.revision !== status.revision} onClick={() => {
+                setConfirm(undefined);
+                void run({ op: "begin", confirm: true, revision: confirm.revision });
               }}>Reset for replay</Button>}>
-              <p>Replace the simulated household with {selected.fixture} and erase its current state.
+              <p>Replace the simulated household with {confirm.scenario.fixture} and erase its current state.
                 Get a fresh room code after reset, then step through the scenario or run it.</p>
-              <Summary scenario={selected} />
+              <Summary scenario={confirm.scenario} />
+              {confirm.revision !== status.revision && <Feedback tone="error">
+                The selection changed. Close this dialog and review the new scenario.
+              </Feedback>}
             </Dialog>}
           </>}
         </>}

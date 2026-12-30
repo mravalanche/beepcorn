@@ -88,7 +88,7 @@ test("@workbench record a reader fault, validate imports and replay a failed exp
     await button("Step once").click();
     await expect(room.getByText("Step 1 of 4", { exact: true })).toBeVisible();
     await button("Run remaining steps").click();
-    await expect(room.getByText(/Replay failed/)).toBeVisible();
+    await expect(room.getByText(/Replay failed\. broken-reader step 4, seed \d+: lounge\.owned expected True, observed False\./)).toBeVisible();
     const replay = await readRoom(room);
     expect(replay.events.some(event => event.target === "desk" && event.action === "read" && event.outcome === "failed")).toBe(true);
     expect(replay.projection.faults).toHaveLength(0);

@@ -62,7 +62,7 @@ def test_gate() -> None:
     gate = textwrap.dedent(job.split("run: |\n")[1])
     results = {
         key: {"result": "success"}
-        for key in ("backend", "frontend", "visual", "audit", "image")
+        for key in ("backend", "frontend", "visual", "audit", "image", "room")
     }
     env = {
         "GITHUB_BASE_REF": "main",
@@ -73,11 +73,34 @@ def test_gate() -> None:
     assert shell(gate, RESULTS=json.dumps(results), **env)
     for field in ("HEAD_REPO", "GITHUB_HEAD_REF"):
         assert not shell(gate, RESULTS=json.dumps(results), **{**env, field: "other"})
-    for status in ("cancelled", "skipped", "failure"):
-        results["image"]["result"] = status
-        assert not shell(gate, RESULTS=json.dumps(results), **env)
-    del results["image"]
-    assert not shell(gate, RESULTS=json.dumps(results), **env)
+    for key in results:
+        for status in ("cancelled", "skipped", "failure"):
+            invalid = results | {key: {"result": status}}
+            assert not shell(gate, RESULTS=json.dumps(invalid), **env)
+        missing = results.copy()
+        del missing[key]
+        assert not shell(gate, RESULTS=json.dumps(missing), **env)
+
+
+def test_room_gate_and_report() -> None:
+    ci = (WORKFLOWS / "ci.yml").read_text()
+    room = ci.split("  room:\n")[1].split("  required:")[0]
+    assert "contents: read" in room and "secrets." not in room
+    assert "timeout-minutes: 12" in room and "retention-days: 5" in room
+    assert "path: ${{ runner.temp }}/room-failure.json" in room
+    assert "needs: [backend, frontend, visual, audit, image, room]" in ci
+    image = re.search(
+        r"image: (mcr.microsoft.com/playwright:\S+@sha256:[a-f0-9]{64})", ci
+    )
+    assert image and image[1] in (ROOT / "scripts/living-room").read_text()
+    safe = runpy.run_path(str(ROOT / "scripts/check-room-ci.py"))["safe_event"]
+    canary = "private-canary"
+    case = {"browser": "chromium", "status": "failed", "step": "claim", "line": 5}
+    assert safe(json.dumps(case | {"message": canary, "cookie": canary})) == case
+    for name in case:
+        assert safe(json.dumps(case | {name: canary})) is None
+    assert safe(canary) is None and safe("[]") is None
+    assert safe("private-canary × 2 · seed 27 · 1 steps · 1 events") is None
 
 
 @pytest.mark.parametrize(
@@ -179,3 +202,25 @@ def test_publish_verified_tags(tmp_path: Path, stable: bool) -> None:
     assert (work / "targets").read_text().splitlines() == [
         f"docker://ghcr.io/mravalanche/beepcorn:{tag}" for tag in tags
     ]
+
+
+def test_room_check_fails_without_evidence_and_scrubs_output(
+    tmp_path: Path,
+) -> None:
+    ci = runpy.run_path(str(ROOT / "scripts/check-room-ci.py"))
+    canary = "synthetic-session-no-export"
+    fake = tmp_path / "fixture"
+    fake.write_text(f"""#!/bin/bash
+echo '{canary}' >&2
+echo '{{"browser":"chromium","step":"claim","status":"failed","line":45,"raw":"{canary}"}}'
+exit "$1"
+""")
+    fake.chmod(0o700)
+    for code in ("0", "1"):
+        report = tmp_path / f"result-{code}.json"
+        with pytest.raises(SystemExit, match="failed"):
+            ci["run"]([str(fake), code], report)
+        assert canary not in report.read_text()
+        assert json.loads(report.read_text())["events"] == [
+            {"browser": "chromium", "step": "claim", "status": "failed", "line": 45}
+        ]

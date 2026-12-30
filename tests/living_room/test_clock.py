@@ -120,3 +120,14 @@ async def test_acceleration_pauses_without_leftover_ticker() -> None:
     await clock.set_speed(0)
     assert clock.now_ms >= 100 and clock.speed == 0
     await clock.close()
+
+
+@pytest.mark.parametrize("ms", [1, 1001, 2007, 4001, 604800000])
+async def test_milliseconds_survive_seconds_round_trip(ms: int) -> None:
+    clock = Clock()
+    task = clock.spawn(clock.sleep(ms / 1000), name="round-trip")
+    await clock.advance(ms - 1)
+    assert not task.done()
+    await clock.advance(1)
+    assert task.done()
+    await clock.close()

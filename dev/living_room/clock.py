@@ -30,7 +30,9 @@ class Timer:
 def _milliseconds(seconds: float) -> int:
     if not math.isfinite(seconds) or seconds < 0:
         raise ValueError("Invalid duration")
-    return math.ceil(seconds * 1000)
+    # Reversing ms / 1000 can overshoot an integer by one floating-point step.
+    nearest = round(seconds * 1000)
+    return nearest if nearest / 1000 == seconds else math.ceil(seconds * 1000)
 
 
 class Clock:

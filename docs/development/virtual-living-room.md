@@ -512,6 +512,8 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 **In progress** · 11 of 54 complete. Next **VLR-09**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
+VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
+
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
 | Foundation | 01–06 | 6 complete | Done |

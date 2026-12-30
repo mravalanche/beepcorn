@@ -325,6 +325,8 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-10** Added sessions.py and test_sessions.py. Four session tests passed within the 42-case run plus Pyright and Ruff. One active writer per server, profile and item. Only natural completion marks a watch. Pause, seek, restart and intervention invalidate prior end timers. Hardware semantics unverified.
 - **VLR-29** Reviewed room entry, masked exchange, theme, shell and stories. Updated Vite script, Tailwind scope, Storybook, style policy and ignores. F with build:room passed 78 tests and three builds. Room markers occur only in dist-room. Storybook size advisory persists. Live access and visual matrix remain pending.
 
+- **VLR-03 correction** Reproduced 2007 and 4001 ms scheduling one millisecond late. Fixed exact integer round trips in clock.py without shortening fractional waits. All ten clock tests passed with -W error.
+
 ## Next prompt
 
 Read PROGRESS.md, AGENTS.md and docs/development/virtual-living-room.md. Resume feat/virtual-living-room at VLR-09 and continue the approved goal. Check open PRs and origin/develop, preserve local changes, update both trackers, commit and push to this feature branch. Keep the implementation PR to develop in draft until verified. Never merge, publish or contact household services.

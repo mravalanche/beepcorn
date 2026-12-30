@@ -288,7 +288,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-12 · HA bus and services** (11). Add routed tag subscription, service acknowledgements, retry clock, stale-frame rejection and subscription recovery. P checks interleaving, wrong IDs, capped retries and no replay over two reconnects.
 - [x] **VLR-13 · Props and readers** (06). Implement occupancy, disabled or unreadable props, capabilities, holds, lift, repeat, substitution and disconnect. P checks multiple readers, changed ID without lift and no inferred blank or removal.
 - [x] **VLR-14 · Writer and phone** (13). Deliver thread-safe `ReaderPort`, sticker memory, readback scheduling and phone transfer. P drives `Pairing` through replacement, mismatch, removal, cancellation and obsolete versions without re-entrant writes.
-- [ ] **VLR-15 · TV and Shield** (12). Model independent actors, HA service effects and `AndroidTV` readiness. P verifies command order, cold and warm states, automatic wake, wrong input and unavailable observations against `prepare_tv`.
+- [x] **VLR-15 · TV and Shield** (12). Model independent actors, HA service effects and `AndroidTV` readiness. P verifies command order, cold and warm states, automatic wake, wrong input and unavailable observations against `prepare_tv`.
 - [ ] **VLR-16 · Player evidence** (05, 10). Implement `PlexPlayer`, request correlation and scoped card identity. P exercises `start_verified` with two cards for one item, wrong user/player, stale revision and unsupported single-item capability.
 - [ ] **VLR-17 · Destination adapter** (15, 16). Join `PlayerPort` snapshots, DB target lookup, progress, controls and conditional end action. P runs `play` with real saved cards, changed selections, delayed evidence and manual takeover. No policy code in adapters.
 
@@ -510,7 +510,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 15 of 54 complete. Next **VLR-15**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 16 of 54 complete. Next **VLR-16**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -518,7 +518,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
 | Foundation | 01–06 | 6 complete | Done |
-| External world | 07–17 | 07, 08, 09, 10, 11, 12, 13, 14 complete | 15, 16, 17 |
+| External world | 07–17 | 07, 08, 09, 10, 11, 12, 13, 14, 15 complete | 16, 17 |
 | Running app | 18–28 | Pending | 18 after 09 and 11 |
 | Interactive room | 29–35 | 29 complete | 30, 31, 32, 33, 34, 35 |
 | Scenarios | 36–40 | Pending | 36 |

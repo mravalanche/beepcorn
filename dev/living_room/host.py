@@ -216,6 +216,16 @@ class Room:
             for tv in self.televisions.values():
                 tv.bus = self.bus
 
+    async def reconnect_ha(self) -> None:
+        app = self.app
+        if not app or self.bus.ready:
+            return
+        async with self._wiring:
+            if self.app is not app or self.bus.ready:
+                return
+            await self._detach()
+        await self.reconcile(app)
+
     async def reconcile(self, app: FastAPI) -> None:
         async with self._wiring:
             if self.app is not app:

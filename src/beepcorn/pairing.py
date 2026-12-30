@@ -190,6 +190,14 @@ class Pairing:
             self._sessions[state.id] = lease
             return state.model_copy()
 
+    def current(self, reader_id: UUID) -> Session | None:
+        """A detached view of the active lease for a trusted reader."""
+        with self._lock:
+            for lease in self._active():
+                if lease.session.reader_id == reader_id:
+                    return lease.session.model_copy()
+        return None
+
     def status(self, key: UUID) -> Session:
         with self._lock:
             lease = self._get(key)

@@ -136,6 +136,7 @@ class HABus:
         self._lost = asyncio.Event()
         self._stopped = asyncio.Event()
         self._first = asyncio.Event()
+        self._wake_first: Callable[[], None] | None = None
         self._closing = False
         self._sessions = 0
         self._wake: Callable[[], None] | None = None
@@ -193,7 +194,10 @@ class HABus:
         self.peer.bus = self
         task = self.peer.world.clock.spawn(self._run(), name="ha-bus")
         try:
-            async with asyncio.timeout(5):
+            # The worker owns socket watchdogs. Its virtual faults can park
+            # indefinitely while the clock is paused by a scene operator.
+            async with self.peer.world.clock.park("ha-subscribing") as wake:
+                self._wake_first = wake
                 await self._first.wait()
             yield
         finally:
@@ -206,6 +210,12 @@ class HABus:
                 pass
             finally:
                 self.peer.bus = None
+
+    def _attempted(self) -> None:
+        if self._wake_first:
+            self._wake_first()
+            self._wake_first = None
+        self._first.set()
 
     async def _run(self) -> None:
         attempts = 0
@@ -238,10 +248,10 @@ class HABus:
                 delay = min(0.5 * 2**attempts, 8)
                 attempts += 1
                 clock = self.peer.world.clock
-                self._first.set()
+                self._attempted()
                 await clock.sleep(clock.retry.uniform(delay / 2, delay))
         finally:
-            self._first.set()
+            self._attempted()
             self._stopped.set()
 
     async def _session(self) -> None:
@@ -255,8 +265,9 @@ class HABus:
         ):
             async with asyncio.timeout(5):
                 await client._authenticate(socket)
-                if (await self.peer.world.faults.apply("ha", "subscribe", ALL)).blocked:
-                    raise ConnectionError("HA subscription unavailable")
+            if (await self.peer.world.faults.apply("ha", "subscribe", ALL)).blocked:
+                raise ConnectionError("HA subscription unavailable")
+            async with asyncio.timeout(5):
                 await socket.send(
                     json.dumps(
                         {
@@ -275,24 +286,24 @@ class HABus:
                 ):
                     raise HomeAssistantError("Unable to subscribe")
                 snapshot = await anext(stream)
-                fault = await self.peer.world.faults.apply("ha", "snapshot", ALL)
-                if (
-                    fault.blocked
-                    or not isinstance(snapshot, StateSnapshot)
-                    or self.peer.epoch != epoch
-                ):
-                    raise ConnectionError("Lost HA snapshot")
-                self._epoch = epoch
-                self._socket = socket
-                self._states.update(snapshot.states)
-                self._seen = self._sent.copy()
-                if snapshot.states != self.peer.states:
-                    raise ConnectionError("Stale HA snapshot")
-                self._sessions += 1
-                self._ready.set()
-                if self.on_state:
-                    self.on_state(snapshot)
-                self._first.set()
+            fault = await self.peer.world.faults.apply("ha", "snapshot", ALL)
+            if (
+                fault.blocked
+                or not isinstance(snapshot, StateSnapshot)
+                or self.peer.epoch != epoch
+            ):
+                raise ConnectionError("Lost HA snapshot")
+            self._epoch = epoch
+            self._socket = socket
+            self._states.update(snapshot.states)
+            self._seen = self._sent.copy()
+            if snapshot.states != self.peer.states:
+                raise ConnectionError("Stale HA snapshot")
+            self._sessions += 1
+            self._ready.set()
+            if self.on_state:
+                self.on_state(snapshot)
+            self._attempted()
             consumers = [
                 asyncio.create_task(self._frames(socket)),
                 asyncio.create_task(self._changes(stream)),

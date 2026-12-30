@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "shared-tv",
+  "fixture": "family@1",
+  "seed": 27,
+  "steps": [
+    {"at_ms": 0, "op": "fault", "target": "shield", "on": "wake_player", "effect": "barrier", "barrier": "asleep"},
+    {"at_ms": 0, "op": "group", "actions": [{"barrier": "desk", "action": {"op": "present", "reader": "desk", "card": "film"}}, {"barrier": "hall", "action": {"op": "present", "reader": "hall", "card": "series"}}], "release": ["desk", "hall"]},
+    {"at_ms": 0, "op": "expect", "metric": "lounge.start_attempts", "equals": 0},
+    {"at_ms": 1000, "op": "release", "barrier": "asleep"},
+    {"at_ms": 1000, "op": "expect", "metric": "lounge.verified_profile", "equals": "alex"},
+    {"at_ms": 1000, "op": "expect", "metric": "lounge.item", "equals": "film"},
+    {"at_ms": 1000, "op": "expect", "metric": "lounge.starts", "equals": 1},
+    {"at_ms": 1000, "op": "count", "target": "hall", "action": "scan", "outcome": "confirm", "equals": 1, "source": "app"},
+    {"at_ms": 1000, "op": "expect", "metric": "hall.success_cues", "equals": 0},
+    {"at_ms": 1500, "op": "rescan", "reader": "hall"},
+    {"at_ms": 1500, "op": "expect", "metric": "lounge.verified_profile", "equals": "sam"},
+    {"at_ms": 1500, "op": "expect", "metric": "lounge.item", "equals": "series-1-1"},
+    {"at_ms": 1500, "op": "expect", "metric": "lounge.position_ms", "equals": 105000},
+    {"at_ms": 1500, "op": "expect", "metric": "lounge.starts", "equals": 2},
+    {"at_ms": 1500, "op": "count", "target": "shield", "action": "wake_player", "outcome": "attempt", "equals": 1}
+  ]
+}

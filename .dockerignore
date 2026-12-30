@@ -47,6 +47,8 @@ dev/**
 !dev/living_room/Caddyfile
 !dev/living_room/Dockerfile
 !dev/living_room/scenario-v1.schema.json
+!dev/living_room/presets/
+!dev/living_room/presets/*.json
 !src/
 !src/**
 !tests/

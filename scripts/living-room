@@ -72,6 +72,10 @@ down() {
             engine volume rm "$name" >/dev/null
         fi
     done
+    remove_images
+    rm -f -- "$state/root.crt" "$state/project"
+}
+remove_images() {
     for name in "$project:app" "$project-room" "$project-gateway"; do
         if engine image inspect "$name" >/dev/null 2>&1; then
             [[ $(engine image inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$name") == "$project" ]] ||
@@ -79,14 +83,35 @@ down() {
             engine image rm "$name" >/dev/null
         fi
     done
-    rm -f -- "$state/root.crt" "$state/project"
+}
+build_room() {
+    engine build --label "io.beepcorn.room=$project" -t "$project:app" "$root"
+    compose build "$@"
 }
 up() {
-    engine build --label "io.beepcorn.room=$project" -t "$project:app" "$root"
-    compose build
+    build_room
     compose up -d --wait --wait-timeout 60 --no-build
     status
 }
+
+headless() (
+    project="beepcornvlr$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+    check_owner
+    # shellcheck disable=SC2329 # EXIT trap
+    remove_runner() {
+        remove_images
+    }
+    trap remove_runner EXIT
+    build_room room
+    engine run --rm --network none --read-only --tmpfs /tmp:size=256m,mode=1777 \
+        --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 \
+        "$project-room" python -m dev.living_room.runner "$@"
+)
+if [[ ${1:-} == run ]]; then
+    shift
+    headless "$@"
+    exit
+fi
 
 browser() (
     local browser=$1 match=$2

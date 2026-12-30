@@ -354,6 +354,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-24** Implemented control.py and typed client, projection and schema. 68 focused cases including cursor gaps, deduplication, stale generations and advancing while a scan waits passed. Four Vitest client cases and room tsc passed with generated contract. Corrected adapter typing and test initialisation, scoped Pyright clean except separate draft persistence.
 - **VLR-26** Integrated application-only restart and owned clean/family reset in host.py. Verified held cards, preserved physical playback without authority, fresh aliases, rotated room access, reset clock and a foreign sentinel file in the control tests above. Persistence and process recovery follow in 27.
 - **VLR-25** Added optional pipeline observations, evidence.py and Activity joins by row and request. 75 focused tests passed with -W error and Pyright including simultaneous reader chains, late failure with a playing device, broken observers and parent continuation. Timeline consumes only structured outcomes and aliases.
+- **VLR-38** Reviewed interpreter, metrics, trace diff, runner, tests and 13 JSON inputs. scripts/living-room run --all --repeat 2 passed in a networkless disposable image. Repeated step and run tests after correlation passed in the 75-case suite including assertion failures. Preset recording gate remains 39–40.
 
 ## Next prompt
 

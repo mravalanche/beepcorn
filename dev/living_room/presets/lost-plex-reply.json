@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "lost-plex-reply",
+  "fixture": "family@1",
+  "seed": 27,
+  "steps": [
+    {"at_ms": 0, "op": "fault", "target": "lounge", "on": "start", "phase": "after", "effect": "drop"},
+    {"at_ms": 0, "op": "present", "reader": "desk", "card": "series"},
+    {"at_ms": 0, "op": "expect", "metric": "lounge.item", "equals": "series-1-3"},
+    {"at_ms": 14999, "op": "forbid", "target": "desk", "action": "scan", "outcome": "timeout"},
+    {"at_ms": 15000, "op": "count", "target": "desk", "action": "scan", "source": "app", "outcome": "timeout", "equals": 1},
+    {"at_ms": 15000, "op": "expect", "metric": "lounge.owned", "equals": false},
+    {"at_ms": 15000, "op": "expect", "metric": "lounge.verified_profile", "equals": null},
+    {"at_ms": 15000, "op": "report", "reader": "desk"},
+    {"at_ms": 50001, "op": "expect", "metric": "alex.series-1-3.position_ms", "equals": 380001},
+    {"at_ms": 50001, "op": "expect", "metric": "lounge.starts", "equals": 1},
+    {"at_ms": 50001, "op": "expect", "metric": "lounge.start_attempts", "equals": 1},
+    {"at_ms": 50001, "op": "forbid", "target": "desk", "action": "scan", "outcome": "success"},
+    {"at_ms": 900000, "op": "expect", "metric": "lounge.status", "equals": "idle"},
+    {"at_ms": 900000, "op": "forbid", "target": "lounge", "action": "start", "since_ms": 1},
+    {"at_ms": 900000, "op": "forbid", "target": "lounge", "action": "off"}
+  ]
+}

@@ -318,6 +318,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-03** Added clock.py and test_clock.py. Five scheduler tests passed with pytest -W error, targeted Ruff and Pyright passed. Checked chunking, FIFO ties, cancellation, nested timeout, barriers, loop bounds, random streams and speed. Draft [#4](https://github.com/mravalanche/beepcorn/pull/4) opened at `83fb60b`, hosted checks pending. Work must park explicitly while waiting for world events.
 - **VLR-04** Added Timing and injected domain clocks into app, Pipeline, Pairing, dispatcher and PIN attempts. Passed choice through both grants and sleep through finish. Preserved empty pairing maps here for 21. 50 targeted timing, pairing, Plex settings and playback API tests passed with -W error, including 5 s, 300 s and 24 h boundaries. Ruff flagged a default constructor, corrected with an immutable singleton. Pyright clean before final PIN test.
 - **VLR-05** Threaded timeout scopes through playback, TV, Plex, observations, end actions and feedback. Added test_deadlines.py. P passed with 325 tests including the parallel library slice, Ruff after fixing import spacing, Pyright and 65 wheel entries. See ledger for boundaries. No live drivers.
+- **VLR-07** Reviewed and integrated library.py and test_library.py with atlas provenance, profile histories, missing episodes and lazy paging. Nine tests passed within P above. Approved Pyright resolved the sandbox import discovery errors. VLR-08 waits for 06.
 
 ## Next prompt
 

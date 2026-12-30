@@ -280,7 +280,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 
 ### External world
 
-- [ ] **VLR-07 · Fictional library** (02). Deliver versioned clean and family inventory, generated posters, provenance and size variants. P validates stable IDs, cross-season ordering, duplicate names, art changes, gaps and profile differences.
+- [x] **VLR-07 · Fictional library** (02). Deliver versioned clean and family inventory, generated posters, provenance and size variants. P validates stable IDs, cross-season ordering, duplicate names, art changes, gaps and profile differences.
 - [ ] **VLR-08 · Plex setup transport** (06, 07). Implement the allowlisted account, PIN, identity and library subset from `PlexFixture`. P drives `plex_settings` discovery and save, denied and expired PINs and wrong origins with zero external sends.
 - [ ] **VLR-09 · Catalogue and artwork** (08). Add page and image responses, inventory mutations, transport delays and controllable `CatalogueRefresher.maintain` ticks. P verifies manual/scheduled exclusion, atomic offline snapshots, malformed pages and frozen reprints.
 - [ ] **VLR-10 · Sessions and history** (06, 07). Implement Plex progress, start, controls, seek, stop and natural completion as world events. P proves independent users, unrelated clients, no history reset and exactly one natural end across accelerated pause/resume.
@@ -510,12 +510,12 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 5 of 54 complete. Next **VLR-06**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 6 of 54 complete. Next **VLR-06**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
 | Foundation | 01–06 | 5 complete | 06 |
-| External world | 07–17 | Pending | 07 after 02 |
+| External world | 07–17 | 07 complete | 08, 10, 11, 13 after 06 |
 | Running app | 18–28 | Pending | 18 after 09 and 11 |
 | Interactive room | 29–35 | Pending | 29 after 06 |
 | Scenarios | 36–40 | Pending | 36 after 06 |

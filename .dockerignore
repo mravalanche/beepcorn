@@ -45,6 +45,7 @@ dev/**
 !dev/living_room/*.py
 !dev/living_room/compose.yaml
 !dev/living_room/Caddyfile
+!dev/living_room/LocalProxy.caddyfile
 !dev/living_room/Dockerfile
 !dev/living_room/scenario-v1.schema.json
 !dev/living_room/presets/

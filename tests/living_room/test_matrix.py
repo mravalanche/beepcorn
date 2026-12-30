@@ -91,10 +91,27 @@ def expect(at: int, metric: str, value: object) -> dict:
         "player",
     ],
 )
+@pytest.mark.parametrize("extra_grant", [False, True], ids=["default", "two-and-off"])
 async def test_r1_start_evidence(
-    tmp_path: Path, injection: dict, accepted: bool, verified: bool
+    tmp_path: Path, injection: dict, accepted: bool, verified: bool, extra_grant: bool
 ) -> None:
+    # Only fresh evidence can earn the second episode or the final power-off.
+    continuation = extra_grant and verified
+    configuration = (
+        [
+            {
+                "op": "defaults",
+                "preferences": {
+                    "policy": {"episode_limit": 2},
+                    "end": {"action": "off", "delay_seconds": 10},
+                },
+            }
+        ]
+        if extra_grant
+        else []
+    )
     script = scenario(
+        *configuration,
         {"op": "fault", "target": "lounge", "on": "start", "phase": "observation"}
         | injection,
         {"op": "present", "reader": "desk", "card": "series"},
@@ -109,14 +126,19 @@ async def test_r1_start_evidence(
         expect(50001, "alex.series-1-3.position_ms", 380001 if accepted else 330000),
         expect(50001, "sam.series-1-3.position_ms", 0),
         expect(50001, "account.series-1-3.position_ms", 0),
-        expect(900000, "lounge.status", "idle"),
-        expect(900000, "lounge.start_attempts", 1),
-        expect(900000, "lounge.starts", int(accepted)),
+        expect(900000, "lounge.status", "playing" if continuation else "idle"),
+        expect(900000, "lounge.start_attempts", 1 + int(continuation)),
+        expect(900000, "lounge.starts", int(accepted) + int(continuation)),
         {"at_ms": 900000, "op": "forbid", "action": "off", "target": "lounge"},
+        expect(2100000, "lounge.status", "idle"),
+        expect(2100000, "lounge.starts", int(accepted) + int(continuation)),
+        expect(2100000, "lounge.start_attempts", 1 + int(continuation)),
+        expect(2100000, "alex.series-2-1.watched", continuation),
+        expect(2100000, "lounge.power", not continuation),
     )
     async with running(tmp_path, script) as runner:
         room = runner.room
-        while runner.index < 9:
+        while runner.index < 9 + len(configuration):
             await runner.step()
         scene = project(room).rooms[0]
         if accepted:
@@ -149,7 +171,12 @@ async def test_r1_start_evidence(
             assert terminals[0].outcome == "mismatch"
         assert sum(
             e.action == "start" and e.outcome == "accepted" for e in recorded.events
-        ) == int(accepted)
+        ) == int(accepted) + int(continuation)
+        assert [
+            (e.at_ms, e.outcome)
+            for e in recorded.events
+            if e.source == "tv" and e.action == "off"
+        ] == ([(2080000, "attempt"), (2080000, "applied")] if continuation else [])
 
 
 @pytest.mark.parametrize(
@@ -521,3 +548,84 @@ async def test_r3_only_explicit_tv_wake_qualifies_for_off(
                 and e.action == command
                 and e.outcome in ("attempt", "applied")
             ] == ([] if automatic else ["attempt", "applied"])
+
+
+@pytest.mark.parametrize("delay", [49999, 50000, 50001])
+async def test_r1_outer_play_deadline_includes_progress(
+    tmp_path: Path, delay: int
+) -> None:
+    async with home(tmp_path) as (house, _):
+        room = house.room
+        clock = room.world.clock
+        fault(room, "lounge", "progress", "delay", ms=delay)
+        start = clock.now_ms
+        await room.ingress.present("desk", "series")
+        await clock.advance(49998)
+        assert not starts(room)
+        assert not any(e.source == "app" and e.action == "scan" for e in trace(room))
+        await clock.advance(1)
+        success = delay < 50000
+        assert project(room).rooms[0].verified == success
+        await clock.advance(2)
+        assert [
+            (e.at_ms - start, e.outcome)
+            for e in trace(room)
+            if e.source == "app" and e.action == "scan"
+        ] == ([(49999, "success")] if success else [(50000, "timeout")])
+        await room.ingress.report("desk")
+        await clock.advance(900000)
+        room.world.faults.verify()
+        assert starts(room) == (["attempt", "accepted"] if success else [])
+        assert effects(room) == int(success)
+        assert room.sessions.progress("701", "50")[1].watched == success
+        assert [
+            e.action
+            for e in trace(room)
+            if e.source in ("shield", "tv") and e.outcome == "attempt"
+        ] == (_PREPARE if success else [])
+
+
+@pytest.mark.parametrize("delay", [4999, 5000, 5001])
+async def test_r3_end_command_deadline_after_service_ack(
+    tmp_path: Path, delay: int
+) -> None:
+    async with home(tmp_path) as (house, _):
+        room = house.room
+        clock = room.world.clock
+        tv = room.televisions["lounge"]
+        tv.delay_ms["off"] = delay
+        await house.execute(
+            s.Defaults(
+                at_ms=0,
+                op="defaults",
+                preferences=s.RecordedPreferences.model_validate(
+                    {"end": {"action": "off"}}
+                ),
+            )
+        )
+        await room.ingress.present("desk", "series")
+        await clock.advance(870000)
+        admitted = clock.now_ms
+        assert not room.sessions.current("lounge")
+        assert any(
+            service.command == "off" and accepted
+            for _, service, accepted in room.bus.calls
+        )
+        await clock.advance(4998)
+        assert tv.tv.power
+        await clock.advance(1)
+        success = delay < 5000
+        assert tv.tv.power != success
+        await clock.advance(50002)
+        assert tv.tv.power != success
+        assert [
+            (e.at_ms - admitted, e.outcome)
+            for e in trace(room)
+            if e.source == "tv" and e.action == "off"
+        ] == [(0, "attempt")] + ([(4999, "applied")] if success else [])
+        assert [
+            e.at_ms - admitted
+            for e in trace(room)
+            if e.source == "app" and e.action == "end" and e.outcome == "failed"
+        ] == ([] if success else [5000])
+        assert not project(room).rooms[0].pending and effects(room) == 1

@@ -59,3 +59,31 @@ async def test_normal_app_has_no_room(
             assert not any(path.startswith("/room") for path in schema["paths"])
             for route in ("/room", "/room/", "/room/api/v1/snapshot"):
                 assert (await client.get(route)).status_code == 404
+
+
+def test_production_compose_and_source_do_not_select_dev_code() -> None:
+    compose = Path("compose.yaml").read_text()
+    assert "living_room" not in compose and "ROOM_" not in compose
+    for source in Path("frontend/src").rglob("*"):
+        if source.suffix in (".tsx", ".ts", ".css") and ".test." not in source.name:
+            assert "/room/" not in source.read_text(), source
+
+
+def test_distribution_gate_rejects_dynamic_chunks_and_wheel_leaks(
+    tmp_path: Path,
+) -> None:
+    import runpy
+    import zipfile
+
+    check = runpy.run_path("scripts/check-production.py")
+    (tmp_path / "index.html").write_text("Household")
+    chunk = tmp_path / "lazy.js"
+    chunk.write_text("fetch('/room/api/v1/snapshot')")
+    with pytest.raises(ValueError, match="lazy.js"):
+        check["frontend"](tmp_path)
+    wheel = tmp_path / "beepcorn-0.1.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as package:
+        package.writestr("beepcorn/app.py", "")
+        package.writestr("dev/living_room/__init__.py", "")
+    with pytest.raises(ValueError, match="wheel entry"):
+        check["wheel"](wheel)

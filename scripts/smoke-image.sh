@@ -7,7 +7,7 @@ if [[ $# -ne 1 ]]; then
   exit 2
 fi
 
-container=$(docker create --pull never --network none -- "$1")
+container=$(docker create --pull never --network none -e BEEPCORN_LIVING_ROOM=1 -e ROOM_FIXTURE=family -- "$1")
 
 cleanup() {
   local status=$?
@@ -26,11 +26,19 @@ import os
 import re
 import tarfile
 import time
-from pathlib import PurePosixPath
+from importlib.util import find_spec
+from pathlib import Path, PurePosixPath
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, build_opener
 
 assert os.getuid() != 0, "The container runs as root"
+assert find_spec("dev") is None and find_spec("living_room") is None
+assert not Path("/app/dashboard").exists()
+for asset in Path("/app/web").rglob("*"):
+    if asset.is_file():
+        data = asset.read_bytes()
+        for marker in (b"/room/api/", b"Virtual Living Room", b"room-ha-token", b"room-catalogue"):
+            assert marker not in data, asset
 client = build_opener(ProxyHandler({}))
 base_url = "http://127.0.0.1:8000"
 deadline = time.monotonic() + 30
@@ -60,6 +68,7 @@ for route in ("/pair", "/print", "/settings", "/cards/1/design"):
 
 with client.open(base_url + "/openapi.json") as response:
     paths = json.load(response)["paths"]
+    assert not any(path.startswith("/room") for path in paths)
     assert "post" in paths["/api/v1/play"]
     assert {"get", "put"} <= paths["/api/v1/settings/playback"].keys()
 try:
@@ -68,6 +77,14 @@ except HTTPError as error:
     assert error.code == 403
 else:
     raise AssertionError("Unclaimed playback preferences were exposed")
+
+for route in ("/room", "/room/", "/room/api/v1/health", "/room/api/v1/snapshot", "/room/api/v1/access"):
+    try:
+        client.open(base_url + route)
+    except HTTPError as error:
+        assert error.code == 404
+    else:
+        raise AssertionError("Development route exposed")
 
 from beepcorn.cards import DesignSpec
 from beepcorn.pdf_render import PrintableCard, render_pdf
@@ -97,6 +114,9 @@ with tarfile.open(fileobj=source, mode="r:gz") as archive:
         "frontend/package-lock.json", "frontend/src/main.tsx",
         "src/beepcorn/app.py", "src/beepcorn/migrations/env.py",
         "scripts/prepare-print-fonts.py", "frontend/src/ui/brand-mark.svg",
+        "dev/living_room/host.py", "dev/living_room/presets/slow-wake.json",
+        "dev/living_room/Caddyfile", "frontend/room/Dashboard.tsx",
+        "frontend/room/e2e/trust.py", "scripts/living-room",
         "scripts/smoke-browser.sh", "scripts/smoke-browser.mjs",
         "src/beepcorn/fonts/LICENSE-dm-sans.txt", "src/beepcorn/fonts/LICENSE-fredoka.txt",
     }
@@ -107,6 +127,7 @@ with tarfile.open(fileobj=source, mode="r:gz") as archive:
         assert not {".git", ".venv", ".uv-cache", "node_modules"}.intersection(path.parts), path
         assert path.parts[:2] not in {
             ("frontend", "dist"),
+            ("frontend", "dist-room"),
             ("frontend", "storybook-static"),
             ("frontend", "playwright-report"),
             ("frontend", "test-results"),

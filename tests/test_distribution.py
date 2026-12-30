@@ -30,6 +30,8 @@ async def test_package_serves_app_and_source_before_setup(
     monkeypatch.setenv("BEEPCORN_WEB_DIR", str(web))
     monkeypatch.setenv("BEEPCORN_SOURCE_ARCHIVE", str(archive))
     monkeypatch.setenv("BEEPCORN_LICENSE_FILE", str(license_file))
+    monkeypatch.setenv("ROOM_FIXTURE", "family")
+    monkeypatch.setenv("BEEPCORN_LIVING_ROOM", "1")
     app = create_app(tmp_path / "data")
 
     async with (
@@ -50,6 +52,9 @@ async def test_package_serves_app_and_source_before_setup(
             result = await client.get(route)
             assert result.status_code == 200
             assert result.text == "<title>Fixture app</title>"
+        for route in ("/room", "/room/", "/room/api/v1/health", "/room/api/v1/events"):
+            assert (await client.get(route)).status_code == 404
+        assert (await client.post("/room/api/v1/access", json={})).status_code == 404
         assert (await client.get("/assets/app.js")).text == "export {};"
         assert (await client.get("/notices/Font.txt")).text == "Fixture notice"
         assert (await client.get("/license")).text == "Fixture licence"

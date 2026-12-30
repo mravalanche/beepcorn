@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Publish device ports as one immutable snapshot after committed configuration changes."""
 
+import asyncio
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -11,6 +12,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from beepcorn.playback_settings import Preferences
 from beepcorn.plex_settings import StoredPlexSettings, read_stored_settings
 from beepcorn.readers import DestinationView, ReaderView, destinations, readers
 from beepcorn.settings import Settings, read_settings
@@ -62,6 +64,7 @@ class _Route:
     revision: int
     libraries: tuple[str, ...]
     readers: frozenset[_Reader]
+    preferences: Preferences
     epoch: int
 
 
@@ -134,6 +137,7 @@ class Registry:
         self.bus = bus
         self.televisions = televisions
         self.clients = clients
+        self._retiring: set[asyncio.Task[None]] = set()
         self._snapshot = _Snapshot(
             None, _EMPTY, MappingProxyType({}), MappingProxyType({})
         )
@@ -210,6 +214,7 @@ class Registry:
                             saved.revision,
                             tuple(saved.selection.library_ids),
                             allowed,
+                            app.state.playback.preferences,
                             epoch,
                         )
                 return _Config(
@@ -311,8 +316,9 @@ class Registry:
         previous, self._snapshot = self._snapshot, current
         for device, writer in previous.writers.items():
             if current.writers.get(device) is not writer:
-                writer.retired = True
-                writer.pairing.disconnect(device)
+                for task in writer.retire():
+                    self._retiring.add(task)
+                    task.add_done_callback(self._retiring.discard)
         for key, destination in previous.players.items():
             if current.players.get(key) is not destination:
                 destination.player.invalidate()
@@ -335,3 +341,7 @@ class Registry:
         self._publish(
             _Snapshot(None, _EMPTY, MappingProxyType({}), MappingProxyType({}))
         )
+
+    async def drain(self) -> None:
+        """Join writers retired by synchronous state callbacks before app teardown."""
+        await asyncio.gather(*self._retiring, return_exceptions=True)

@@ -55,6 +55,7 @@ class Writer:
         self.available = available
         self._loop = asyncio.get_running_loop()
         self._space = BoundedSemaphore(capacity)
+        self._tasks: set[asyncio.Task[None]] = set()
         self.retired = False
         self.write_ms = 500
         self.readback_ms = 500
@@ -106,7 +107,21 @@ class Writer:
             self.retired = True
             self._loop.call_soon(self.pairing.disconnect, self.device)
             return
-        task.add_done_callback(lambda _: self._space.release())
+        self._tasks.add(task)
+        task.add_done_callback(self._done)
+
+    def _done(self, task: asyncio.Task[None]) -> None:
+        self._tasks.discard(task)
+        self._space.release()
+
+    def retire(self) -> tuple[asyncio.Task[None], ...]:
+        """Stop admission and release waits even if virtual time is paused."""
+        self.retired = True
+        self.pairing.disconnect(self.device)
+        pending = tuple(self._tasks)
+        for task in pending:
+            task.cancel()
+        return pending
 
     def _current(self, command: Write) -> bool:
         slot = self.readers.slots[self.device]

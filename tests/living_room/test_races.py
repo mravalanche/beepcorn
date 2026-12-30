@@ -325,7 +325,7 @@ async def test_r5_one_grant_per_verified_completion(tmp_path: Path, event: str) 
 
 
 @pytest.mark.parametrize("action", ["off", "home"])
-@pytest.mark.parametrize("intervention", ["play", "input"])
+@pytest.mark.parametrize("intervention", ["play", "input", "defaults"])
 async def test_r5_intervention_after_end_command_admission(
     tmp_path: Path, action: Literal["off", "home"], intervention: str
 ) -> None:
@@ -342,6 +342,8 @@ async def test_r5_intervention_after_end_command_admission(
         assert any(e.action == action and e.outcome == "attempt" for e in trace(room))
         if intervention == "play":
             room.lifecycle.manual_start("lounge", "702", "42", "42")
+        elif intervention == "defaults":
+            await defaults(house)
         else:
             await tv.manual("input", "HDMI 2")
         await clock.advance(10001)
@@ -356,7 +358,7 @@ async def test_r5_intervention_after_end_command_admission(
                 and stream.profile_id == "702"
                 and stream.position(clock.now_ms) == 10001
             )
-        else:
+        elif intervention == "input":
             assert project(room).rooms[0].input == "HDMI 2"
 
 
@@ -539,3 +541,29 @@ async def test_r6_seeded_evening_invariants(tmp_path: Path, seed: int) -> None:
                 scene = project(room).rooms[0]
                 assert scene.verified == owned and not scene.pending, order
                 assert clock.task_names == ("catalogue", "ha-bus"), order
+
+
+@pytest.mark.parametrize("phase", ["write", "readback"])
+async def test_r6_restart_joins_parked_writer(tmp_path: Path, phase: str) -> None:
+    async with home(tmp_path) as (house, _):
+        room = house.room
+        clock = room.world.clock
+        saved = bound(room)
+        fault(room, "desk", phase, "barrier", barrier="held")
+        await house.execute(
+            s.Pair(at_ms=0, op="pair", reader="desk", method="writer", cards=("film",))
+        )
+        await room.ingress.present("desk", "spare")
+        await clock.advance(1000)
+        assert "write-desk" in clock.task_names and "fault-held" in clock.parked
+        before = room.readers.props["spare"]
+        assert bool(before.content) == (phase == "readback")
+        await room.restart_app()
+        # No clock tick or explicit release should be required to retire a writer.
+        assert clock.task_names == ("catalogue", "ha-bus")
+        assert "fault-held" not in clock.parked
+        room.world.faults.verify()
+        await room.ingress.report("desk")
+        await clock.advance(300001)
+        assert room.readers.props["spare"] == before
+        assert bound(room) == saved and not starts(room)

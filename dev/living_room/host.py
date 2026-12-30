@@ -225,6 +225,7 @@ class Room:
     async def _detach(self) -> None:
         await self.ingress.close()
         self.registry.close()
+        await self.registry.drain()
         if self._listening:
             self._listening = False
             await self._connections.aclose()

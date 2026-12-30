@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 import random
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterator, Mapping
+from contextlib import contextmanager, suppress
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
@@ -65,6 +66,12 @@ Cue = Literal["read", "success", "confirm", "unknown_tag", "failure"]
 Feedback = Callable[[str, Cue], Awaitable[None]]
 
 
+class PlaybackObserver(Protocol):
+    def begin(self, reader_id: UUID, continuation: bool) -> Callable[[], None]: ...
+    def committed(self, request_id: UUID, entry: int) -> None: ...
+    def suppressed(self, device: str) -> None: ...
+
+
 class Pipeline:
     def __init__(
         self,
@@ -74,6 +81,7 @@ class Pipeline:
         feedback: Feedback | None,
         *,
         timing: Timing = REAL_TIME,
+        observer: PlaybackObserver | None = None,
         disabled_feedback: Callable[[str, Cue], None] | None = None,
         reader_allowed: Callable[[str, str], bool] | None = None,
         choose: Callable[[tuple[str, ...]], str] = random.choice,
@@ -82,6 +90,7 @@ class Pipeline:
         self.pairing = pairing
         self.ports = ports
         self.feedback = feedback
+        self.observer = observer
         self.disabled_feedback = disabled_feedback
         self.reader_allowed = reader_allowed
         self.timing = timing
@@ -135,9 +144,33 @@ class Pipeline:
                 ),
             )
 
+    @contextmanager
+    def _observe(
+        self, reader_id: UUID, *, continuation: bool = False
+    ) -> Iterator[None]:
+        # Observability is best effort. Never suppress an error from playback.
+        finish = None
+        if self.observer:
+            with suppress(Exception):
+                finish = self.observer.begin(reader_id, continuation)
+        try:
+            yield
+        finally:
+            if finish:
+                with suppress(Exception):
+                    finish()
+
+    def _committed(self, request_id: UUID, entry: int) -> None:
+        if self.observer:
+            with suppress(Exception):
+                self.observer.committed(request_id, entry)
+
     async def scan(self, payload: object) -> Outcome:
         event = parse_tag_event(payload)
         if not self.pairing.present(event.device_id, event.tag_id):
+            if self.observer:
+                with suppress(Exception):
+                    self.observer.suppressed(event.device_id)
             return Outcome(outcome="ignored")
         with self.engine.connect() as db:
             reader = db.scalar(
@@ -151,6 +184,19 @@ class Pipeline:
         return await self.route(UUID(reader), card_id, tag=event.tag_id)
 
     async def route(
+        self,
+        reader_id: UUID,
+        card_id: int | None,
+        *,
+        tag: str | None = None,
+        confirmation: UUID | None = None,
+    ) -> Outcome:
+        with self._observe(reader_id):
+            return await self._route(
+                reader_id, card_id, tag=tag, confirmation=confirmation
+            )
+
+    async def _route(
         self,
         reader_id: UUID,
         card_id: int | None,
@@ -205,7 +251,7 @@ class Pipeline:
             details: ActivityDetails | None = None,
         ):
             with self.engine.begin() as db:
-                record_activity(
+                entry = record_activity(
                     db,
                     ActivityEvent(
                         kind=kind,
@@ -217,6 +263,7 @@ class Pipeline:
                         details=details or ActivityDetails(),
                     ),
                 )
+            self._committed(request_id, entry)
 
         async def cue(value: Cue):
             if tag and not self.preferences.feedback and self.disabled_feedback:
@@ -361,11 +408,15 @@ class Pipeline:
             return
 
         async def advance(intent: PlaybackIntent, after_key: str):
+            with self._observe(UUID(intent.reader_id), continuation=True):
+                return await continue_series(intent, after_key)
+
+        async def continue_series(intent: PlaybackIntent, after_key: str):
             request_id = uuid4()
 
             def record(kind: ActivityKind, outcome: ActivityOutcome):
                 with self.engine.begin() as db:
-                    record_activity(
+                    entry = record_activity(
                         db,
                         ActivityEvent(
                             kind=kind,
@@ -376,6 +427,7 @@ class Pipeline:
                             request_id=request_id,
                         ),
                     )
+                self._committed(request_id, entry)
 
             record("playback_request", "pending")
             try:

@@ -28,6 +28,7 @@ from beepcorn.timing import Timing
 from dev.living_room import RoomConfig, control
 from dev.living_room.access import LOCAL_ORIGIN, Access, body_limit, install
 from dev.living_room.clock import Clock, DestinationLock
+from dev.living_room.evidence import Evidence
 from dev.living_room.ha_bus import HABus, Service
 from dev.living_room.ha_peer import HA_TOKEN, HA_URL, ROOMS, HAPeer
 from dev.living_room.household import Household
@@ -275,6 +276,7 @@ class Room:
                 pairing_ports=self.registry.writers,
                 playback_ports=self.registry.players,
                 reader_allowed=self.registry.permits,
+                observer=Evidence(self),
                 feedback=self.ingress.feedback,
                 disabled_feedback=self.ingress.disabled,
                 timing=Timing(

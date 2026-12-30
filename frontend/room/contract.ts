@@ -147,7 +147,8 @@ export const sample = {
       "outcome": "pending",
       "parent": null,
       "request": null,
-      "revision": null
+      "revision": null,
+      "reason": null
     }
   ]
 } as const satisfies Snapshot;

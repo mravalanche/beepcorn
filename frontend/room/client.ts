@@ -12,6 +12,7 @@ export type Evidence = {
   outcome: string;
   parent: number | null;
   request: number | null;
+  reason: string | null;
   revision: number | null;
 };
 

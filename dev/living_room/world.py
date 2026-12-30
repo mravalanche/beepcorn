@@ -155,6 +155,18 @@ class Receipt(Record):
     version: int
 
 
+Reason = Literal[
+    "held_or_provisioning",
+    "continuation",
+    "unavailable",
+    "unrecognized_card",
+    "confirmation_required",
+    "session_mismatch",
+    "timeout",
+    "disconnected",
+]
+
+
 class Event(Record):
     sequence: int = Field(gt=0)
     at_ms: int = Field(ge=0)
@@ -165,6 +177,7 @@ class Event(Record):
     parent: int | None = Field(default=None, gt=0)
     request: int | None = Field(default=None, gt=0)
     revision: int | None = Field(default=None, ge=0)
+    reason: Reason | None = None
 
 
 class Snapshot(Record):
@@ -240,6 +253,19 @@ class World:
         self._actors[alias] = actor.model_copy(update={"version": actor.version + 1})
         return actor.version + 1
 
+    def request(self, reader: str, continuation: bool) -> Callable[[], None]:
+        alias = self.sequence + 1
+        token = self._chain.set((self._chain.get()[0], alias))
+        self.emit(
+            "app",
+            reader,
+            "request",
+            "pending",
+            reason="continuation" if continuation else None,
+        )
+        self._chain.set((alias, alias))
+        return lambda: self._chain.reset(token)
+
     @contextmanager
     def chain(self, parent: int, request: int | None = None) -> Iterator[None]:
         if not 0 < parent <= self.sequence:
@@ -258,6 +284,7 @@ class World:
         outcome: Outcome,
         *,
         revision: int | None = None,
+        reason: Reason | None = None,
     ) -> Event:
         parent, request = self._chain.get()
         event = Event(
@@ -270,6 +297,7 @@ class World:
             parent=parent,
             request=request,
             revision=revision,
+            reason=reason,
         )
         self.sequence = event.sequence
         self._events.append(event)

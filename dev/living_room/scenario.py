@@ -81,7 +81,7 @@ class Connection(Record):
 
 
 class RemoteButton(Record):
-    op: Literal["pause", "resume", "restart", "stop"]
+    op: Literal["pause", "buffer", "resume", "restart", "stop"]
     room: Room
 
 
@@ -467,7 +467,8 @@ class Predicate(Scheduled):
                 "verified_profile": value in (None, *get_args(Profile)),
                 "profile": value in (None, *get_args(Profile)),
                 "item": value in (None, *get_args(Film), *get_args(Episode)),
-                "status": value in ("idle", "playing", "paused", "unknown"),
+                "status": value
+                in ("idle", "playing", "paused", "buffering", "unknown"),
             }
         elif target in get_args(Reader):
             checks = {

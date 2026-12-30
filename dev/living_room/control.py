@@ -73,7 +73,7 @@ def physical(action: Action) -> Device | None:
             body["at_ms"] = 0
         case _:
             body["room"] = target
-            if cmd.op not in ("pause", "resume", "restart", "stop"):
+            if cmd.op not in ("pause", "buffer", "resume", "restart", "stop"):
                 body["at_ms"] = 0
     return Operation.model_validate({"device": body}).device
 

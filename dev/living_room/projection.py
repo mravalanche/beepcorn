@@ -118,7 +118,7 @@ class Stream(Public):
     tile: int | None = Field(exclude_if=_absent)
     position_ms: int
     duration_ms: int
-    state: Literal["playing", "paused"]
+    state: Literal["playing", "paused", "buffering"]
     profile: str | None = Field(exclude_if=_absent)
     source: Literal["manual", "beepcorn", "unknown"]
 
@@ -204,6 +204,7 @@ class Inventory(Public):
 
 
 class Fault(Public):
+    waiting: bool
     target: str
     on: Operation
     effect: str
@@ -570,7 +571,7 @@ def _scene(room: "Room", alias: str, readers_by_id: dict[str, str]) -> Scene:
         else None,
         discrepancies=tuple(discrepancies),
         pending=tuple(pending),
-        single_item=client.single_item,
+        single_item=client.single_item and not client.breached,
         breached=client.breached,
     )
 
@@ -664,6 +665,7 @@ def project(room: "Room") -> Projection:
         ha=_ha(room),
         faults=tuple(
             Fault(
+                waiting=state.remaining == 0,
                 target=state.rule.target,
                 on=state.rule.on,
                 effect=state.rule.effect,
@@ -674,6 +676,6 @@ def project(room: "Room") -> Projection:
                 ms=state.rule.ms,
                 conflict=state.rule.conflict,
             )
-            for state in room.world.faults.active
+            for state in (*room.world.faults.active, *room.world.faults.waiting)
         ),
     )

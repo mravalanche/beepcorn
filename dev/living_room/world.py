@@ -34,6 +34,7 @@ class Button(Record):
         "lift",
         "rescan",
         "pause",
+        "buffer",
         "resume",
         "stop",
         "connect",

@@ -32,7 +32,7 @@ export type Room = {
 export type DeviceCommand =
   | { op: "power" | "network" | "ready" | "launch_plex"; on: boolean }
   | { op: "select_input"; input: string }
-  | { op: "pause" | "resume" | "stop" }
+  | { op: "pause" | "buffer" | "resume" | "stop" }
   | { op: "seek"; ms: number };
 
 export type DeviceActions = {

@@ -33,7 +33,7 @@ export type InventoryChange = "remove" | "restore" | "rename" | "original" | "re
 export type Command =
   | ReaderCommand
   | { op: "substitute"; card: string }
-  | { op: "pause" | "resume" | "restart" | "stop" | "connect" | "disconnect" | "step" | "restart_app" }
+  | { op: "pause" | "buffer" | "resume" | "restart" | "stop" | "connect" | "disconnect" | "step" | "restart_app" }
   | { op: "advance"; ms: number }
   | { op: "speed"; value: 0 | 1 | 10 | 60 | 600 }
   | { op: "seek"; position_ms: number }

@@ -217,3 +217,39 @@ async def test_phone_write_lift_and_lost_readback(tmp_path: Path) -> None:
         assert (
             view.cards[3].sticker == "written" and view.cards[3].binding == "unpaired"
         )
+
+
+async def test_waiting_fault_visible_without_private_name(tmp_path: Path) -> None:
+    async with home(tmp_path) as (house, _):
+        room = house.room
+        faults = room.world.faults
+        faults.arm(
+            scenario.Fault(
+                at_ms=0,
+                op="fault",
+                target="desk",
+                on="scan",
+                effect="barrier",
+                barrier="private-label",
+            )
+        )
+        room.world.clock.spawn(
+            room.ingress.present("desk", "film"), name="scan-barrier"
+        )
+        await room.world.clock.settle()
+        view = project(room)
+        assert "private-label" not in view.model_dump_json()
+        assert len(view.faults) == 1
+        assert view.faults[0].waiting and not view.faults[0].remaining
+        faults.clear("desk", "scan")
+        await room.world.clock.settle()
+        assert not project(room).faults and not room.sessions.current("lounge")
+
+
+async def test_breached_capability_is_unavailable(tmp_path: Path) -> None:
+    async with home(tmp_path) as (house, _):
+        room = house.room
+        assert project(room).rooms[0].single_item
+        room.clients["lounge"].breached = True
+        scene = project(room).rooms[0]
+        assert scene.breached and not scene.single_item

@@ -17,7 +17,7 @@ from dev.living_room.library import SERVER, Library
 from dev.living_room.world import World
 
 EPOCH_SECONDS = 1_800_000_000
-Control = Literal["pause", "resume", "seek", "restart", "stop"]
+Control = Literal["pause", "buffer", "resume", "seek", "restart", "stop"]
 EndReason = Literal["completed", "stopped", "unknown"]
 
 
@@ -30,7 +30,7 @@ class Stream:
     duration_ms: int
     offset_ms: int
     since_ms: int
-    status: Literal["playing", "paused"] = "playing"
+    status: Literal["playing", "paused", "buffering"] = "playing"
 
     def position(self, now_ms: int) -> int:
         elapsed = now_ms - self.since_ms if self.status == "playing" else 0
@@ -221,7 +221,9 @@ class Sessions:
         status = stream.status
         if action == "pause" and status == "playing":
             status = "paused"
-        elif action == "resume" and status == "paused":
+        elif action == "buffer" and status == "playing":
+            status = "buffering"
+        elif action == "resume" and status in ("paused", "buffering"):
             status = "playing"
         elif action == "restart":
             status, offset = "playing", 0

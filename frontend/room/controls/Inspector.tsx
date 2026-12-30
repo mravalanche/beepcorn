@@ -38,6 +38,7 @@ export function Inspector({ view, room, reader, workbench, offline, ...controls 
   offline: boolean;
 }) {
   const props = { view, ...controls };
+  const waiting = view.projection.faults.filter(fault => fault.waiting).length;
   return (
     <aside className="ui-panel room-inspector" aria-label="Inspector">
       <Session view={view} room={room} reader={reader} />
@@ -47,7 +48,7 @@ export function Inspector({ view, room, reader, workbench, offline, ...controls 
       <details><summary>Device connections</summary><Connections {...props} /></details>
       <details><summary>Home Assistant</summary><HomeAssistant ha={view.projection.ha} /></details>
       <details><summary>Plex inventory</summary><Inventory {...props} /></details>
-      <details><summary>Faults and delays · {view.projection.faults.length}</summary><Faults {...props} /></details>
+      <details><summary>Faults and delays · {view.projection.faults.length}{waiting > 0 && " · " + waiting + " waiting"}</summary><Faults {...props} /></details>
     </aside>
   );
 }

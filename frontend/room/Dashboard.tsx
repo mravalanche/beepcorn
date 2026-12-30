@@ -26,6 +26,9 @@ function Issues({ view }: { view: Snapshot }) {
   return (
     <>
       {faults.length > 0 && <StatusLabel tone="pending">{faults.length} active {faults.length === 1 ? "fault" : "faults"}</StatusLabel>}
+      {ha.configured && ha.online && !ha.ready && <StatusLabel tone="pending">
+        {ha.failure ? "Home Assistant subscription failed" : "Home Assistant reconnecting · advance time"}
+      </StatusLabel>}
       {!!offline.length && <StatusLabel tone="error">Offline · {offline.join(", ")}</StatusLabel>}
       {failed && failed.outcome !== "applied" && <StatusLabel tone="error">
         {failed.target} · {failed.action} · {failed.outcome}

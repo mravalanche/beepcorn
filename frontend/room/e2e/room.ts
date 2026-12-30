@@ -24,12 +24,14 @@ export async function chooseReader(room: Page, alias: string, name: string) {
 
 export async function manualFilm(room: Page, destination = "Lounge", startMs = 0) {
   const button = (name: string) => room.getByRole("button", { name, exact: true });
+  const state = async () => (await readRoom(room)).projection.rooms.find(item => item.name === destination);
   await button("TV on").click();
   await expect(button("TV off")).toBeEnabled();
   await room.getByText("Input, seek and Shield controls", { exact: true }).click();
   const input = room.getByLabel("TV input");
   await input.selectOption("HDMI 1");
   await expect(input).toHaveValue("HDMI 1");
+  await expect.poll(async () => (await state())?.input).toBe("HDMI 1");
   await button("Wake Shield").click();
   await expect(button("Sleep Shield")).toBeEnabled();
   await button("Launch Plex").click();
@@ -38,9 +40,13 @@ export async function manualFilm(room: Page, destination = "Lounge", startMs = 0
   const profile = room.getByLabel("Active Plex client");
   await profile.selectOption("alex");
   await expect(profile).toHaveValue("alex");
+  await expect.poll(async () => (await state())?.clientProfile).toBe("alex");
   await room.getByLabel("Film or episode").selectOption("film");
   await room.getByLabel("Start at (ms)").fill(String(startMs));
   await button("Start manual playback").click();
+  await expect.poll(async () => (await state())?.stream?.state).toBe("playing");
+  await expect.poll(async () => (await state())?.observation).toBe("current");
+  await expect.poll(async () => (await state())?.shield.plexOpen).toBe(true);
   const tv = room.getByRole("group", { name: destination + " TV" });
   await expect(tv.getByText("Playing · Alex")).toBeVisible();
   return tv;

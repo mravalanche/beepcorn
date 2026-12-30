@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState } from "react";
-import { Button, SelectField, TextField } from "../../src/ui";
+import { Button, SelectField, StatusLabel, TextField } from "../../src/ui";
 import type { Command, Controls, Snapshot } from "../client";
 
 type Rule = Extract<Command, { op: "fault" }>;
@@ -62,10 +62,17 @@ export function Faults({ view, disabled, send }: Controls & { view: Snapshot }) 
         {view.projection.faults.map((fault, index) => <li className="room-line" key={index}>
           <span>{fault.target} · {fault.phase} {words(fault.on)} · {fault.effect}
             {fault.ms !== null && " " + fault.ms + " ms"} {fault.conflict && words(fault.conflict)}
-            <small>From match {fault.occurrence} · {fault.seen} seen · {fault.remaining} {fault.remaining === 1 ? "hit" : "hits"} left</small>
+            {fault.waiting ? <>
+              <StatusLabel tone="pending">Waiting at barrier</StatusLabel>
+              <small>Clear cancels the waiting command and removes all rules for {fault.target} · {words(fault.on)}.
+                To continue the command, release the barrier by name instead.</small>
+            </> : <small>From match {fault.occurrence} · {fault.seen} seen · {fault.remaining} {fault.remaining === 1 ? "hit" : "hits"} left</small>}
           </span>
-          <Button variant="secondary" aria-label={"Clear " + fault.target + " " + words(fault.on)}
-            disabled={disabled} onClick={() => send(fault.target, { op: "clear", on: fault.on })}>Clear</Button>
+          <Button variant={fault.waiting ? "danger" : "secondary"}
+            aria-label={(fault.waiting ? "Cancel and clear " : "Clear ") + fault.target + " " + words(fault.on)}
+            disabled={disabled} onClick={() => send(fault.target, { op: "clear", on: fault.on })}>
+            {fault.waiting ? "Cancel and clear" : "Clear"}
+          </Button>
         </li>)}
       </ul>
       <form className="room-group" onSubmit={event => {

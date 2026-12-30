@@ -110,3 +110,56 @@ async def test_invalid_item_and_early_completion_do_not_change_state() -> None:
     with pytest.raises(PlaybackError):
         sessions.control("lounge", 1, "seek", position_ms=-1)
     assert sessions.current("lounge") == session
+
+
+async def test_buffer_freezes_position_and_reschedules_only_on_resume() -> None:
+    sessions = setup()
+    clock = sessions.world.clock
+    ends = []
+    sessions.on_end = ends.append
+    start = sessions.start("lounge", 0, "701", "50", "511", 1199877)
+    await clock.advance(23)
+    sessions.control("lounge", 1, "buffer")
+    assert clock.next_ms is None
+    held = sessions.current("lounge")
+    assert held and held.status == "buffering" and held.id == start.id
+    await clock.advance(86400000)
+    assert held.position(clock.now_ms) == 1199900
+    assert sessions.progress("701", "50")[1].position_ms == 1199900
+    assert not ends and not sessions.progress("701", "50")[1].watched
+    with pytest.raises(PlaybackError, match="destination_changed"):
+        sessions.control("lounge", 1, "resume")
+    with pytest.raises(PlaybackError, match="invalid_control"):
+        sessions.control("lounge", 2, "buffer")
+    with pytest.raises(PlaybackError, match="session_mismatch"):
+        sessions.finish("lounge", 2, "completed")
+    sessions.control("lounge", 2, "resume")
+    await clock.advance(99)
+    assert sessions.progress("701", "50")[1].position_ms == 1199999
+    assert not ends
+    await clock.advance(1)
+    assert len(ends) == 1 and ends[0].prior.id == start.id
+    assert sessions.progress("701", "50")[1].watched
+    assert [event.action for event in sessions.world.since(0)] == [
+        "playing",
+        "buffer",
+        "resume",
+        "end",
+    ]
+
+
+async def test_buffer_requires_playing_and_stop_keeps_exact_offset() -> None:
+    sessions = setup()
+    with pytest.raises(PlaybackError, match="session_mismatch"):
+        sessions.control("lounge", 0, "buffer")
+    sessions.start("lounge", 0, "701", "42", "42", 100)
+    sessions.control("lounge", 1, "pause")
+    with pytest.raises(PlaybackError, match="invalid_control"):
+        sessions.control("lounge", 2, "buffer")
+    sessions.control("lounge", 2, "resume")
+    await sessions.world.clock.advance(101)
+    sessions.control("lounge", 3, "buffer")
+    await sessions.world.clock.advance(5400000)
+    sessions.control("lounge", 4, "stop")
+    (progress,) = sessions.progress("701", "42")
+    assert progress.position_ms == 201 and not progress.watched

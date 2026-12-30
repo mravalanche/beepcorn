@@ -101,6 +101,8 @@ class Player:
     def _snapshot(self, revision: int, stream: Stream | None) -> DestinationSnapshot:
         if not stream:
             return DestinationSnapshot(revision)
+        if stream.status == "buffering":
+            return DestinationSnapshot(revision, available=False)
         card = None
         match = self._matched
         if (
@@ -317,6 +319,7 @@ class Player:
             self._pending is not pending
             or not self._available()
             or actual is None
+            or actual.status != "playing"
             or actual.id != pending.stream.id
             or revision != pending.revision
             or self.client.profile_id != actual.profile_id

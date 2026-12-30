@@ -91,3 +91,40 @@ test("freezes the evidence window independently of playback, bounds rendering an
   expect(rows()[0].textContent).toContain("#241");
   expect(screen.getByText(/History before #10/)).toBeTruthy();
 });
+
+test("counts waiting barriers and cancels by target and operation without a name", () => {
+  const send = vi.fn();
+  const faults = [{
+    target: "desk", on: "scan", phase: "before", effect: "barrier", waiting: true,
+    remaining: 0, occurrence: 1, seen: 1, ms: null, conflict: null,
+  }];
+  const view = { ...example, projection: { ...example.projection, faults } };
+  render(<Workspace view={view} disabled={false} send={send} />);
+  expect(screen.getByText("1 active fault")).toBeTruthy();
+  fireEvent.click(screen.getByText("Faults and delays · 1 · 1 waiting"));
+  expect(screen.getByText("Waiting at barrier")).toBeTruthy();
+  expect(screen.getByText(/Clear cancels the waiting command/)).toBeTruthy();
+  expect(screen.queryByText(/0 hits left/)).toBeNull();
+  fireEvent.click(button("Cancel and clear desk scan"));
+  expect(send).toHaveBeenCalledWith("desk", { op: "clear", on: "scan" });
+  fireEvent.change(screen.getByLabelText("Barrier to release"), { target: { value: "known" } });
+  fireEvent.click(button("Release barrier"));
+  expect(send).toHaveBeenLastCalledWith("app", { op: "release", barrier: "known" });
+});
+
+test("simulates buffering, resumes from it and reports revoked single-item support", () => {
+  const send = vi.fn();
+  const { rerender } = render(<Workspace view={example} disabled={false} send={send} />);
+  fireEvent.click(screen.getByText("Input, seek and Shield controls"));
+  fireEvent.click(button("Simulate buffering"));
+  expect(send).toHaveBeenCalledWith("lounge", { op: "buffer" });
+  const rooms = example.projection.rooms.map(room => ({
+    ...room, breached: true, singleItem: false,
+    stream: room.stream && { ...room.stream, state: "buffering" as const },
+  }));
+  rerender(<Workspace view={{ ...example, projection: { ...example.projection, rooms } }} disabled={false} send={send} />);
+  expect(screen.getByText("Revoked after autoplay")).toBeTruthy();
+  expect(button("Simulate buffering").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(button("Resume"));
+  expect(send).toHaveBeenLastCalledWith("lounge", { op: "resume" });
+});

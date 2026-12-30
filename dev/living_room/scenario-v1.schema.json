@@ -186,6 +186,7 @@
                 "observe",
                 "playing",
                 "pause",
+                "buffer",
                 "resume",
                 "restart",
                 "seek",
@@ -590,6 +591,7 @@
             "observe",
             "playing",
             "pause",
+            "buffer",
             "resume",
             "restart",
             "seek",
@@ -1004,6 +1006,7 @@
             "observe",
             "playing",
             "pause",
+            "buffer",
             "resume",
             "restart",
             "seek",
@@ -1400,6 +1403,7 @@
           "discriminator": {
             "mapping": {
               "approve_switch": "#/$defs/WebPlay",
+              "buffer": "#/$defs/RemoteButton",
               "connect": "#/$defs/Connection",
               "disconnect": "#/$defs/Connection",
               "lift": "#/$defs/ReaderButton",
@@ -1936,6 +1940,7 @@
         "op": {
           "enum": [
             "pause",
+            "buffer",
             "resume",
             "restart",
             "stop"
@@ -1972,6 +1977,7 @@
         "op": {
           "enum": [
             "pause",
+            "buffer",
             "resume",
             "restart",
             "stop"
@@ -2262,6 +2268,7 @@
           "mapping": {
             "advance": "#/$defs/Advance",
             "approve_switch": "#/$defs/Play",
+            "buffer": "#/$defs/Remote",
             "cancel_pairing": "#/$defs/ReaderIntent",
             "claim": "#/$defs/Claim",
             "clear": "#/$defs/Clear",

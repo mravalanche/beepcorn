@@ -25,6 +25,43 @@ test("@controls physical reports, manual remote and reset", async ({ tabs }) => 
     await expect(button("Present")).toBeEnabled();
   });
 
+  await test.step("physical reports", async () => {
+    await room.getByText("Faults and delays · 0").click();
+    await room.getByLabel("Fault target").selectOption("desk");
+    await room.getByLabel("Operation", { exact: true }).selectOption("scan");
+    await room.getByLabel("Effect", { exact: true }).selectOption("barrier");
+    await room.getByLabel("Barrier name").fill("private-marker");
+    await button("Add fault").click();
+    await expect(button("Clear desk scan")).toBeEnabled();
+    await chooseCard(room, "unknown", "Mystery card");
+    await button("Present").click();
+    await expect(room.getByText("Waiting at barrier")).toBeVisible();
+    // A fresh viewer only knows the operation, never the gate name.
+    await room.reload();
+    await expect(room.getByText("Connected", { exact: true })).toBeVisible();
+    await room.getByText("Faults and delays · 1 · 1 waiting").click();
+    await expect(room.getByLabel("Barrier to release")).not.toHaveValue("private-marker");
+    const held = await readRoom(room);
+    expect(JSON.stringify(held).includes("private-marker")).toBe(false);
+    expect(held.projection.faults[0]).toMatchObject({ target: "desk", on: "scan", waiting: true });
+    await button("Cancel and clear desk scan").click();
+    await expect(room.getByText("Faults and delays · 0")).toBeVisible();
+    const cleared = await readRoom(room);
+    expect(cleared.events.some(entry => entry.sequence > held.sequence && entry.source === "fault"
+      && entry.target === "desk" && entry.action === "clear" && entry.outcome === "cancelled")).toBe(true);
+    expect(cleared.events.some(entry => entry.sequence > held.sequence && entry.action === "scan"
+      && entry.source === "app")).toBe(false);
+    await button("Lift").click();
+    await expect(button("Present")).toBeEnabled();
+    // Dropping the tag leaves a gap in the serials. The lift must trigger
+    // fresh subscriptions before another device can be observed safely.
+    await expect.poll(async () => (await readRoom(room)).projection.ha.ready).toBe(false);
+    await button("+5 s").click();
+    await expect.poll(async () => (await readRoom(room)).projection.ha.ready).toBe(true);
+    expect((await readRoom(room)).events.some(entry => entry.sequence > held.sequence
+      && entry.action === "scan" && entry.source === "app")).toBe(false);
+  });
+
   await test.step("manual playback", async () => {
     const tv = await manualFilm(room);
     await button("Pause").click();
@@ -38,7 +75,19 @@ test("@controls physical reports, manual remote and reset", async ({ tabs }) => 
     await button("Resume").click();
     await expect(tv.getByText("Playing · Alex")).toBeVisible();
     await button("+5 s").click();
-    await expect(tv.getByRole("progressbar")).toHaveAttribute("value", "5000");
+    const progress = tv.getByRole("progressbar");
+    await expect(progress).toHaveAttribute("value", "5000");
+    await button("Simulate buffering").click();
+    await expect(tv.getByText("Buffering · Alex")).toBeVisible();
+    const buffering = await readRoom(room);
+    await button("+5 s").click();
+    await expect.poll(async () => (await readRoom(room)).now_ms).toBe(buffering.now_ms + 5000);
+    expect(stream(await readRoom(room))).toMatchObject({ state: "buffering", positionMs: 5000 });
+    await expect(progress).toHaveAttribute("value", "5000");
+    await button("Resume").click();
+    await expect(tv.getByText("Playing · Alex")).toBeVisible();
+    await button("+5 s").click();
+    await expect(progress).toHaveAttribute("value", "10000");
   });
 
   await test.step("device connection", async () => {

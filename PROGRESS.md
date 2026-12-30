@@ -384,6 +384,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-50d** Reproduced recording rejection after sign-in and false replay divergence across host epochs. Excluded browser access changes from the baseline, normalised restart order and checked the reviewed revision on export as well as reset. The targeted run passed 142 cases with zero Pyright findings, room build and focused frontend tests.
 - **VLR-50e** Both delayed visibility and delayed profile selection changed user after rebinding. Reproduced the same problem after losing the selected episode. Recheck the precise item, prepared player and active intent at effect. All 55 related regression cases passed.
 - **VLR-52a** Drafted first use, room controls, troubleshooting, optional proxy, architecture, scenarios, checks, visual review and hardware report. Verified 221 relative links and anchors. Updated household safety guidance. The mobile PR landed at 78bb825. Integrate before final rehearsals and recheck commands and captures.
+- **VLR-50f** Made buffering a real remote and scenario transition with frozen position, no authority and conservative resumption. Show revoked queue support and parked barriers, with a cancellation path after reload. Controls first exposed stale TV state after a lost scan. Verified the expected HA gap, fresh subscription after time advances and no replay. Controls and workbench passed in Chromium. 142 targeted backend cases and 20 focused frontend tests passed.
 
 ## Next prompt
 

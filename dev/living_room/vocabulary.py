@@ -63,6 +63,7 @@ Operation = Literal[
     "observe",
     "playing",
     "pause",
+    "buffer",
     "resume",
     "restart",
     "seek",

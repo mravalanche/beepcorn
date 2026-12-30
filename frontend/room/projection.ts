@@ -83,6 +83,7 @@ export type Projection = {
     on: string;
     effect: string;
     phase: string;
+    waiting: boolean;
     remaining: number;
     seen: number;
     occurrence: number;

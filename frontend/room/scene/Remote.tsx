@@ -34,7 +34,7 @@ function Seek({ stream, disabled, onSeek }: {
 
 export function Remote({ room, onCommand, disabled }: Props) {
   const { stream, shield } = room;
-  const paused = stream?.state === "paused";
+  const canResume = stream?.state === "paused" || stream?.state === "buffering";
   const unavailable = disabled || room.observation !== "current" || !shield.awake || !shield.connected || !stream;
   return (
     <div className="room-remote" role="group" aria-label="Manual remote">
@@ -50,13 +50,13 @@ export function Remote({ room, onCommand, disabled }: Props) {
       </Button>
       <Button
         variant="secondary"
-        disabled={unavailable || (!paused && stream?.state !== "playing")}
-        onClick={() => onCommand(shield.alias, { op: paused ? "resume" : "pause" })}
+        disabled={unavailable || (!canResume && stream?.state !== "playing")}
+        onClick={() => onCommand(shield.alias, { op: canResume ? "resume" : "pause" })}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-          <path d={paused ? "M5 3L21 12L5 21Z" : "M5 4H10V20H5ZM14 4H19V20H14Z"} />
+          <path d={canResume ? "M5 3L21 12L5 21Z" : "M5 4H10V20H5ZM14 4H19V20H14Z"} />
         </svg>
-        {paused ? "Resume" : "Pause"}
+        {canResume ? "Resume" : "Pause"}
       </Button>
       <Button
         variant="secondary" disabled={unavailable}
@@ -97,6 +97,15 @@ export function DeviceSettings({ room, disabled, onCommand }: Props) {
         )}
         <p>Plex {plex} · {readiness}</p>
         <div className="ui-page-actions" role="group" aria-label="Manual Shield controls">
+          {stream && (
+            <Button
+              variant="secondary"
+              disabled={disabled || room.observation !== "current" || !shield.awake || !shield.connected || stream.state !== "playing"}
+              onClick={() => onCommand(shield.alias, { op: "buffer" })}
+            >
+              Simulate buffering
+            </Button>
+          )}
           <Button
             variant="secondary" disabled={disabled || shield.awake === null}
             onClick={() => onCommand(shield.alias, { op: "power", on: !shield.awake })}

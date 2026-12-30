@@ -32,7 +32,7 @@ export function Session({ room, view, reader }: Pick<Props, "room" | "view"> & {
           : room.observation === "current" && !room.stream ? "Idle" : "Unknown"}</dd>
         <dt>Control</dt><dd>{room.verified ? "Verified · " + (room.ownedBy ?? "Beepcorn") : "No verified control"}</dd>
         <dt>Episodes left</dt><dd>{room.remainingEpisodes ?? "No known budget"}</dd>
-        <dt>Single item</dt><dd>{room.singleItem ? "Supported" : "Unsupported"}</dd>
+        <dt>Single item</dt><dd>{room.breached ? "Revoked after autoplay" : room.singleItem ? "Supported" : "Unsupported"}</dd>
       </dl>
       {room.pending.map((item, index) => <p key={index}>
         {item.reader ?? room.name} · {item.action} due at {timestamp(item.deadlineMs)}

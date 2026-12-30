@@ -63,6 +63,14 @@ class Faults:
     def active(self) -> tuple[RuleState, ...]:
         return tuple(entry.state for entry in self._rules.values())
 
+    @property
+    def waiting(self) -> tuple[RuleState, ...]:
+        # A one-shot barrier is consumed before the operation reaches its wait.
+        return tuple(
+            RuleState(rule=rule, seen=rule.occurrence, remaining=0)
+            for rule in self._waiting.values()
+        )
+
     def arm(self, rule: Fault) -> None:
         self.world.actor(rule.target)
         if len(self._rules) + len(self._waiting) >= MAX_STEPS:

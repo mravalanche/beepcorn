@@ -385,7 +385,7 @@ def failure(script: Scenario, error: ReplayError) -> dict:
         "step": error.step,
         "reason": error.reason,
         "order": [step.model_dump(mode="json") for step in prefix[begin:]],
-        "command": f"python -m dev.living_room.soak --seed {script.seed} --repeat 2",
+        "command": f"./scripts/living-room test --suite resilience --seed {script.seed} --repeat 2",
     }
 
 

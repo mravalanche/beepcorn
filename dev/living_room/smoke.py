@@ -14,12 +14,8 @@ LAUNCH = "./scripts/living-room"
 
 def main() -> None:
     state = Path(os.environ["XDG_STATE_HOME"]) / "beepcorn/living-room"
-    project = (state / "project").read_text().strip()
-    assert project.startswith("beepcornvlr")
-    route = subprocess.check_output(
-        ["docker", "exec", project + "-room-1", "cat", "/proc/net/route"]
-    )
-    assert len(route.splitlines()) == 1
+    # Use the launcher's ownership and network checks, including its local socket.
+    subprocess.run([LAUNCH, "status"], check=True, stdout=subprocess.DEVNULL)
     tls = ssl.create_default_context(cafile=str(state / "root.crt"))
     connection = http.client.HTTPSConnection("localhost", 8443, timeout=8, context=tls)
 

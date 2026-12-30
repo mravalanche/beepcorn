@@ -67,6 +67,8 @@ status() {
     compose exec -T room python -c 'import os, socket
 assert os.getuid() != 0
 assert {name for _, name in socket.if_nameindex()} == {"lo"}
+with open("/proc/net/route") as routes:
+    assert len(routes.read().splitlines()) == 1
 assert not os.path.exists("/var/run/docker.sock")'
     admin status
     echo "Household $origin/"
@@ -105,6 +107,17 @@ up() {
     build_room
     compose up -d --wait --wait-timeout 60 --no-build
     status
+    if [[ ! -f $state/browser-only ]]; then
+        cat <<'GUIDE'
+Import the public root.crt only in a disposable browser profile.
+Verify the fingerprint above. Remove trust when finished.
+Run ./scripts/living-room access privately for the room code.
+For an unclaimed household run ./scripts/living-room bootstrap.
+For a family demo run ./scripts/living-room login for its password.
+Use only the fictional settings in docs/development/living-room.md
+(Lantern via Use Plex token, Home Assistant at http://127.0.0.1:18123).
+GUIDE
+    fi
 }
 
 headless() (
@@ -112,7 +125,7 @@ headless() (
     shift
     project="beepcornvlr$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
     check_owner
-    # shellcheck disable=SC2329 # EXIT trap
+    # shellcheck disable=SC2317,SC2329 # Invoked indirectly by the EXIT trap
     remove_runner() {
         remove_images
     }
@@ -155,7 +168,7 @@ browser_case() (
     worker=
     exchange=$XDG_STATE_HOME/exchange
     browser_state=$XDG_STATE_HOME/beepcorn/living-room
-    # shellcheck disable=SC2329 # EXIT trap
+    # shellcheck disable=SC2317,SC2329 # Invoked indirectly by the EXIT trap
     cleanup() {
         if [[ -n $worker ]]; then
             kill "$worker" 2>/dev/null || true
@@ -201,7 +214,7 @@ browser_case() (
 browser_suite() (
     export XDG_STATE_HOME
     XDG_STATE_HOME=$(mktemp -d)
-    # shellcheck disable=SC2329 # EXIT trap
+    # shellcheck disable=SC2317,SC2329 # Invoked indirectly by the EXIT trap
     remove_suite() {
         local dir=$XDG_STATE_HOME/beepcorn/living-room
         if [[ -f $dir/project ]]; then "$root/scripts/living-room" down; fi
@@ -282,7 +295,9 @@ done
 project=$(cat "$state/project")
 [[ $project =~ ^beepcornvlr[0-9a-f]{24}$ ]] || die 'Invalid room marker'
 read -r saved_fixture persist < "$state/options"
-[[ $persist == yes || $persist == no ]] && [[ $saved_fixture == clean || $saved_fixture == family ]] || die 'Invalid room options'
+if [[ $persist != yes && $persist != no ]] || [[ $saved_fixture != clean && $saved_fixture != family ]]; then
+    die 'Invalid room options'
+fi
 if [[ $action == up && "$fixture $keep" != "$saved_fixture $persist" ]]; then
     die 'Refusing to change an existing fixture or retention mode. Use its original up options.'
 fi

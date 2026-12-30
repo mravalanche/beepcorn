@@ -111,3 +111,24 @@ set -eu
         check=True,
         timeout=5,
     )
+
+
+def test_smoke_requires_local_launcher_status_before_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from dev.living_room import smoke
+
+    calls = []
+
+    def reject(command: list[str], **kwargs: object) -> None:
+        calls.append(command)
+        assert kwargs["check"]
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", reject)
+    with pytest.raises(subprocess.CalledProcessError):
+        smoke.main()
+    assert calls == [["./scripts/living-room", "status"]]

@@ -33,8 +33,9 @@ def test_workload_and_reproduction() -> None:
     )
     index = script.steps.index(groups[-1]) + 3
     report = failure(script, ReplayError(script, index, "Replay diverged"))
-    assert report["step"] == index and report["command"].endswith(
-        "--seed 27 --repeat 2"
+    assert report["step"] == index
+    assert report["command"] == (
+        "./scripts/living-room test --suite resilience --seed 27 --repeat 2"
     )
     assert len(report["order"]) == 3 and report["order"][0]["release"] == list(
         groups[-1].release

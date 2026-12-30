@@ -39,6 +39,7 @@ class Destination:
         *,
         current: Callable[[], bool],
         on_loss: Callable[[], None],
+        reader_allowed: Callable[[str, str], bool] | None = None,
     ):
         self.engine = engine
         self.key = key
@@ -46,6 +47,7 @@ class Destination:
         self.sessions = sessions
         self.transport = transport
         self.current = current
+        self.reader_allowed = reader_allowed
         self._intent: ContextVar[PlaybackIntent | None] = ContextVar(
             "intent", default=None
         )
@@ -76,6 +78,8 @@ class Destination:
         return self.player.snapshot()
 
     def _target(self, intent: PlaybackIntent) -> str:
+        if self.reader_allowed and not self.reader_allowed(intent.reader_id, self.key):
+            raise PlaybackError("reader_changed")
         if intent.destination_id != self.key or not self.current():
             raise PlaybackError("destination_changed")
         with self.engine.connect() as db:

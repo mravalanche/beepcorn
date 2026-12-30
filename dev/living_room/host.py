@@ -5,32 +5,34 @@ import asyncio
 import json
 import os
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
 from starlette.responses import JSONResponse
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
 
 from beepcorn import plex_settings, settings
 from beepcorn.app import create_app
 from beepcorn.home_assistant import HomeAssistantClient, HomeAssistantError
-from beepcorn.pairing import ReaderPort
-from beepcorn.playback_api import PlayerPort
 from beepcorn.timing import Timing
 from dev.living_room import RoomConfig
 from dev.living_room.access import LOCAL_ORIGIN, Access, body_limit, install
 from dev.living_room.clock import Clock
+from dev.living_room.ha_bus import HABus, Service
 from dev.living_room.ha_peer import HA_TOKEN, HA_URL, ROOMS, HAPeer
 from dev.living_room.library import PROFILES, SERVER, Library
+from dev.living_room.player import Client
 from dev.living_room.plex_transport import (
     ACCOUNT_TOKEN,
     RESTRICTED_TOKEN,
     PlexTransport,
 )
 from dev.living_room.readers import CAPABILITIES, PROPS, Readers
+from dev.living_room.registry import Registry
 from dev.living_room.sessions import Sessions
+from dev.living_room.television import Television
 from dev.living_room.world import Actor, World
 
 SETTINGS = "/api/v1/settings"
@@ -145,13 +147,71 @@ class Room:
         self.readers = Readers(self.world)
         self.plex = PlexTransport(self.world, Library(config.fixture), atlas)
         self.sessions = Sessions(self.world, self.plex.library)
-        self.writers: dict[str, ReaderPort] = {}
-        self.players: dict[str, PlayerPort] = {}
+        self._wiring = asyncio.Lock()
+        self._connections = AsyncExitStack()
+        self._listening = False
+        self.bus = self._new_bus()
+        self.televisions = {
+            alias: Television(self.world, self.bus, alias, self._intervention(alias))
+            for alias in ROOMS
+        }
+        self.clients = {alias: Client() for alias in ROOMS}
+        self.registry = Registry(self, self.bus, self.televisions, self.clients)
+        self.peer.service = self._service
         self.app: FastAPI | None = None
         self.epoch = 0
         self._requests: set[asyncio.Task[Any]] = set()
         self._stop = asyncio.Event()
         self._child: asyncio.Task[None] | None = None
+
+    def _service(self, service: Service) -> bool:
+        device = self.televisions.get(service.device)
+        return bool(device and device.accept(service))
+
+    def _intervention(self, alias: str):
+        def revoke() -> None:
+            port = self.registry.by_room(alias)
+            if port:
+                port.player.invalidate()
+            else:
+                self.sessions.intervene(alias)
+
+        return revoke
+
+    def _new_bus(self) -> HABus:
+        return HABus(self.peer, lambda _: None, self._lost, lambda _: self._observed())
+
+    def _observed(self) -> None:
+        if self.app:
+            self.registry.reconcile(self.app)
+
+    def _lost(self) -> None:
+        if self.app:
+            for device in CAPABILITIES:
+                self.app.state.playback.disconnect(device)
+            self.registry.reconcile(self.app)
+
+    async def _detach(self) -> None:
+        self.registry.close()
+        if self._listening:
+            self._listening = False
+            await self._connections.aclose()
+            self.bus = self._new_bus()
+            self.registry.bus = self.bus
+            for tv in self.televisions.values():
+                tv.bus = self.bus
+
+    async def reconcile(self, app: FastAPI) -> None:
+        async with self._wiring:
+            if self.app is not app:
+                return
+            self.registry.reconcile(app)
+            if self.registry.enabled and not self._listening:
+                await self._connections.enter_async_context(self.bus.listen())
+                self._listening = True
+                self.registry.reconcile(app)
+            elif not self.registry.enabled and self._listening:
+                await self._detach()
 
     def _client(self, value: settings.Settings) -> HomeAssistantClient:
         if (
@@ -172,8 +232,9 @@ class Room:
                 self.config.data,
                 plex_transport=self.plex,
                 ha_client=self._client,
-                pairing_ports=self.writers,
-                playback_ports=self.players,
+                pairing_ports=self.registry.writers,
+                playback_ports=self.registry.players,
+                reader_allowed=self.registry.permits,
                 timing=Timing(clock.monotonic, clock.sleep, clock.timeout),
                 choose=clock.selection.choice,
                 catalogue_interval=0,
@@ -186,11 +247,13 @@ class Room:
                 try:
                     await clock.settle()
                     self.app = app
+                    await self.reconcile(app)
                     self.ready = True
                     ready.set_result(None)
                     await self._stop.wait()
                 finally:
                     self.app = None
+                    await self._detach()
                     maintenance.cancel()
                     await asyncio.gather(maintenance, return_exceptions=True)
         except Exception:  # noqa: BLE001 - never publish startup exceptions containing configuration
@@ -221,8 +284,6 @@ class Room:
         if self._child:
             await self._child
             self._child = None
-        self.writers.clear()
-        self.players.clear()
 
     @asynccontextmanager
     async def running(self) -> AsyncIterator[None]:
@@ -274,7 +335,20 @@ class Room:
         assert task
         self._requests.add(task)
         try:
-            await app(scope, receive, send)
+
+            async def committed(message: Message) -> None:
+                if (
+                    message["type"] == "http.response.start"
+                    and 200 <= message["status"] < 300
+                    and scope["method"] in ("POST", "PATCH", "PUT", "DELETE")
+                    and path.startswith(
+                        (SETTINGS, "/api/v1/readers", "/api/v1/playback-destinations")
+                    )
+                ):
+                    await self.reconcile(app)
+                await send(message)
+
+            await app(scope, receive, committed)
         finally:
             self._requests.discard(task)
 

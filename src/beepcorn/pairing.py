@@ -253,7 +253,11 @@ class Pairing:
         else:
             lease.move("verify")
             try:
-                self.ports[lease.device].write(state.id, state.version, url)
+                port = self.ports.get(lease.device)
+                if not port:
+                    lease.move("disconnected")
+                    return
+                port.write(state.id, state.version, url)
             except OSError:
                 lease.move("failed")
 

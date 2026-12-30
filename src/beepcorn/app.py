@@ -46,6 +46,7 @@ def create_app(
     pairing_ports: Mapping[str, pairing.ReaderPort] | None = None,
     playback_ports: Mapping[str, playback_api.PlayerPort] | None = None,
     feedback: playback_api.Feedback | None = None,
+    reader_allowed: Callable[[str, str], bool] | None = None,
     timing: Timing | None = None,
     choose: Callable[[tuple[str, ...]], str] = random.choice,
 ) -> FastAPI:
@@ -78,6 +79,7 @@ def create_app(
                 app.state.pairing,
                 playback_ports if playback_ports is not None else {},
                 feedback,
+                reader_allowed=reader_allowed,
                 timing=timers,
                 choose=choose,
             )

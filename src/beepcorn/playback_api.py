@@ -74,12 +74,14 @@ class Pipeline:
         feedback: Feedback | None,
         *,
         timing: Timing = REAL_TIME,
+        reader_allowed: Callable[[str, str], bool] | None = None,
         choose: Callable[[tuple[str, ...]], str] = random.choice,
     ):
         self.engine = engine
         self.pairing = pairing
         self.ports = ports
         self.feedback = feedback
+        self.reader_allowed = reader_allowed
         self.timing = timing
         self.choose = choose
         self.dispatcher = ScanDispatcher(clock=timing.monotonic)
@@ -178,6 +180,8 @@ class Pipeline:
             else None
         )
         key = str(reader.destination_id)
+        if self.reader_allowed and not self.reader_allowed(str(reader_id), key):
+            return Outcome(outcome="unavailable")
         epoch = self._epochs.get(key, 0)
         port = self.ports.get(key)
         request_id = uuid4()
@@ -345,7 +349,10 @@ class Pipeline:
         owner = self.owners.get(key)
         if not owner:
             return
-        port = self.ports[key]
+        port = self.ports.get(key)
+        if not port:
+            owner.cancel()
+            return
 
         async def advance(intent: PlaybackIntent, after_key: str):
             request_id = uuid4()

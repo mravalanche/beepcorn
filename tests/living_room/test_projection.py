@@ -186,11 +186,13 @@ async def test_phone_write_lift_and_lost_readback(tmp_path: Path) -> None:
             reader for reader in project(room).readers if reader.alias == "phone"
         )
         assert reader.phone_card == "blank" and reader.pairing == "phone"
+        assert project(room).cards[2].label == "Blank sticker"
         assert reader.deadline_ms == room.world.clock.now_ms + 300000
         await operate(
             room, scenario.Placement(op="phone", reader="phone", card="blank")
         )
         assert project(room).cards[2].binding == "unpaired"
+        assert project(room).cards[2].label == "Sticker 1"
         await room.ingress.present("phone", "blank")
         await room.world.clock.settle()
         assert project(room).cards[2].binding == "verified"
@@ -214,6 +216,7 @@ async def test_phone_write_lift_and_lost_readback(tmp_path: Path) -> None:
         await room.world.clock.advance(500)
         view = project(room)
         assert view.readers[0].write == "lost" and view.readers[0].pairing == "verify"
+        assert view.cards[3].label == "Sticker 2"
         assert (
             view.cards[3].sticker == "written" and view.cards[3].binding == "unpaired"
         )

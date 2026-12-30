@@ -51,7 +51,9 @@ export async function writeCard({ household, room }: Tabs, title: string, prop =
     await advance(room, 500);
     await expect(room.getByText("Sticker written.", { exact: true })).toBeVisible();
     const pending = await readRoom(room);
-    expect(pending.projection.cards.find(card => card.alias === prop)).toMatchObject({ sticker: "written", binding: "unpaired" });
+    expect(pending.projection.cards.find(card => card.alias === prop)).toMatchObject({
+      label: prop === "blank" ? "Sticker 1" : "Sticker 2", sticker: "written", binding: "unpaired",
+    });
     expect(pending.projection.readers.find(reader => reader.alias === "desk")?.pairing).toBe("verify");
   });
 }

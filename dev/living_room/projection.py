@@ -316,6 +316,9 @@ def _cards(room: "Room", db: Connection | None) -> tuple[Card, ...]:
         prop = room.readers.props[alias]
         design, tile = None, None
         status = "written" if prop.content else "blank"
+        if prop.content and alias in ("blank", "spare"):
+            # A physical write precedes verification and can outlive cancellation.
+            label = "Sticker 1" if alias == "blank" else "Sticker 2"
         if not prop.enabled:
             status = "disabled"
         elif not prop.readable:

@@ -19,7 +19,7 @@ async function readbackFault(room: Page, effect: "duplicate" | "drop") {
 async function batch({ household, room }: Tabs, end: "cancel" | "expire") {
   const [first, firstLabel, second, secondLabel] = end === "cancel"
     ? ["blank", "Blank sticker", "spare", "Spare sticker"]
-    : ["spare", "Spare sticker", "unknown", "Mystery card"];
+    : ["spare", "Sticker 2", "unknown", "Mystery card"];
   await navigate(household, "Pair cards");
   await household.getByLabel("Pairing reader").selectOption({ label: "Desk" });
   await household.getByLabel("Write tags with").selectOption("writer");

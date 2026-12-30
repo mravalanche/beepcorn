@@ -321,6 +321,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-07** Reviewed and integrated library.py and test_library.py with atlas provenance, profile histories, missing episodes and lazy paging. Nine tests passed within P above. Approved Pyright resolved the sandbox import discovery errors. VLR-08 waits for 06.
 - **VLR-06** Added world.py and test_world.py with strict commands, versioned actors, bounded receipts, immutable events, recoverable gaps and causal context across clock callbacks. Nine clock/world tests, Ruff and scoped Pyright passed after correcting callback return type and a nested guard. CI pending at `b1f4a1e`. Ready in parallel 08, 10, 11, 13, 29, 36.
 - **VLR-08** Integrated PlexTransport and test_plex_transport.py after review. Eight onboarding and PIN tests passed in a 42-case targeted run with pytest -W error plus Ruff and full Pyright. Scopes require a matching client, account, discovery and server identity in the same task. No guided URL followed.
+- **VLR-11** Reviewed ha_peer.py, injected jitter and sleep in home_assistant.py and exercised discovery, malformed frames, auth failure, delayed and reordered changes, loss and resubscription. All five peer and ten existing HA tests passed on loopback in the 42-case run. Pyright and Ruff clean. Ready for 12.
 
 ## Next prompt
 

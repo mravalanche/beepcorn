@@ -284,7 +284,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-08 · Plex setup transport** (06, 07). Implement the allowlisted account, PIN, identity and library subset from `PlexFixture`. P drives `plex_settings` discovery and save, denied and expired PINs and wrong origins with zero external sends.
 - [ ] **VLR-09 · Catalogue and artwork** (08). Add page and image responses, inventory mutations, transport delays and controllable `CatalogueRefresher.maintain` ticks. P verifies manual/scheduled exclusion, atomic offline snapshots, malformed pages and frozen reprints.
 - [ ] **VLR-10 · Sessions and history** (06, 07). Implement Plex progress, start, controls, seek, stop and natural completion as world events. P proves independent users, unrelated clients, no history reset and exactly one natural end across accelerated pause/resume.
-- [ ] **VLR-11 · HA peer** (06). Build WebSocket auth, registry, discovery and entity snapshots/diffs. P runs `HomeAssistantClient` against loopback, including malformed frames, missing entities, terminal auth failure and reconnect.
+- [x] **VLR-11 · HA peer** (06). Build WebSocket auth, registry, discovery and entity snapshots/diffs. P runs `HomeAssistantClient` against loopback, including malformed frames, missing entities, terminal auth failure and reconnect.
 - [ ] **VLR-12 · HA bus and services** (11). Add routed tag subscription, service acknowledgements, retry clock, stale-frame rejection and subscription recovery. P checks interleaving, wrong IDs, capped retries and no replay over two reconnects.
 - [ ] **VLR-13 · Props and readers** (06). Implement occupancy, disabled or unreadable props, capabilities, holds, lift, repeat, substitution and disconnect. P checks multiple readers, changed ID without lift and no inferred blank or removal.
 - [ ] **VLR-14 · Writer and phone** (13). Deliver thread-safe `ReaderPort`, sticker memory, readback scheduling and phone transfer. P drives `Pairing` through replacement, mismatch, removal, cancellation and obsolete versions without re-entrant writes.
@@ -510,12 +510,12 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 8 of 54 complete. Next **VLR-09**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 9 of 54 complete. Next **VLR-09**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
 | Foundation | 01–06 | 6 complete | Done |
-| External world | 07–17 | 07, 08 complete | 09, 10, 11, 12, 13, 14, 15, 16, 17 |
+| External world | 07–17 | 07, 08, 11 complete | 09, 10, 12, 13, 14, 15, 16, 17 |
 | Running app | 18–28 | Pending | 18 after 09 and 11 |
 | Interactive room | 29–35 | Pending | 29 |
 | Scenarios | 36–40 | Pending | 36 |

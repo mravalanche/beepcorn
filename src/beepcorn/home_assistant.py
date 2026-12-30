@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import ssl
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass
 from random import uniform
 from typing import Any
@@ -150,7 +150,15 @@ async def _request_result(socket: ClientConnection, request_id: int, kind: str) 
 
 
 class HomeAssistantClient:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        jitter: Callable[[float, float], float] | None = None,
+    ) -> None:
+        self._sleep = sleep
+        self._jitter = jitter or uniform
         if settings.home_assistant_url is None or settings.home_assistant_token is None:
             raise HomeAssistantError("A Home Assistant URL and token are required.")
         url = urlsplit(str(settings.home_assistant_url))
@@ -271,4 +279,4 @@ class HomeAssistantClient:
             # Exponential pacing with jitter, capped at eight seconds.
             delay = min(0.5 * 2**attempts, 8)
             attempts += 1
-            await asyncio.sleep(uniform(delay / 2, delay))
+            await self._sleep(self._jitter(delay / 2, delay))

@@ -28,6 +28,7 @@ from dev.living_room.access import LOCAL_ORIGIN, Access, body_limit, install
 from dev.living_room.clock import Clock, DestinationLock
 from dev.living_room.ha_bus import HABus, Service
 from dev.living_room.ha_peer import HA_TOKEN, HA_URL, ROOMS, HAPeer
+from dev.living_room.household import Household
 from dev.living_room.ingress import Ingress
 from dev.living_room.library import PROFILES, SERVER, Library
 from dev.living_room.lifecycle import Lifecycle
@@ -147,6 +148,7 @@ def make_world(config: RoomConfig) -> World:
 
 class Room:
     def __init__(self, config: RoomConfig, atlas: Path):
+        self.household: Household | None = None
         self.access = Access()
         self.ready = False
         self.config = config
@@ -308,6 +310,8 @@ class Room:
 
     async def stop(self) -> None:
         self.ready = False
+        if self.household:
+            self.household.restarted()
         self.app = None
         self.epoch += 1
         requests = tuple(self._requests)
@@ -325,8 +329,12 @@ class Room:
         async with self.peer.serve():
             try:
                 await self.start()
+                if self.household:
+                    await self.household.seed()
                 yield
             finally:
+                if self.household:
+                    await self.household.close()
                 await self.stop()
                 await self.world.clock.close()
 
@@ -396,6 +404,7 @@ def create_host(
             yield
 
     host = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    room.household = Household(room, host, origin=origin)
     install(host, room, origin)
     if static is not None:
         host.mount("/room", StaticFiles(directory=static, html=True))

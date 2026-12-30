@@ -59,6 +59,7 @@ frontend/room/**
 !frontend/room/**/*.ts
 !frontend/room/**/*.tsx
 !frontend/room/**/*.css
+!frontend/room/e2e/*.py
 !frontend/room/tsconfig.json
 !frontend/package.json
 !frontend/package-lock.json

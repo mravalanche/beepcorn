@@ -326,7 +326,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 
 ### Household journeys and resilience
 
-- [ ] **VLR-41 · Live browser harness** (20, 29, B). Serve the standalone shell under `/room/` without requiring device controls. Add `frontend/room/playwright.config.ts` and real TLS fixtures with separate browser contexts per run, two tabs and sanitised failure handling. B proves clean password setup, settings save and local-only navigation without request interception.
+- [x] **VLR-41 · Live browser harness** (20, 29, B). Serve the standalone shell under `/room/` without requiring device controls. Add `frontend/room/playwright.config.ts` and real TLS fixtures with separate browser contexts per run, two tabs and sanitised failure handling. B proves clean password setup, settings save and local-only navigation without request interception.
 - [ ] **VLR-42 · First installation to PDF** (09, 32, 41, B). Implement J1–J2 below via real Settings, Library, Cards, designer and Print. B inspects PDF bytes and revision status and verifies catalogue account scope.
 - [ ] **VLR-43 · End-to-end acceptance** (33, 42, B). Deliver the uninterrupted 15-step journey below plus film and series variants. B and P compare real Activity, bindings, cues, command order, bounded completion and persisted state after restart.
 - [ ] **VLR-44 · Playback policies** (38, 43, B). Implement J3–J4 with the shared scenarios, settings and Play on… controls. P, R and B verify exact offsets, grants, fallback, inheritance and explicit confirmation.
@@ -510,7 +510,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 28 of 54 complete. Next **VLR-41**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 29 of 54 complete. Next **VLR-24**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -522,7 +522,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | Running app | 18–28 | 18, 19, 20, 21, 22, 23 complete | 24, 25, 26, 27, 28 |
 | Interactive room | 29–35 | 29, 30, 31 complete | 32, 33, 34, 35 |
 | Scenarios | 36–40 | 36, 37 complete | 38, 39, 40 |
-| Journeys and resilience | 41–50 | Pending | 41 after 20 and 29 |
+| Journeys and resilience | 41–50 | 41 complete | 42, 43, 44, 45, 46, 47, 48, 49, 50 |
 | Delivery | 51–54 | Pending | 51 after 28, 40, 43 and 47 |
 
 After each meaningful slice, tick only verified items, update the count, next ready IDs and blockers, and append a dated handover. Include scope, files, decisions, actual commands and results, failures and fixes, review findings, residual risks, exact outstanding hardware checks and one self-contained continuation prompt. Link evidence to the tested revision or commit subject. Keep partially finished work unticked and list safe next steps. If the implementation goal authorises consecutive milestones, continue through the dependency graph, including independent work when blocked. Otherwise follow the one-slice agreement.

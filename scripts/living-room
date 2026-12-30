@@ -88,6 +88,39 @@ up() {
     status
 }
 
+browser() (
+    local browser=$1 match=$2
+    export XDG_STATE_HOME
+    XDG_STATE_HOME=$(mktemp -d)
+    launcher="$root/scripts/living-room"
+    browser_state=$XDG_STATE_HOME/beepcorn/living-room
+    # shellcheck disable=SC2329 # EXIT trap
+    cleanup() {
+        if [[ -f $browser_state/project ]]; then "$launcher" down; fi
+        rmdir "$browser_state" "$XDG_STATE_HOME/beepcorn" "$XDG_STATE_HOME"
+    }
+    trap cleanup EXIT
+    "$launcher" up
+    project=$(cat "$browser_state/project")
+    # shellcheck disable=SC2016 # Positional arguments belong to the container shell.
+    { "$launcher" access && "$launcher" bootstrap; } |
+        engine run --rm -i --network "container:$project-gateway-1" --shm-size=256m \
+            -v "$root/frontend:/work:ro" -w /work \
+            -v "$browser_state/root.crt:/tmp/vlr-ca.crt:ro" \
+            -v "$browser_state/root.crt:/etc/ssl/certs/ca-certificates.crt:ro" \
+            --tmpfs /tmp:rw,size=512m -e HOME=/tmp/browser \
+            mcr.microsoft.com/playwright:v1.58.2-noble@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d \
+            bash -ec 'umask 077
+                cat >/tmp/vlr-codes
+                python3 room/e2e/trust.py
+                ./node_modules/.bin/playwright test --config room/playwright.config.ts --project "$1" --grep "$2"' \
+            smoke "$browser" "$match"
+)
+if [[ $* == 'test --browser --suite smoke' ]]; then
+    browser chromium @smoke
+    exit
+fi
+
 [[ $# == 1 ]] || die 'Usage: scripts/living-room up|status|access|bootstrap|down'
 case $1 in up|status|access|bootstrap|down) ;; *) die 'Unknown command' ;; esac
 [[ $state == /* && $state != *'/../'* && ! -L $state ]] || die 'Unsafe room path'

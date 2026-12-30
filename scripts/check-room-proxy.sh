@@ -3,12 +3,13 @@
 # Run only inside a disposable launcher project. No additional published ports.
 set -euo pipefail
 umask 077
+source scripts/room-engine.sh
 export XDG_STATE_HOME
 XDG_STATE_HOME=$(mktemp -d)
 state=$XDG_STATE_HOME/beepcorn/living-room
 relay=
 cleanup() {
-    if [[ -n $relay ]]; then docker rm -f "$relay" >/dev/null; fi
+    if [[ -n $relay ]]; then engine rm -f "$relay" >/dev/null; fi
     if [[ -f $state/project ]]; then ./scripts/living-room down; fi
     rmdir "$state" "$XDG_STATE_HOME/beepcorn" "$XDG_STATE_HOME"
 }
@@ -18,13 +19,13 @@ project=$(cat "$state/project")
 [[ $project =~ ^beepcornvlr[0-9a-f]{24}$ ]]
 # Copy the public certificate only, readable by the unprivileged relay UID.
 chmod 644 "$state/root.crt"
-relay=$(docker run -d --pull never --network "container:$project-gateway-1" \
+relay=$(engine run -d --pull never --network "container:$project-gateway-1" \
     --read-only --cap-drop ALL --security-opt no-new-privileges:true \
     --tmpfs /tmp:size=8m --tmpfs /data:size=8m,uid=10001,gid=10001,mode=0700 \
     -v "$state/root.crt:/run/issuer.crt:ro" \
     -v "$PWD/dev/living_room/LocalProxy.caddyfile:/etc/caddy/Caddyfile:ro" \
     "$project-gateway")
-./scripts/living-room access | docker exec -i "$relay" python -c '
+./scripts/living-room access | engine exec -i "$relay" python -c '
 import http.client, json, ssl, sys, time
 from pathlib import Path
 root = Path("/data/caddy/pki/authorities/local/root.crt")
@@ -40,6 +41,7 @@ def request(method, path, body=None, **headers):
     return c.getresponse()
 
 assert request("GET", "health").status == 200
+assert request("GET", "health", Host="localhost:9444").status == 403
 assert request("GET", "snapshot").status == 401
 headers = {"X-Beepcorn-Request":"1", "Content-Type":"application/json"}
 body = json.dumps({"code":sys.stdin.readline().strip()})

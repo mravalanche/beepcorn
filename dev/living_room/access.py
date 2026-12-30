@@ -38,6 +38,7 @@ class Session:
 class Access:
     def __init__(self, now: Callable[[], float] = time.monotonic):
         self.now = now
+        self.epoch = 0
         self._code = ""
         self._until = 0.0
         self._sessions: dict[str, Session] = {}
@@ -57,6 +58,7 @@ class Access:
                     yield event
 
     def rotate(self) -> None:
+        self.epoch += 1
         self._code = ""
         self._sessions.clear()
 
@@ -176,6 +178,8 @@ class Guard:
             )
         ):
             return await error(403)(scope, receive, secure)
+        session = None
+        epoch = self.access.epoch
         if (
             room
             and path.startswith(API + "/")
@@ -196,6 +200,11 @@ class Guard:
                 return await error(413)(scope, receive, secure)
             except ConnectionError:
                 return
+            # A reset or expiry can happen while buffering a fragmented request.
+            if session and self.access.get(Request(scope)) is not session:
+                return await error(401)(scope, receive, secure)
+            if self.access.epoch != epoch:
+                return await error(409)(scope, receive, secure)
         await self.app(scope, receive, secure)
 
 

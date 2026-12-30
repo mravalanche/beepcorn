@@ -7,11 +7,12 @@ state=${XDG_STATE_HOME:-"$HOME/.local/state"}/beepcorn/living-room
 file=$root/dev/living_room/compose.yaml
 origin=https://localhost:8443
 die() { echo "$*" >&2; exit 1; }
-engine() {
-    env -i HOME="$HOME" PATH="$PATH" ROOM_FIXTURE="${fixture:-clean}" docker "$@"
-}
+# shellcheck disable=SC1091 # Checked separately with the other launcher scripts.
+source "$root/scripts/room-engine.sh"
 compose() {
-    engine compose --env-file /dev/null -p "$project" -f "$file" "$@"
+    local -a files=(-f "$file")
+    if [[ -f $state/browser-only ]]; then files+=(-f "$root/dev/living_room/browser.yaml"); fi
+    engine compose --env-file /dev/null -p "$project" "${files[@]}" "$@"
 }
 admin() { compose exec -T room python -m dev.living_room.admin "$@"; }
 check_owner() {
@@ -54,8 +55,19 @@ status() {
     id=$(compose ps -q gateway)
     [[ -n $id && $(engine inspect --format '{{.State.Health.Status}}' "$id") == healthy ]] ||
         die 'Gateway or room unavailable'
-    [[ $(engine port "$id" 8443/tcp) == 127.0.0.1:8443 ]] || die 'Expected a loopback-only gateway'
+    if [[ -f $state/browser-only ]]; then
+        [[ $(engine inspect -f '{{.HostConfig.NetworkMode}}' "$id") == none ]] ||
+            die 'Expected a networkless browser and gateway'
+    else
+        [[ $(engine port "$id" 8443/tcp) == 127.0.0.1:8443 ]] || die 'Expected a loopback-only gateway'
+    fi
     compose exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$state/root.crt"
+    [[ $(engine inspect -f '{{.HostConfig.NetworkMode}}' "$(compose ps -q room)") == none ]] ||
+        die 'Expected a networkless room'
+    compose exec -T room python -c 'import os, socket
+assert os.getuid() != 0
+assert {name for _, name in socket.if_nameindex()} == {"lo"}
+assert not os.path.exists("/var/run/docker.sock")'
     admin status
     echo "Household $origin/"
     echo "Simulation $origin/room/"
@@ -129,7 +141,7 @@ elif [[ ${1:-} == test && ${2:-} == --suite && ${3:-} == resilience ]]; then
     exit
 fi
 
-browser() (
+browser_case() (
     local browser=$1 match=$2 seed=clean second=bootstrap
     if [[ $match == @policies || $match == @boundaries || $match == @recovery ]]; then seed=family; second=login; fi
     local -a mounts=()
@@ -138,8 +150,6 @@ browser() (
         echo "Review images in $review"
         mounts+=(-v "$review:/review")
     fi
-    export XDG_STATE_HOME
-    XDG_STATE_HOME=$(mktemp -d)
     launcher="$root/scripts/living-room"
     worker=
     exchange=$XDG_STATE_HOME/exchange
@@ -152,11 +162,13 @@ browser() (
             rm -f -- "$exchange/request" "$exchange/code" "$exchange"/code.*
             rmdir "$exchange"
         fi
-        if [[ -f $browser_state/project ]]; then "$launcher" down; fi
-        rmdir "$browser_state" "$XDG_STATE_HOME/beepcorn" "$XDG_STATE_HOME"
     }
     trap cleanup EXIT
-    "$launcher" up --fixture "$seed"
+    if [[ -f $browser_state/project ]]; then
+        "$launcher" reset --fixture "$seed"
+    else
+        "$launcher" up --fixture "$seed"
+    fi
     project=$(cat "$browser_state/project")
     if [[ $match == @workbench ]]; then
         mkdir "$exchange"
@@ -184,17 +196,50 @@ browser() (
                 ./node_modules/.bin/playwright test --config room/playwright.config.ts --project "$1" --grep "$2"' \
             smoke "$browser" "$match"
 )
-if [[ ${1:-} == test && ${2:-} == --browser && ${3:-} == --suite && $# == 4 ]]; then
-    case "$4" in
-        controls|timeline|auth-off|journey-film|journey-series|policies|boundaries|recovery|workbench|mobile|visual) browser chromium "@$4" ;;
-        mobile-webkit) browser webkit @mobile ;;
-        visual-webkit) browser webkit @visual ;;
-        smoke)
-            browser chromium @smoke
-            browser chromium @auth-off
+
+browser_suite() (
+    export XDG_STATE_HOME
+    XDG_STATE_HOME=$(mktemp -d)
+    # shellcheck disable=SC2329 # EXIT trap
+    remove_suite() {
+        local dir=$XDG_STATE_HOME/beepcorn/living-room
+        if [[ -f $dir/project ]]; then "$root/scripts/living-room" down; fi
+        rm -f -- "$dir/browser-only"
+        if [[ -d $dir ]]; then rmdir "$dir" "$XDG_STATE_HOME/beepcorn"; fi
+        rmdir "$XDG_STATE_HOME"
+    }
+    trap remove_suite EXIT
+    mkdir -p "$XDG_STATE_HOME/beepcorn/living-room"
+    touch "$XDG_STATE_HOME/beepcorn/living-room/browser-only"
+    local -a cases
+    case "$1" in
+        full)
+            cases=(smoke auth-off journey-film journey-series policies boundaries recovery
+                controls timeline workbench mobile mobile-webkit visual visual-webkit)
             ;;
+        smoke) cases=(journey-series auth-off) ;;
+        controls|timeline|auth-off|journey-film|journey-series|policies|boundaries|recovery|workbench|mobile|visual|mobile-webkit|visual-webkit)
+            cases=("$1") ;;
         *) die 'Unknown browser suite' ;;
     esac
+    local name
+    for name in "${cases[@]}"; do
+        echo "Browser case $name"
+        case $name in
+            *-webkit) browser_case webkit "@${name%-webkit}" ;;
+            *) browser_case chromium "@$name" ;;
+        esac
+    done
+)
+if [[ ${1:-} == test && ${2:-} == --browser && ${3:-} == --suite ]]; then
+    repeat=1
+    if [[ $# == 6 && $5 == --repeat && $6 =~ ^([1-9]|10)$ ]]; then
+        repeat=$6
+    elif [[ $# != 4 ]]; then die 'Expected a browser suite and optionally --repeat 1 to 10'; fi
+    for ((round=1; round<=repeat; round++)); do
+        echo "Browser pass $round of $repeat"
+        browser_suite "$4"
+    done
     exit
 fi
 

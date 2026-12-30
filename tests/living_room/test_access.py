@@ -151,3 +151,32 @@ async def test_expired_or_rotated_stream_drops_pending_payload() -> None:
         assert [event async for event in access.stream(request, events())] == [
             b"before"
         ]
+
+
+@pytest.mark.parametrize("rotate", [True, False])
+async def test_slow_upload_rechecks_session(tmp_path: Path, rotate: bool) -> None:
+    room = Room(RoomConfig(tmp_path), ATLAS)
+    now = 0
+    room.access = Access(lambda: now)
+    host = create_host(room)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=host), base_url=ORIGIN, headers=GUARD
+    ) as client:
+        granted = await client.post(API + "/access", json={"code": room.access.issue()})
+
+        async def chunks():
+            nonlocal now
+            yield b'{"name":'
+            if rotate:
+                room.access.rotate()
+            else:
+                now += TTL
+            yield b'"film-night"}'
+
+        result = await client.post(
+            API + "/scenarios/select",
+            headers={"X-Room-CSRF": granted.json()["csrf"]},
+            content=chunks(),
+        )
+        assert result.status_code == 401
+        assert room.workbench and room.workbench.selected is None

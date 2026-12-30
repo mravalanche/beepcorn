@@ -373,6 +373,7 @@ See the [ledger](docs/development/living-room-evidence.md) for checks and [§15]
 - **VLR-44** Passed expanded family Chromium policies journey including exact offsets, web confirmation, return to inheritance, missing and returned episodes and post-play commands. Fixed the history baseline to capture before removal. 36 headless policy and boundary cases passed.
 - **VLR-45** Passed boundaries and recovery in Chromium including phone mismatch, duplicate and lost readback, expiry, cancellation and unrelated playback. Waited for the household verification version before cancelling. Cleared stale lift instructions with reader test coverage.
 - **VLR-48** The full R4–6 race suite passed with both release orders, independent device traces, acknowledgement and settings changes, new parked writer and settings-at-effect regressions, seeded orders and overnight checks. P and R passed for the shared presets.
+- **VLR-28** At a500730 rebuilt an untagged production image from git archive. Compose, all file bytes, default routes, image and browser smoke passed. Independent review found slow session expiry and Docker context risks. Rechecked session after upload, pinned a local Linux socket, forced the browser gateway to network none, enforced proxy authority. Two slow-request regressions and both Docker ownership and proxy tests passed. Keep production default unchanged.
 
 ## Next prompt
 

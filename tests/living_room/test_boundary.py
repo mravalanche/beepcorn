@@ -87,3 +87,27 @@ def test_distribution_gate_rejects_dynamic_chunks_and_wheel_leaks(
         package.writestr("dev/living_room/__init__.py", "")
     with pytest.raises(ValueError, match="wheel entry"):
         check["wheel"](wheel)
+
+
+def test_launcher_pins_local_socket_and_ignores_remote_context(tmp_path: Path) -> None:
+    import subprocess
+
+    stub = tmp_path / "docker"
+    stub.write_text("""#!/bin/bash
+set -eu
+[[ -z ${DOCKER_CONTEXT:-} && -z ${DOCKER_HOST:-} ]]
+[[ $1 == --host && ( $2 == unix:///var/run/docker.sock || $2 == unix:///run/user/$UID/docker.sock ) ]]
+[[ $3 == version ]]
+""")
+    stub.chmod(0o700)
+    subprocess.run(
+        ["bash", "-eu", "-c", "source scripts/room-engine.sh; engine version"],
+        env={
+            "PATH": f"{tmp_path}:/usr/bin:/bin",
+            "HOME": str(tmp_path),
+            "DOCKER_CONTEXT": "external",
+            "DOCKER_HOST": "ssh://unavailable.invalid",
+        },
+        check=True,
+        timeout=5,
+    )

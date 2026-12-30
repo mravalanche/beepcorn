@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Bridge synchronous Pairing writes to later physical effects and observations."""
+
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from threading import BoundedSemaphore
+from typing import Literal
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException
+
+from beepcorn.pairing import Method, Pairing
+from beepcorn.tag_events import TAG_URL_PREFIX
+from dev.living_room.readers import Readers
+
+
+@dataclass(frozen=True, slots=True)
+class Write:
+    session: UUID
+    version: int
+    card: str
+    generation: int
+    content: str = field(repr=False)
+
+
+def _validated(url: str) -> str:
+    try:
+        value = UUID(url.removeprefix(TAG_URL_PREFIX))
+    except ValueError:
+        raise OSError("Invalid write") from None
+    if value.version != 4 or url != TAG_URL_PREFIX + str(value):
+        raise OSError("Invalid write")
+    return url
+
+
+class Writer:
+    """One adapter per saved reader. Retire before replacing a registry entry."""
+
+    def __init__(
+        self,
+        readers: Readers,
+        device: str,
+        reader_id: UUID,
+        pairing: Pairing,
+        *,
+        available: Callable[[], bool],
+        capacity: int = 8,
+    ):
+        self.readers = readers
+        self.device = device
+        self.reader_id = reader_id
+        self.pairing = pairing
+        self.available = available
+        self._loop = asyncio.get_running_loop()
+        self._space = BoundedSemaphore(capacity)
+        self.retired = False
+        self.write_ms = 500
+        self.readback_ms = 500
+        self.effect: Literal["write", "unchanged", "corrupt"] = "write"
+        self.verification: Literal["read", "lost", "duplicate"] = "read"
+
+    @property
+    def methods(self) -> tuple[Method, ...]:
+        slot = self.readers.slots[self.device]
+        if self.retired or not slot.connected or not self.available():
+            return ()
+        return slot.capabilities.methods
+
+    def write(self, session_id: UUID, version: int, url: str) -> None:
+        # Called with Pairing's lock held, including from a FastAPI worker.
+        # Capture the immutable slot and defer *all* callbacks to the owner loop.
+        slot = self.readers.slots[self.device]
+        if not slot.card or slot.substituted or "writer" not in self.methods:
+            raise OSError("Writer unavailable")
+        command = Write(
+            session_id, version, slot.card, slot.generation, _validated(url)
+        )
+        if not self._space.acquire(blocking=False):
+            raise OSError("Writer busy")
+        try:
+            local = asyncio.get_running_loop() is self._loop
+        except RuntimeError:
+            local = False
+        if local:
+            self._enqueue(command)
+            return
+        try:
+            self._loop.call_soon_threadsafe(self._enqueue, command)
+        except RuntimeError:
+            self._space.release()
+            raise OSError("Writer closed") from None
+
+    def _enqueue(self, command: Write) -> None:
+        world = self.readers.world
+        if self.retired:
+            self._space.release()
+            return
+        try:
+            task = world.clock.spawn(
+                self._perform(command), name="write-" + self.device
+            )
+        except RuntimeError:
+            self._space.release()
+            self.retired = True
+            self._loop.call_soon(self.pairing.disconnect, self.device)
+            return
+        task.add_done_callback(lambda _: self._space.release())
+
+    def _current(self, command: Write) -> bool:
+        slot = self.readers.slots[self.device]
+        if (
+            slot.card != command.card
+            or slot.generation != command.generation
+            or "writer" not in self.methods
+        ):
+            return False
+        try:
+            status = self.pairing.status(command.session)
+        except HTTPException:
+            return False
+        return (
+            status.reader_id == self.reader_id
+            and status.version == command.version
+            and status.status == "verify"
+        )
+
+    async def _perform(self, command: Write) -> None:
+        world = self.readers.world
+        world.emit("reader", self.device, "write", "accepted")
+        await world.clock.sleep(self.write_ms / 1000)
+        if not self._current(command):
+            world.emit("reader", self.device, "write", "stale")
+            return
+        sticker = self.readers.props[command.card]
+        if self.effect != "unchanged":
+            content = (
+                command.content
+                if self.effect == "write"
+                else TAG_URL_PREFIX + str(uuid4())
+            )
+            self.readers.props[command.card] = replace(sticker, content=content)
+            world.changed(command.card)
+        world.emit(
+            "reader",
+            self.device,
+            "write",
+            "applied" if self.effect == "write" else "failed",
+        )
+        await world.clock.sleep(self.readback_ms / 1000)
+        if self.verification == "lost":
+            world.emit("reader", self.device, "readback", "lost")
+            return
+        if not self._current(command):
+            world.emit("reader", self.device, "readback", "stale")
+            return
+        observed = self.readers.report(self.device)
+        if observed.kind not in ("tag", "blank"):
+            world.emit("reader", self.device, "readback", "failed")
+            return
+        for _ in range(2 if self.verification == "duplicate" else 1):
+            self.pairing.readback(command.session, command.version, observed.content)
+            world.emit("reader", self.device, "readback", "observed")
+
+    def phone(self, session_id: UUID, version: int, card: str) -> None:
+        """Copy only the active pairing URL after lifting, without navigation."""
+        if (
+            "phone" not in self.methods
+            or self.readers.slots[self.device].card is not None
+        ):
+            raise ValueError("Lift the card first")
+        sticker = self.readers.props[card]
+        if (
+            not sticker.enabled
+            or not sticker.readable
+            or any(slot.card == card for slot in self.readers.slots.values())
+        ):
+            raise ValueError("Card unavailable")
+        session = self.pairing.status(session_id)
+        if (
+            session.reader_id != self.reader_id
+            or session.version != version
+            or session.status != "phone"
+            or not session.tag_url
+            or self.pairing.ports.get(self.device) is not self
+        ):
+            raise ValueError("No matching phone step")
+        self.readers.props[card] = replace(sticker, content=_validated(session.tag_url))
+        self.readers.world.changed(card)
+        self.readers.world.emit("reader", self.device, "phone", "applied")

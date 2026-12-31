@@ -501,10 +501,10 @@ Record client versions separately for Shield, Android TV and Google TV. A simula
 
 These are implementation gates. Leave unchecked until supported by evidence.
 
-- [ ] A fresh checkout launches with one documented command. Clean and family modes, readiness, persistent restart, reset and teardown are rehearsed.
+- [x] A fresh checkout launches with one documented command. Clean and family modes, readiness, persistent restart, reset and teardown are rehearsed.
 - [x] Both tabs work against the real app. Every virtual device, profile, card, time control and injected failure is interactive and observable.
 - [x] The complete journey, J1–J8 and R1–R6 pass with positive and negative evidence, deterministic replay, recording and regression examples.
-- [ ] Production has no simulator runtime, routes, test authentication or enabled hardware capability. Isolation, privacy, source and licensing checks pass.
+- [x] Production has no simulator runtime, routes, test authentication or enabled hardware capability. Isolation, privacy, source and licensing checks pass.
 - [x] Both themes and desktop, tablet and mobile interactions have been visually reviewed, corrected and rechecked.
 - [ ] Existing checks, new suites, repeated passes, resource checks and independent reviews are complete. Remaining hardware evidence is explicitly pending in accurate guides.
 - [ ] All intended changes are committed and pushed. A clear implementation PR targets develop and required CI passes at the recorded head. No merge or publication.

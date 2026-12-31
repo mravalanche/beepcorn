@@ -62,3 +62,15 @@ All application, room and browser code is unchanged since `e89c314`. A host temp
 | L | Fresh `0a979b9`, seed 27. 120 fault, race and timing cases passed. Two 24-hour trials matched, each with 10,000 titles, 21 refreshes, 1,000 interactions across two rooms, 20 restarts and 10,751 events. |
 | Launch and cleanup | Second checkout `0a979b9`. Repeated clean and disposable family startup, household setup, both sign-ins, retained family playback, app and container restart, down/up, both resets and confirmed destruction. Preserved the same position and held state with no replay or authority. `check-room-ownership.sh` rejected a foreign volume. `check-room-proxy.sh` passed two TLS hops, invalid origins, session protection and immediate event streaming. No external proxy was configured. |
 | D | Clean Git export of `651c9e2`. Validated production Compose and built an untagged local image. The verifier matched every source file and byte. Image and browser smokes passed as a non-root app, including health, SPA, PDF, licence, public archive, mobile menu and sign-in. The production browser smoke simulates HTTPS. The room journeys use actual TLS. [Hosted CI](https://github.com/mravalanche/beepcorn/actions/runs/52867887868) passed all six jobs and the required aggregate. |
+| B | Fresh `e89c314`, the final room and household code. `test --browser --suite full --repeat 3` passed 42 of 42 cases across three consecutive projects, one worker and no retries. Each pass included both uninterrupted journeys, auth off, recovery, recording, mobile Chromium and touch WebKit, and both visual matrices. The independent visual review covered 128 layouts and retained 34 examples. |
+
+### Extended run measurements
+
+Both runs used the same Linux x86_64 Python 3.12.16 process. It retained the first bounded trace for the comparison. Each run started and finished with one task and two sockets. Active checkpoints held 14 tasks and seven sockets. Both peaked at two streams and a backlog of 117.
+
+| Run | Cold start | Ready | Refresh | Elapsed | CPU time | Peak RSS | Growth from ready |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 12 ms | 0.93 s | 0.30 s | 22.25 s | 22.37 s | 151.1 MiB | 30.5 MiB |
+| 2 | 9 ms | 0.92 s | 0.27 s | 22.94 s | 23.01 s | 189.2 MiB | 19.4 MiB |
+
+Both stayed within the [measured budgets](living-room/checks.md#before-review). The results describe these bounded trials on this runner. Real client resource usage, network timings and playback guarantees remain [unverified](living-room/hardware.md).

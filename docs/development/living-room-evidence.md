@@ -44,3 +44,8 @@ Python node IDs are relative to [tests/living_room](../../tests/living_room). Br
 ## Verification environment
 
 Linux x86_64, Docker Engine 29.1.3, Compose 2.40.3, uv 0.13.7, Python 3.12, Node 22.22.1 and Playwright 1.58.2. The CLI and [command groups](virtual-living-room.md#command-key) use the locked dependencies. Reviewers checked isolation, production scope, scenario replay, deferred effects, timing, navigation, failure recovery and documentation against the plan. A local test port collision and interrupted parallel browser processes were excluded from pass counts. The clean suites run with one host Python process and serial browser cases.
+
+### Corrected implementation · e89c314
+
+- [CI required](https://github.com/mravalanche/beepcorn/actions/runs/52865167832) passed the six-job gate, including the networkless room check and amd64 and arm64 source verification. Release and publication jobs were skipped.
+- In a networkless Playwright container Firefox 146.0.1 rejected the issuer for both URLs before import. It loaded both pages after importing the public CA into its disposable NSS profile and rejected both again after deleting the profile. No system trust was changed. The graphical certificate dialogue was not exercised.

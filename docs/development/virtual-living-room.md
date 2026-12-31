@@ -340,7 +340,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 ### Delivery
 
 - [x] **VLR-51 · Bounded CI** (28, 40, 43, 47, B). Add the section 13 smoke gate, failure artefacts and delivery-policy tests. Verify D, B and CI syntax, fail a local negative control and show the aggregate rejects failures and skips.
-- [ ] **VLR-52 · Developer guides** (35, 40, 49, B). Complete the guides, screenshots, hardware report, troubleshooting and evidence ledger in section 13. Check links, commands and filenames. Confirm every assertion has a test or a specific pending hardware entry.
+- [x] **VLR-52 · Developer guides** (35, 40, 49, B). Complete the guides, screenshots, hardware report, troubleshooting and evidence ledger in section 13. Check links, commands and filenames. Confirm every assertion has a test or a specific pending hardware entry.
 - [ ] **VLR-53 · Independent review and rehearsal** (50–52, B). Perform the full review in section 13. Remediate, rebuild from a clean export, run P, F, D, B, R and L and repeat the quick start. Record limitations and reviewed evidence.
 - [ ] **VLR-54 · Implementation PR** (53, G). Update the draft PR opened after the first implementation milestone, verify the branch, mark it ready for review, inspect required checks, correct failures and record the final head and result. No merge or promotion.
 
@@ -505,13 +505,13 @@ These are implementation gates. Leave unchecked until supported by evidence.
 - [ ] Both tabs work against the real app. Every virtual device, profile, card, time control and injected failure is interactive and observable.
 - [ ] The complete journey, J1–J8 and R1–R6 pass with positive and negative evidence, deterministic replay, recording and regression examples.
 - [ ] Production has no simulator runtime, routes, test authentication or enabled hardware capability. Isolation, privacy, source and licensing checks pass.
-- [ ] Both themes and desktop, tablet and mobile interactions have been visually reviewed, corrected and rechecked.
+- [x] Both themes and desktop, tablet and mobile interactions have been visually reviewed, corrected and rechecked.
 - [ ] Existing checks, new suites, repeated passes, resource checks and independent reviews are complete. Remaining hardware evidence is explicitly pending in accurate guides.
 - [ ] All intended changes are committed and pushed. A clear implementation PR targets develop and required CI passes at the recorded head. No merge or publication.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 50 of 54 complete. Next **VLR-50**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 51 of 54 complete. Next **VLR-50**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -524,7 +524,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | Interactive room | 29–35 | 29, 30, 31, 32, 33, 34, 35 complete | Done |
 | Scenarios | 36–40 | 36, 37, 38, 39, 40 complete | Done |
 | Journeys and resilience | 41–50 | 41, 42, 43, 44, 45, 46, 47, 48, 49 complete | 50 |
-| Delivery | 51–54 | 51 complete | 52, 53, 54 |
+| Delivery | 51–54 | 51, 52 complete | 53, 54 |
 
 After each meaningful slice, tick only verified items, update the count, next ready IDs and blockers, and append a dated handover. Include scope, files, decisions, actual commands and results, failures and fixes, review findings, residual risks, exact outstanding hardware checks and one self-contained continuation prompt. Link evidence to the tested revision or commit subject. Keep partially finished work unticked and list safe next steps. If the implementation goal authorises consecutive milestones, continue through the dependency graph, including independent work when blocked. Otherwise follow the one-slice agreement.
 

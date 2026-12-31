@@ -6,6 +6,7 @@ from typing import Protocol
 
 from beepcorn.media_selector import PlaybackSelection
 from beepcorn.scan_dispatcher import DestinationSnapshot
+from beepcorn.timing import Deadline
 
 
 class PlaybackError(Exception):
@@ -19,6 +20,7 @@ class StreamRequest:
     profile_id: str
     selection: PlaybackSelection
     expected: DestinationSnapshot
+    card_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +45,10 @@ class PlexPlayer(Protocol):
 
 
 async def start_verified(
-    player: PlexPlayer, request: StreamRequest
+    player: PlexPlayer,
+    request: StreamRequest,
+    *,
+    timeout_scope: Deadline = asyncio.timeout,
 ) -> DestinationSnapshot:
     if not request.expected.available or not all(
         value.strip()
@@ -55,7 +60,7 @@ async def start_verified(
         )
     ):
         raise PlaybackError("invalid_request")
-    async with asyncio.timeout(15):
+    async with timeout_scope(15):
         budget = request.selection.episode_budget
         if budget is not None and (
             type(budget) is not int
@@ -85,6 +90,10 @@ async def start_verified(
         or session.status != "playing"
         or session.profile_id != request.profile_id
         or session.media_key != request.selection.media_key
+        or (
+            request.card_id is not None
+            and session.card_id not in (None, request.card_id)
+        )
     ):
         raise PlaybackError("unverified_stream")
     return snapshot

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
-import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+import random
+from collections.abc import Awaitable, Callable, Iterator, Mapping
+from contextlib import contextmanager, suppress
+from dataclasses import replace
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
@@ -34,6 +36,7 @@ from beepcorn.scan_dispatcher import (
     TagScan,
 )
 from beepcorn.tag_events import parse_tag_event
+from beepcorn.timing import REAL_TIME, Timing
 
 
 class PlayerPort(Destination, EndPort, Protocol): ...
@@ -64,6 +67,12 @@ Cue = Literal["read", "success", "confirm", "unknown_tag", "failure"]
 Feedback = Callable[[str, Cue], Awaitable[None]]
 
 
+class PlaybackObserver(Protocol):
+    def begin(self, reader_id: UUID, continuation: bool) -> Callable[[], None]: ...
+    def committed(self, request_id: UUID, entry: int) -> None: ...
+    def suppressed(self, device: str) -> None: ...
+
+
 class Pipeline:
     def __init__(
         self,
@@ -71,12 +80,25 @@ class Pipeline:
         pairing: Pairing,
         ports: Mapping[str, PlayerPort],
         feedback: Feedback | None,
+        *,
+        timing: Timing = REAL_TIME,
+        observer: PlaybackObserver | None = None,
+        disabled_feedback: Callable[[str, Cue], None] | None = None,
+        reader_allowed: Callable[[str, str], bool] | None = None,
+        choose: Callable[[tuple[str, ...]], str] = random.choice,
     ):
         self.engine = engine
         self.pairing = pairing
         self.ports = ports
         self.feedback = feedback
-        self.dispatcher = ScanDispatcher()
+        self.observer = observer
+        self.disabled_feedback = disabled_feedback
+        self.reader_allowed = reader_allowed
+        self.timing = timing
+        self.choose = choose
+        self.dispatcher = ScanDispatcher(
+            clock=timing.monotonic, lock_factory=timing.lock
+        )
         self.owners: dict[str, SessionOwner] = {}
         self._epochs: dict[str, int] = {}
         self.configure(load(engine))
@@ -123,9 +145,33 @@ class Pipeline:
                 ),
             )
 
+    @contextmanager
+    def _observe(
+        self, reader_id: UUID, *, continuation: bool = False
+    ) -> Iterator[None]:
+        # Observability is best effort. Never suppress an error from playback.
+        finish = None
+        if self.observer:
+            with suppress(Exception):
+                finish = self.observer.begin(reader_id, continuation)
+        try:
+            yield
+        finally:
+            if finish:
+                with suppress(Exception):
+                    finish()
+
+    def _committed(self, request_id: UUID, entry: int) -> None:
+        if self.observer:
+            with suppress(Exception):
+                self.observer.committed(request_id, entry)
+
     async def scan(self, payload: object) -> Outcome:
         event = parse_tag_event(payload)
         if not self.pairing.present(event.device_id, event.tag_id):
+            if self.observer:
+                with suppress(Exception):
+                    self.observer.suppressed(event.device_id)
             return Outcome(outcome="ignored")
         with self.engine.connect() as db:
             reader = db.scalar(
@@ -139,6 +185,19 @@ class Pipeline:
         return await self.route(UUID(reader), card_id, tag=event.tag_id)
 
     async def route(
+        self,
+        reader_id: UUID,
+        card_id: int | None,
+        *,
+        tag: str | None = None,
+        confirmation: UUID | None = None,
+    ) -> Outcome:
+        with self._observe(reader_id):
+            return await self._route(
+                reader_id, card_id, tag=tag, confirmation=confirmation
+            )
+
+    async def _route(
         self,
         reader_id: UUID,
         card_id: int | None,
@@ -172,7 +231,10 @@ class Pipeline:
             else None
         )
         key = str(reader.destination_id)
+        if self.reader_allowed and not self.reader_allowed(str(reader_id), key):
+            return Outcome(outcome="unavailable")
         epoch = self._epochs.get(key, 0)
+        admitted = self.preferences
         port = self.ports.get(key)
         request_id = uuid4()
         owner = self.owners.setdefault(key, SessionOwner())
@@ -191,7 +253,7 @@ class Pipeline:
             details: ActivityDetails | None = None,
         ):
             with self.engine.begin() as db:
-                record_activity(
+                entry = record_activity(
                     db,
                     ActivityEvent(
                         kind=kind,
@@ -203,11 +265,14 @@ class Pipeline:
                         details=details or ActivityDetails(),
                     ),
                 )
+            self._committed(request_id, entry)
 
         async def cue(value: Cue):
+            if tag and not self.preferences.feedback and self.disabled_feedback:
+                self.disabled_feedback(reader.ha_device_id, value)
             if self.feedback and tag and self.preferences.feedback:
                 try:
-                    async with asyncio.timeout(2):
+                    async with self.timing.timeout(2):
                         await self.feedback(reader.ha_device_id, value)
                 except (OSError, ValueError, RuntimeError):
                     log(
@@ -219,19 +284,32 @@ class Pipeline:
                     )
 
         async def observe(destination_id: str):
-            if epoch != self._epochs.get(key, 0) or not port:
+            if (
+                admitted is not self.preferences
+                or epoch != self._epochs.get(key, 0)
+                or not port
+            ):
                 return DestinationSnapshot(0, available=False)
             try:
-                async with asyncio.timeout(5):
+                async with self.timing.timeout(5):
                     state = await port.snapshot()
             except (OSError, ValueError, RuntimeError, PlaybackError):
                 self.destination_lost(key)
                 raise
             if not state.available:
                 self.destination_lost(key)
-            if epoch != self._epochs.get(key, 0):
+            if admitted is not self.preferences or epoch != self._epochs.get(key, 0):
                 return DestinationSnapshot(0, available=False)
             return state
+
+        def still_bound() -> bool:
+            with self.engine.connect() as db:
+                return (
+                    db.scalar(
+                        select(bindings.c.card_id).where(bindings.c.tag_id == tag)
+                    )
+                    == card_id
+                )
 
         async def submit(intent: PlaybackIntent):
             assert port
@@ -258,12 +336,21 @@ class Pipeline:
                     )
                 ):
                     raise PlaybackError("configuration_changed")
+            if tag:
+                intent = replace(intent, binding_current=still_bound)
             log("playback_request", "pending")
             if intent.action in ("start", "switch", "next_episode"):
                 owner.cancel()
             try:
                 prefs = self.preferences
-                result = await play(port, intent, str(request_id), prefs.policy)
+                result = await play(
+                    port,
+                    intent,
+                    str(request_id),
+                    prefs.policy,
+                    timing=self.timing,
+                    choose=self.choose,
+                )
                 observed = await observe(key)
                 if prefs is self.preferences:
                     owner.accept(intent, result, observed, prefs.end)
@@ -273,12 +360,18 @@ class Pipeline:
                 owner.cancel()
                 raise
 
-        if tag:
+        async def acknowledge() -> None:
             log("scan", "pending")
             await cue("read")
+
         try:
             result = await self.dispatcher.tap(
-                scan, observe, submit, web=tag is None, confirmation=confirmation
+                scan,
+                observe,
+                submit,
+                web=tag is None,
+                confirmation=confirmation,
+                acknowledge=acknowledge if tag else None,
             )
         except TimeoutError:
             response = Outcome(outcome="timeout")
@@ -332,14 +425,21 @@ class Pipeline:
         owner = self.owners.get(key)
         if not owner:
             return
-        port = self.ports[key]
+        port = self.ports.get(key)
+        if not port:
+            owner.cancel()
+            return
 
         async def advance(intent: PlaybackIntent, after_key: str):
+            with self._observe(UUID(intent.reader_id), continuation=True):
+                return await continue_series(intent, after_key)
+
+        async def continue_series(intent: PlaybackIntent, after_key: str):
             request_id = uuid4()
 
             def record(kind: ActivityKind, outcome: ActivityOutcome):
                 with self.engine.begin() as db:
-                    record_activity(
+                    entry = record_activity(
                         db,
                         ActivityEvent(
                             kind=kind,
@@ -350,6 +450,7 @@ class Pipeline:
                             request_id=request_id,
                         ),
                     )
+                self._committed(request_id, entry)
 
             record("playback_request", "pending")
             try:
@@ -359,10 +460,12 @@ class Pipeline:
                     str(request_id),
                     self.preferences.policy,
                     after_key=after_key,
+                    timing=self.timing,
+                    choose=self.choose,
                 )
-                if await port.snapshot() != DestinationSnapshot(
-                    result.revision, result.session
-                ):
+                async with self.timing.timeout(5):
+                    observed = await port.snapshot()
+                if observed != DestinationSnapshot(result.revision, result.session):
                     raise PlaybackError("session_mismatch")
             except SeriesExhausted:
                 record("playback_outcome", "ignored")
@@ -374,7 +477,15 @@ class Pipeline:
             return result
 
         await owner.finish(
-            port, prior, idle, reason, advance, lock=self.dispatcher.lock(key)
+            port,
+            prior,
+            idle,
+            reason,
+            advance,
+            lock=self.dispatcher.lock(key),
+            sleep=self.timing.sleep,
+            monotonic=self.timing.monotonic,
+            timeout_scope=self.timing.timeout,
         )
 
 

@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.room-poster, .room-poster-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.room-poster {
+  background-image: url("../../public/assets/fixture-posters.webp");
+  background-size: 300% 200%;
+}
+
+.room-poster[data-tile="1"] { background-position: 50% 0; }
+.room-poster[data-tile="2"] { background-position: 100% 0; }
+.room-poster[data-tile="3"] { background-position: 0 100%; }
+.room-poster[data-tile="4"] { background-position: 50% 100%; }
+.room-poster[data-tile="5"] { background-position: 100% 100%; }
+
+.room-poster-fallback {
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+  font-size: var(--ui-type-small);
+  border: 0.0625rem dashed currentColor;
+}

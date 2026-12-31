@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	log {
+		output discard
+	}
+}
+
+https://localhost:8443 {
+	tls internal
+	reverse_proxy unix//run/gateway/room.sock {
+		header_up -Forwarded
+		header_up -X-Forwarded-*
+		header_up -X-Real-IP
+		flush_interval -1
+	}
+}

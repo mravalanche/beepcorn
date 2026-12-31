@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "held-reconnect",
+  "fixture": "family@1",
+  "seed": 27,
+  "steps": [
+    {"at_ms": 0, "op": "fault", "target": "desk", "on": "read", "effect": "fail"},
+    {"at_ms": 0, "op": "present", "card": "film", "reader": "desk"},
+    {"at_ms": 1, "op": "disconnect", "target": "ha"},
+    {"at_ms": 1, "op": "expect", "metric": "ha.connected", "equals": false},
+    {"at_ms": 50, "op": "connect", "target": "ha"},
+    {"at_ms": 51, "op": "wait", "metric": "ha.connected", "equals": true, "deadline_ms": 1050},
+    {"at_ms": 1050, "op": "expect", "metric": "ha.subscriptions", "equals": 2},
+    {"at_ms": 1050, "op": "expect", "metric": "desk.card", "equals": "film"},
+    {"at_ms": 1100, "op": "report", "reader": "desk"},
+    {"at_ms": 2100, "op": "report", "reader": "desk"},
+    {"at_ms": 10000, "op": "forbid", "target": "lounge", "action": "start"},
+    {"at_ms": 10000, "op": "expect", "metric": "desk.success_cues", "equals": 0},
+    {"at_ms": 10001, "op": "lift", "reader": "desk"},
+    {"at_ms": 10002, "op": "present", "card": "film", "reader": "desk"},
+    {"at_ms": 10002, "op": "expect", "metric": "lounge.verified_profile", "equals": "alex"},
+    {"at_ms": 10002, "op": "expect", "metric": "desk.success_cues", "equals": 1},
+    {"at_ms": 10002, "op": "expect", "metric": "lounge.starts", "equals": 1}
+  ]
+}

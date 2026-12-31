@@ -38,8 +38,9 @@ jobs:
           uv run --locked pytest -W error
           uv run --locked ruff check
           uv run --locked ruff format --check
-          uvx --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests
+          uvx --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests dev/living_room
           uv build --no-sources
+          python scripts/check-production.py dist/*.whl
 
   frontend:
     runs-on: ubuntu-24.04
@@ -59,6 +60,8 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
           npm run build
+          npm run build:room
+          python3 ../scripts/check-production.py dist
           npm run build-storybook
 
   visual:
@@ -106,10 +109,37 @@ jobs:
   image:
     uses: ./.github/workflows/release-dry-run.yml
 
+  room:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: npm --prefix frontend ci --no-audit --no-fund
+      - name: Verify the isolated room and replay scenarios
+        run: |
+          shellcheck -x scripts/living-room scripts/room-engine.sh scripts/check-room-*.sh
+          bash scripts/check-room-ownership.sh
+          python3 scripts/check-room-ci.py "$RUNNER_TEMP/room-failure.json"
+      - name: Upload only allowlisted room evidence
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: room-failure
+          path: ${{ runner.temp }}/room-failure.json
+          if-no-files-found: ignore
+          retention-days: 5
+
   required:
     name: CI required
     if: always()
-    needs: [backend, frontend, visual, audit, image]
+    needs: [backend, frontend, visual, audit, image, room]
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: read
@@ -122,7 +152,7 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          jq -e 'length == 5 and all(.[]; .result == "success")' <<< "$RESULTS"
+          jq -e 'length == 6 and keys == ["audit", "backend", "frontend", "image", "room", "visual"] and all(.[]; .result == "success")' <<< "$RESULTS"
           if [[ "$GITHUB_BASE_REF" == main ]]; then
             test "$HEAD_REPO" = "$GITHUB_REPOSITORY"
             case "$GITHUB_HEAD_REF" in

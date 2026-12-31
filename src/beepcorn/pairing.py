@@ -190,6 +190,31 @@ class Pairing:
             self._sessions[state.id] = lease
             return state.model_copy()
 
+    def latest(self, reader_id: UUID) -> tuple[Session, float] | None:
+        """Read-only status, including the final step during its retention window."""
+        with self._lock:
+            now = self.clock()
+            for lease in reversed(self._sessions.values()):
+                if (
+                    lease.session.reader_id != reader_id
+                    or now >= lease.deadline + TIMEOUT
+                ):
+                    continue
+                session = lease.session.model_copy()
+                if session.status not in TERMINAL and now >= lease.deadline:
+                    session.status = "expired"
+                    session.tag_url = session.replace_title = None
+                return session, lease.deadline
+        return None
+
+    def current(self, reader_id: UUID) -> Session | None:
+        """A detached view of the active lease for a trusted reader."""
+        with self._lock:
+            for lease in self._active():
+                if lease.session.reader_id == reader_id:
+                    return lease.session.model_copy()
+        return None
+
     def status(self, key: UUID) -> Session:
         with self._lock:
             lease = self._get(key)
@@ -253,7 +278,11 @@ class Pairing:
         else:
             lease.move("verify")
             try:
-                self.ports[lease.device].write(state.id, state.version, url)
+                port = self.ports.get(lease.device)
+                if not port:
+                    lease.move("disconnected")
+                    return
+                port.write(state.id, state.version, url)
             except OSError:
                 lease.move("failed")
 

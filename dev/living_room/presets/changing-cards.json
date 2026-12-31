@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "changing-cards",
+  "fixture": "family@1",
+  "seed": 27,
+  "steps": [
+    {"at_ms": 0, "op": "manual_start", "room": "lounge", "profile": "sam", "item": "boat"},
+    {"at_ms": 100, "op": "present", "card": "film", "reader": "desk"},
+    {"at_ms": 200, "op": "lift", "reader": "desk"},
+    {"at_ms": 300, "op": "present", "card": "series", "reader": "desk"},
+    {"at_ms": 400, "op": "lift", "reader": "desk"},
+    {"at_ms": 500, "op": "present", "card": "film", "reader": "desk"},
+    {"at_ms": 600, "op": "count", "target": "desk", "action": "scan", "outcome": "confirm", "equals": 3, "source": "app"},
+    {"at_ms": 600, "op": "expect", "metric": "lounge.start_attempts", "equals": 0},
+    {"at_ms": 600, "op": "expect", "metric": "lounge.item", "equals": "boat"},
+    {"at_ms": 600, "op": "expect", "metric": "lounge.owned", "equals": false},
+    {"at_ms": 700, "op": "rescan", "reader": "desk"},
+    {"at_ms": 700, "op": "expect", "metric": "lounge.verified_profile", "equals": "alex"},
+    {"at_ms": 700, "op": "expect", "metric": "lounge.item", "equals": "film"},
+    {"at_ms": 700, "op": "expect", "metric": "lounge.start_attempts", "equals": 1},
+    {"at_ms": 700, "op": "expect", "metric": "desk.success_cues", "equals": 1}
+  ]
+}

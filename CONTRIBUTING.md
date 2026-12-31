@@ -7,11 +7,16 @@ uv sync --locked
 uv run --locked pytest -W error
 uv run --locked ruff check
 uv run --locked ruff format --check
-uvx --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests
+uvx --from pyright==1.1.408 pyright --pythonpath .venv/bin/python src tests dev/living_room
 uv build --no-sources
+uv run --locked python scripts/check-production.py dist/*.whl
 ```
 
 The tests use temporary SQLite data and integration fixtures. Some Home Assistant tests open a loopback socket. Use synthetic library data, test tokens and fictional household names in tests, stories and examples.
+
+## Test a household journey
+
+The [Virtual Living Room](docs/development/living-room/README.md) runs the app with a fictional catalogue, readers and players. Use it to reproduce a fault, review the scene or try a policy without hardware. Follow the [test guide](docs/development/living-room/checks.md) for isolated browser runs and the [scenario guide](docs/development/living-room/scenarios.md) for replay. CI requires a two-tab journey and repeatable presets alongside the existing checks. Keep real integration tests separate and explicitly authorised.
 
 ## Run the backend
 
@@ -32,6 +37,8 @@ Run these commands from the repository root.
 npm ci --prefix frontend
 npm test --prefix frontend
 npm run build --prefix frontend
+python3 scripts/check-production.py frontend/dist
+npm run build:room --prefix frontend
 npm run build-storybook --prefix frontend
 ```
 

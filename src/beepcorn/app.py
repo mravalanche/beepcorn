@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+import random
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
@@ -8,8 +9,10 @@ from pathlib import Path
 from anyio import create_task_group
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse
 from httpx import AsyncBaseTransport
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from beepcorn import (
     activity,
@@ -30,24 +33,39 @@ from beepcorn import (
 )
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 from beepcorn.distribution import mount_distribution
+from beepcorn.home_assistant import HomeAssistantClient
 from beepcorn.plex import suppress_wire_debug
 from beepcorn.plex_sign_in import PlexSignIn
+from beepcorn.timing import Timing
 
 
 def create_app(
     data_dir: Path | None = None,
     *,
     plex_transport: AsyncBaseTransport | None = None,
+    ha_client: Callable[[settings.Settings], HomeAssistantClient] = HomeAssistantClient,
+    catalogue_interval: int | None = None,
     pairing_ports: Mapping[str, pairing.ReaderPort] | None = None,
     playback_ports: Mapping[str, playback_api.PlayerPort] | None = None,
+    observer: playback_api.PlaybackObserver | None = None,
     feedback: playback_api.Feedback | None = None,
+    disabled_feedback: Callable[[str, playback_api.Cue], None] | None = None,
+    reader_allowed: Callable[[str, str], bool] | None = None,
+    timing: Timing | None = None,
+    choose: Callable[[tuple[str, ...]], str] = random.choice,
 ) -> FastAPI:
+    timers = timing or Timing()
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings_overrides = settings.read_environment()
         app.state.plex_token_override = plex_settings.read_environment()
-        app.state.plex_sign_in = PlexSignIn()
-        catalogue_interval = catalogue.read_sync_interval()
+        app.state.plex_sign_in = PlexSignIn(timing.monotonic if timing else None)
+        interval = (
+            catalogue.read_sync_interval()
+            if catalogue_interval is None
+            else catalogue_interval
+        )
         suppress_wire_debug()
         engine = create_database_engine(
             get_data_dir() if data_dir is None else data_dir
@@ -55,21 +73,33 @@ def create_app(
         try:
             migrate_database(engine)
             app.state.database = engine
-            app.state.pairing = pairing.Pairing(engine, pairing_ports or {})
+            app.state.pairing = pairing.Pairing(
+                engine,
+                pairing_ports if pairing_ports is not None else {},
+                clock=timers.monotonic,
+            )
             app.state.playback = playback_api.Pipeline(
                 engine,
                 app.state.pairing,
                 playback_ports if playback_ports is not None else {},
                 feedback,
+                observer=observer,
+                disabled_feedback=disabled_feedback,
+                reader_allowed=reader_allowed,
+                timing=timers,
+                choose=choose,
             )
             refresher = catalogue.CatalogueRefresher(
-                engine, app.state.plex_token_override, plex_transport
+                engine,
+                app.state.plex_token_override,
+                plex_transport,
+                sleep_for=timing.sleep if timing else None,
             )
             app.state.catalogue_refresher = refresher
             async with create_task_group() as tasks:
                 await tasks.start(activity.maintain_activity, engine)
-                if catalogue_interval:
-                    tasks.start_soon(refresher.maintain, catalogue_interval)
+                if interval:
+                    tasks.start_soon(refresher.maintain, interval)
                 try:
                     yield
                 finally:
@@ -80,6 +110,7 @@ def create_app(
     app = FastAPI(title="Beepcorn", version=version("beepcorn"), lifespan=lifespan)
     app.state.auth_controls = auth.AuthControls()
     app.state.plex_transport = plex_transport
+    app.state.ha_client = ha_client
     app.include_router(auth.router)
     app.include_router(settings.router, dependencies=[Depends(auth.require_access)])
     app.include_router(
@@ -117,16 +148,26 @@ def create_app(
             headers={"Cache-Control": "no-store"},
         )
 
-    @app.middleware("http")
-    async def prevent_api_caching(
-        request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
-        response = await call_next(request)
-        if request.url.path.startswith("/api/v1/"):
-            response.headers["Cache-Control"] = "no-store"
-        return response
-
+    app.add_middleware(_PreventAPICaching)
     return app
+
+
+class _PreventAPICaching:
+    """Keep endpoints in the caller's task, including when waiting on a player."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not scope["path"].startswith("/api/v1/"):
+            return await self.app(scope, receive, send)
+
+        async def prevent(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, prevent)
 
 
 app = create_app()

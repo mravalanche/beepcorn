@@ -7,6 +7,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from beepcorn.timing import Deadline
+
 Command = Literal["wake_player", "wake_tv", "select_input", "launch_plex"]
 
 
@@ -33,6 +35,7 @@ async def prepare_tv(
     before_command: Callable[[], Awaitable[None]] | None = None,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    timeout_scope: Deadline = asyncio.timeout,
 ) -> bool:
     """Return whether we explicitly woke an initially sleeping TV."""
     if not math.isfinite(timeout) or timeout <= 0:
@@ -41,7 +44,7 @@ async def prepare_tv(
     sent: set[Command] = set()
     initially_off: bool | None = None
     # Bound blocked adapter calls as well as polling with a simulated clock.
-    async with asyncio.timeout(timeout):
+    async with timeout_scope(timeout):
         while True:
             state = await tv.observe()
             if clock() >= deadline:

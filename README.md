@@ -26,6 +26,8 @@ A running instance responds with `{"status":"ok"}`. The default port is availabl
 
 ## Guides
 
+To try a tap without connecting your household, [run the Virtual Living Room](docs/development/living-room/README.md). Play a fictional film, disconnect a reader or interrupt playback while watching what Beepcorn does.
+
 - [Install, configure and back up Beepcorn](docs/install.md)
 - [Set up Plex, Home Assistant, readers and destinations](docs/using-beepcorn.md)
 - [Use the HTTP API](docs/api.md)

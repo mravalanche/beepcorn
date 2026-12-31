@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "episode-evening",
+  "fixture": "family@1",
+  "seed": 27,
+  "steps": [
+    {"at_ms": 0, "op": "defaults", "preferences": {"policy": {"episode_limit": 2}, "end": {"action": "leave", "delay_seconds": 0}}},
+    {"at_ms": 0, "op": "present", "card": "series", "reader": "desk"},
+    {"at_ms": 0, "op": "expect", "metric": "lounge.verified_profile", "equals": "alex"},
+    {"at_ms": 0, "op": "expect", "metric": "lounge.item", "equals": "series-1-3"},
+    {"at_ms": 0, "op": "expect", "metric": "lounge.position_ms", "equals": 330000},
+    {"at_ms": 0, "op": "expect", "metric": "lounge.remaining", "equals": 1},
+    {"at_ms": 869999, "op": "expect", "metric": "lounge.starts", "equals": 1},
+    {"at_ms": 870000, "op": "expect", "metric": "lounge.item", "equals": "series-2-1"},
+    {"at_ms": 870000, "op": "expect", "metric": "alex.series-1-3.watched", "equals": true},
+    {"at_ms": 870000, "op": "expect", "metric": "lounge.remaining", "equals": 0},
+    {"at_ms": 870000, "op": "expect", "metric": "lounge.owned", "equals": true},
+    {"at_ms": 2069999, "op": "expect", "metric": "lounge.position_ms", "equals": 1199999},
+    {"at_ms": 2070000, "op": "expect", "metric": "alex.series-2-1.watched", "equals": true},
+    {"at_ms": 2070000, "op": "expect", "metric": "lounge.status", "equals": "idle"},
+    {"at_ms": 2100000, "op": "expect", "metric": "alex.series-2-2.watched", "equals": false},
+    {"at_ms": 2100000, "op": "expect", "metric": "lounge.starts", "equals": 2},
+    {"at_ms": 2100000, "op": "expect", "metric": "lounge.start_attempts", "equals": 2},
+    {"at_ms": 2100000, "op": "forbid", "target": "lounge", "action": "playing", "since_ms": 870001}
+  ]
+}

@@ -246,8 +246,10 @@ a positive integer `card_id`. Check the response's `outcome`. The standard
 installation returns `unavailable` without an enabled destination adapter.
 A `confirm` response includes a one-use `confirmation` UUID. After the
 viewer approves, send it with the same IDs before the window expires.
-A changed session invalidates the confirmation. Only `submitted` indicates
-a verified action. Other outcomes are `ignored`, `unknown_tag`, `timeout`,
+A changed session invalidates the confirmation. A tap already in flight when
+the switch prompt appears cannot approve it. Present the card again after
+the prompt. A scan queued across a change of playback settings fails closed.
+Only `submitted` indicates a verified action. Other outcomes are `ignored`, `unknown_tag`, `timeout`,
 `mismatch` and `failed`. Inspect Activity and the player before retrying.
 
 ## Activity

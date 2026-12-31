@@ -3,6 +3,7 @@
 /data/
 /dist/
 /frontend/dist/
+/frontend/dist-room/
 /frontend/node_modules/
 /frontend/storybook-static/
 /frontend/playwright-report/

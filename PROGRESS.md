@@ -298,7 +298,7 @@
 - The published image had source instructions in its platform labels but no index description. scripts/build-image.sh now sets and checks the GHCR index description for subsequent builds. No package, release or production changes made. Verify public visibility is intentional. The main-only release-automation environment still needs RELEASE_PLEASE_TOKEN.
 - The host lacked libatk. Used the project's Playwright container to check a 320 px header in both themes. The documentation link checker, `docker compose config --quiet`, `shellcheck scripts/build-image.sh`, `git diff --check` and all ten delivery tests passed. Live release and sync remain untested. Device evidence is unchanged.
 
-## Next prompt
+## README handover
 
 Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR and develop CI read-only. After merge, verify the new commit-specific GHCR index description and public source instructions. Do not change package visibility, merge, promote, create secrets or publish. Keep hardware evidence separate.
 
@@ -323,3 +323,23 @@ Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR an
 - The first WebKit pass failed on print overflow. A subsequent menu height assertion caught the stretched dialog. After both fixes the Playwright Docker runs passed 42 Chromium checks (npm run test:visual) and 38 WebKit checks (--browser=webkit --grep-invert 'reference collection', excluding Chromium screenshot baselines). Reviewed fixture images including both themes, 320–1440px, landscape, the print sheet and the menu. Desktop baselines unchanged.
 - Repeated npm test --prefix frontend (76 passed), npm run build and build-storybook --prefix frontend, uv build --no-sources, docker build -t beepcorn:mobile-check ., bash scripts/smoke-image.sh beepcorn:mobile-check and bash scripts/smoke-browser.sh beepcorn:mobile-check. All passed. Python verification above still applies. No device Safari, physical keyboard inset, actual home screen installation or hardware checks. No production deployment.
 - Continuation prompt: Check CI required and review feedback on feature/mobile-browser against develop. If a physical iPhone is available, check Safari keyboard and safe area behaviour and the saved home screen icon. Keep simulation evidence separate.
+
+## Virtual Living Room · 30–31 December 2026
+
+[Implementation tracker](docs/development/virtual-living-room.md#17-persistent-implementation-progress-tracker) · [Launch and controls](docs/development/living-room/README.md) · [Results and commands](docs/development/living-room-evidence.md) · [PR 4](https://github.com/mravalanche/beepcorn/pull/4)
+
+- **VLR-01–49.** Added the isolated host, virtual devices and scenarios in `dev/living_room`, the launcher, separate dashboard and two-tab journeys in `frontend/room`, and Python coverage in `tests/living_room`. Beepcorn owns pairing and playback decisions. Shared timing and lifecycle interfaces use normal production defaults. The networkless runtime and private gateway require separate access. Production includes the corresponding source without enabling the simulator.
+- **VLR-50–52.** Merged mobile PR 3 via `origin/develop` at `78bb825`. Independent reviews led to fixes for premature switch confirmation, stale queued work, profile changes, delayed startup, recording and replay, cancellation and sticker status. Added the sixth CI gate and the reviewed guides. The ledger records reproducible failures, fixes and clean results. The audit reports Pillow CVE-2026-137940 with no listed fix.
+- **VLR-53 rehearsal.** Fresh checkouts passed P, F, R and L, two startup and retention rehearsals, disposable Firefox trust removal, the local proxy, foreign ownership refusal and production image checks. All 42 cases passed in three consecutive full browser runs with no retries. See the ledger for tested revisions, limits and resource measurements.
+- **Boundaries.** All integration results are simulated. Keep live drivers disabled. The [hardware report](docs/development/living-room/hardware.md) lists pending Plex, client queue and autoplay, HA, TV, Shield, NFC, printing and household checks. No household access, release, publication or merge. Preserve the unrelated untracked `PROGRESS-2026-12-29.md`.
+- **VLR-54.** Updated PR 4 with scope, verification, screenshots and limits and marked it ready for review against `develop`. [CI required passed](https://github.com/mravalanche/beepcorn/actions/runs/52869784134) on `3b1732b`. The [PR checks](https://github.com/mravalanche/beepcorn/pull/4/checks) track the final documentation commit.
+
+## PR 4 integration review · 31 December 2026
+
+- Reviewed the production changes, simulator isolation, CI and frontend. Compared the trees of the three previously squash-merged PRs with their branch tips. All matched. The local roadmap snapshot and generated dashboard remain outside the change.
+- Fixed stream admission in `dev/living_room/control.py` and conflicting card evidence in `src/beepcorn/plex_playback.py`. Updated `ARCHITECTURE.md` and documented the manual refresh for additional control tabs in `docs/development/living-room/scenarios.md`.
+- The new regression cases initially admitted a seventeenth stream and accepted evidence for a different card. After the fixes, `.venv/bin/pytest -q -W error tests/living_room/test_control.py` passed six cases with loopback access and `.venv/bin/pytest -q -W error tests/test_plex_playback.py tests/test_playback.py` passed 29. Ruff lint and format checks passed. See the [PR checks](https://github.com/mravalanche/beepcorn/pull/4/checks) for full verification. All device evidence remains simulated.
+
+## Next prompt
+
+Read AGENTS.md, PROGRESS.md and docs/development/living-room/hardware.md. Check the latest develop CI and identify the next outstanding hardware check. Keep live services disabled unless explicitly authorised. Preserve the local roadmap snapshot.

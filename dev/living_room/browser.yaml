@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Playwright joins this network namespace. Neither service gets a route to the host.
+services:
+  gateway:
+    ports: !reset []
+    networks: !reset []
+    network_mode: none

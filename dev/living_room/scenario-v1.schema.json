@@ -1,0 +1,2424 @@
+{
+  "$defs": {
+    "Advance": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "advance",
+          "title": "Op",
+          "type": "string"
+        },
+        "ms": {
+          "exclusiveMinimum": 0,
+          "maximum": 604800000,
+          "title": "Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "ms"
+      ],
+      "title": "Advance",
+      "type": "object"
+    },
+    "CardIntent": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "enum": [
+            "delete_card",
+            "save_poster"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "card": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "title": "Card",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "card"
+      ],
+      "title": "CardIntent",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "claim",
+          "title": "Op",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "password",
+            "disabled"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "mode"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Clear": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "clear",
+          "title": "Op",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "enum": [
+                "desk",
+                "hall",
+                "phone",
+                "den"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "lounge",
+                "study"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "shield",
+                "study-shield"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "ha",
+                "plex"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Target"
+        },
+        "on": {
+          "anyOf": [
+            {
+              "enum": [
+                "present",
+                "report",
+                "lift",
+                "rescan",
+                "substitute",
+                "read",
+                "write",
+                "readback",
+                "phone",
+                "cue",
+                "connect",
+                "disconnect",
+                "subscribe",
+                "snapshot",
+                "state",
+                "service",
+                "scan",
+                "removed",
+                "wake_player",
+                "wake_tv",
+                "select_input",
+                "launch_plex",
+                "sleep",
+                "home",
+                "off",
+                "power",
+                "network",
+                "ready",
+                "discover",
+                "identity",
+                "pin",
+                "libraries",
+                "catalogue",
+                "poster",
+                "refresh",
+                "progress",
+                "profile",
+                "visibility",
+                "start",
+                "observe",
+                "playing",
+                "pause",
+                "buffer",
+                "resume",
+                "restart",
+                "seek",
+                "stop",
+                "end",
+                "autoplay",
+                "confirmation",
+                "verification",
+                "binding",
+                "lease",
+                "ownership",
+                "grant",
+                "request",
+                "gate",
+                "activity_scan",
+                "activity_request",
+                "activity_result",
+                "activity_connection",
+                "outcome",
+                "advance",
+                "step",
+                "speed",
+                "reset",
+                "restart_app",
+                "inventory",
+                "television",
+                "manual_start",
+                "fault",
+                "release",
+                "availability",
+                "latency",
+                "feedback",
+                "arm",
+                "trigger",
+                "clear",
+                "record",
+                "replay"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "On"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "target"
+      ],
+      "title": "Clear",
+      "type": "object"
+    },
+    "Configure": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "save_reader",
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "programming",
+            "playback",
+            "both"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "room": {
+          "anyOf": [
+            {
+              "enum": [
+                "lounge",
+                "study"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Room"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "enum": [
+                "account",
+                "alex",
+                "sam",
+                "restricted"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "reader",
+        "role"
+      ],
+      "title": "Configure",
+      "type": "object"
+    },
+    "Connect": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "connect",
+            "disconnect"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "enum": [
+                "desk",
+                "hall",
+                "phone",
+                "den"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "lounge",
+                "study"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "shield",
+                "study-shield"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "ha",
+                "plex"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Target"
+        },
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "target",
+        "at_ms"
+      ],
+      "title": "Connect",
+      "type": "object"
+    },
+    "ConnectPlex": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "connect_plex",
+          "title": "Op",
+          "type": "string"
+        },
+        "account": {
+          "default": "account",
+          "enum": [
+            "account",
+            "restricted"
+          ],
+          "title": "Account",
+          "type": "string"
+        },
+        "libraries": {
+          "default": "both",
+          "enum": [
+            "both",
+            "films",
+            "series"
+          ],
+          "title": "Libraries",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op"
+      ],
+      "title": "ConnectPlex",
+      "type": "object"
+    },
+    "Connection": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "connect",
+            "disconnect"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "enum": [
+                "desk",
+                "hall",
+                "phone",
+                "den"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "lounge",
+                "study"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "shield",
+                "study-shield"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "ha",
+                "plex"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Target"
+        }
+      },
+      "required": [
+        "op",
+        "target"
+      ],
+      "title": "Connection",
+      "type": "object"
+    },
+    "Count": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "enum": [
+            "count",
+            "forbid"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "enum": [
+                "desk",
+                "hall",
+                "phone",
+                "den"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "lounge",
+                "study"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "shield",
+                "study-shield"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "ha",
+                "plex"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "film",
+                "series",
+                "blank",
+                "spare",
+                "unknown",
+                "disabled",
+                "unreadable"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "app",
+                "clock"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Target"
+        },
+        "action": {
+          "enum": [
+            "present",
+            "report",
+            "lift",
+            "rescan",
+            "substitute",
+            "read",
+            "write",
+            "readback",
+            "phone",
+            "cue",
+            "connect",
+            "disconnect",
+            "subscribe",
+            "snapshot",
+            "state",
+            "service",
+            "scan",
+            "removed",
+            "wake_player",
+            "wake_tv",
+            "select_input",
+            "launch_plex",
+            "sleep",
+            "home",
+            "off",
+            "power",
+            "network",
+            "ready",
+            "discover",
+            "identity",
+            "pin",
+            "libraries",
+            "catalogue",
+            "poster",
+            "refresh",
+            "progress",
+            "profile",
+            "visibility",
+            "start",
+            "observe",
+            "playing",
+            "pause",
+            "buffer",
+            "resume",
+            "restart",
+            "seek",
+            "stop",
+            "end",
+            "autoplay",
+            "confirmation",
+            "verification",
+            "binding",
+            "lease",
+            "ownership",
+            "grant",
+            "request",
+            "gate",
+            "activity_scan",
+            "activity_request",
+            "activity_result",
+            "activity_connection",
+            "outcome",
+            "advance",
+            "step",
+            "speed",
+            "reset",
+            "restart_app",
+            "inventory",
+            "television",
+            "manual_start",
+            "fault",
+            "release",
+            "availability",
+            "latency",
+            "feedback",
+            "arm",
+            "trigger",
+            "clear",
+            "record",
+            "replay"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "enum": [
+                "control",
+                "reader",
+                "card",
+                "ha",
+                "tv",
+                "shield",
+                "plex",
+                "app",
+                "clock",
+                "remote",
+                "fault",
+                "scenario"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "enum": [
+                "accepted",
+                "attempt",
+                "applied",
+                "observed",
+                "delivered",
+                "ignored",
+                "rejected",
+                "pending",
+                "failed",
+                "success",
+                "unknown",
+                "timeout",
+                "mismatch",
+                "unavailable",
+                "stale",
+                "dropped",
+                "muted",
+                "disabled",
+                "confirm",
+                "unknown_tag",
+                "completed",
+                "stopped",
+                "cancelled",
+                "expired",
+                "lost",
+                "blocked",
+                "read"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Outcome"
+        },
+        "since_ms": {
+          "default": 0,
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "Since Ms",
+          "type": "integer"
+        },
+        "equals": {
+          "default": 0,
+          "maximum": 50000,
+          "minimum": 0,
+          "title": "Equals",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "target",
+        "action"
+      ],
+      "title": "Count",
+      "type": "object"
+    },
+    "CreateCard": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "create_card",
+          "title": "Op",
+          "type": "string"
+        },
+        "card": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "title": "Card",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "enum": [
+                "film",
+                "boat",
+                "remake",
+                "sequel",
+                "missing-art",
+                "bad-art",
+                "new-art"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "series",
+                "empty",
+                "exhausted",
+                "rewatch"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Title"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "card",
+        "title"
+      ],
+      "title": "CreateCard",
+      "type": "object"
+    },
+    "Defaults": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "defaults",
+          "title": "Op",
+          "type": "string"
+        },
+        "preferences": {
+          "$ref": "#/$defs/RecordedPreferences"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "preferences"
+      ],
+      "title": "Defaults",
+      "type": "object"
+    },
+    "Destination": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "enum": [
+            "save_destination",
+            "delete_destination"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "room": {
+          "enum": [
+            "lounge",
+            "study"
+          ],
+          "title": "Room",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "room"
+      ],
+      "title": "Destination",
+      "type": "object"
+    },
+    "EndPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "default": "leave",
+          "enum": [
+            "leave",
+            "home",
+            "off"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "delay_seconds": {
+          "default": 0,
+          "maximum": 86400,
+          "minimum": 0,
+          "title": "Delay Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "EndPolicy",
+      "type": "object"
+    },
+    "Expect": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "metric": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9_-]*){1,2}$",
+          "title": "Metric",
+          "type": "string"
+        },
+        "equals": {
+          "anyOf": [
+            {
+              "maximum": 604800000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "pattern": "^[a-z][a-z0-9-]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Equals"
+        },
+        "op": {
+          "const": "expect",
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "metric",
+        "equals",
+        "op"
+      ],
+      "title": "Expect",
+      "type": "object"
+    },
+    "Fault": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "fault",
+          "title": "Op",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "enum": [
+                "desk",
+                "hall",
+                "phone",
+                "den"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "lounge",
+                "study"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "shield",
+                "study-shield"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "ha",
+                "plex"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Target"
+        },
+        "on": {
+          "enum": [
+            "present",
+            "report",
+            "lift",
+            "rescan",
+            "substitute",
+            "read",
+            "write",
+            "readback",
+            "phone",
+            "cue",
+            "connect",
+            "disconnect",
+            "subscribe",
+            "snapshot",
+            "state",
+            "service",
+            "scan",
+            "removed",
+            "wake_player",
+            "wake_tv",
+            "select_input",
+            "launch_plex",
+            "sleep",
+            "home",
+            "off",
+            "power",
+            "network",
+            "ready",
+            "discover",
+            "identity",
+            "pin",
+            "libraries",
+            "catalogue",
+            "poster",
+            "refresh",
+            "progress",
+            "profile",
+            "visibility",
+            "start",
+            "observe",
+            "playing",
+            "pause",
+            "buffer",
+            "resume",
+            "restart",
+            "seek",
+            "stop",
+            "end",
+            "autoplay",
+            "confirmation",
+            "verification",
+            "binding",
+            "lease",
+            "ownership",
+            "grant",
+            "request",
+            "gate",
+            "activity_scan",
+            "activity_request",
+            "activity_result",
+            "activity_connection",
+            "outcome",
+            "advance",
+            "step",
+            "speed",
+            "reset",
+            "restart_app",
+            "inventory",
+            "television",
+            "manual_start",
+            "fault",
+            "release",
+            "availability",
+            "latency",
+            "feedback",
+            "arm",
+            "trigger",
+            "clear",
+            "record",
+            "replay"
+          ],
+          "title": "On",
+          "type": "string"
+        },
+        "phase": {
+          "default": "before",
+          "enum": [
+            "before",
+            "after",
+            "observation"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "effect": {
+          "enum": [
+            "delay",
+            "fail",
+            "drop",
+            "duplicate",
+            "reorder",
+            "disconnect",
+            "stale",
+            "corrupt",
+            "conflict",
+            "barrier"
+          ],
+          "title": "Effect",
+          "type": "string"
+        },
+        "occurrence": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 50000,
+          "title": "Occurrence",
+          "type": "integer"
+        },
+        "hits": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "maximum": 50000,
+          "title": "Hits",
+          "type": "integer"
+        },
+        "expires_ms": {
+          "anyOf": [
+            {
+              "maximum": 604800000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires Ms"
+        },
+        "required": {
+          "default": true,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "ms": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 604800000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ms"
+        },
+        "barrier": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9-]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Barrier"
+        },
+        "conflict": {
+          "anyOf": [
+            {
+              "enum": [
+                "wrong_player",
+                "wrong_profile",
+                "wrong_item",
+                "wrong_input"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conflict"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "target",
+        "on",
+        "effect"
+      ],
+      "title": "Fault",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "description": "Launch members together, then open each admission barrier exactly once.",
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "group",
+          "title": "Op",
+          "type": "string"
+        },
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/Member"
+          },
+          "maxItems": 16,
+          "minItems": 2,
+          "title": "Actions",
+          "type": "array"
+        },
+        "release": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "minItems": 2,
+          "title": "Release",
+          "type": "array"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "actions",
+        "release"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "Inventory": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "inventory",
+          "title": "Op",
+          "type": "string"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "enum": [
+                "film",
+                "boat",
+                "remake",
+                "sequel",
+                "missing-art",
+                "bad-art",
+                "new-art"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "series",
+                "empty",
+                "exhausted",
+                "rewatch"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "series-1-1",
+                "series-1-3",
+                "series-2-1",
+                "series-2-2",
+                "exhausted-1-1",
+                "exhausted-1-2",
+                "exhausted-1-3",
+                "rewatch-1-1",
+                "rewatch-1-2"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Item"
+        },
+        "change": {
+          "enum": [
+            "remove",
+            "restore",
+            "rename",
+            "original",
+            "replaced",
+            "missing",
+            "malformed"
+          ],
+          "title": "Change",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "item",
+        "change"
+      ],
+      "title": "Inventory",
+      "type": "object"
+    },
+    "Local": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "enum": [
+            "restart_app",
+            "connect_ha",
+            "refresh"
+          ],
+          "title": "Op",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op"
+      ],
+      "title": "Local",
+      "type": "object"
+    },
+    "ManualStart": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "manual_start",
+          "title": "Op",
+          "type": "string"
+        },
+        "room": {
+          "enum": [
+            "lounge",
+            "study"
+          ],
+          "title": "Room",
+          "type": "string"
+        },
+        "profile": {
+          "enum": [
+            "account",
+            "alex",
+            "sam",
+            "restricted"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "enum": [
+                "film",
+                "boat",
+                "remake",
+                "sequel",
+                "missing-art",
+                "bad-art",
+                "new-art"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "series-1-1",
+                "series-1-3",
+                "series-2-1",
+                "series-2-2",
+                "exhausted-1-1",
+                "exhausted-1-2",
+                "exhausted-1-3",
+                "rewatch-1-1",
+                "rewatch-1-2"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Item"
+        },
+        "position_ms": {
+          "default": 0,
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "Position Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "room",
+        "profile",
+        "item"
+      ],
+      "title": "ManualStart",
+      "type": "object"
+    },
+    "Member": {
+      "additionalProperties": false,
+      "properties": {
+        "barrier": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "title": "Barrier",
+          "type": "string"
+        },
+        "action": {
+          "discriminator": {
+            "mapping": {
+              "approve_switch": "#/$defs/WebPlay",
+              "buffer": "#/$defs/RemoteButton",
+              "connect": "#/$defs/Connection",
+              "disconnect": "#/$defs/Connection",
+              "lift": "#/$defs/ReaderButton",
+              "pause": "#/$defs/RemoteButton",
+              "phone": "#/$defs/Placement",
+              "play": "#/$defs/WebPlay",
+              "present": "#/$defs/Placement",
+              "report": "#/$defs/ReaderButton",
+              "rescan": "#/$defs/ReaderButton",
+              "restart": "#/$defs/RemoteButton",
+              "resume": "#/$defs/RemoteButton",
+              "stop": "#/$defs/RemoteButton",
+              "substitute": "#/$defs/Placement"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Placement"
+            },
+            {
+              "$ref": "#/$defs/ReaderButton"
+            },
+            {
+              "$ref": "#/$defs/Connection"
+            },
+            {
+              "$ref": "#/$defs/RemoteButton"
+            },
+            {
+              "$ref": "#/$defs/WebPlay"
+            }
+          ],
+          "title": "Action"
+        }
+      },
+      "required": [
+        "barrier",
+        "action"
+      ],
+      "title": "Member",
+      "type": "object"
+    },
+    "Overrides": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "overrides",
+          "title": "Op",
+          "type": "string"
+        },
+        "card": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "title": "Card",
+          "type": "string"
+        },
+        "overrides": {
+          "$ref": "#/$defs/PlaybackOverrides"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "card",
+        "overrides"
+      ],
+      "title": "Overrides",
+      "type": "object"
+    },
+    "Pair": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "pair",
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        },
+        "cards": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "title": "Cards",
+          "type": "array"
+        },
+        "method": {
+          "enum": [
+            "writer",
+            "phone"
+          ],
+          "title": "Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "reader",
+        "cards",
+        "method"
+      ],
+      "title": "Pair",
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "present",
+            "substitute",
+            "phone"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        },
+        "card": {
+          "enum": [
+            "film",
+            "series",
+            "blank",
+            "spare",
+            "unknown",
+            "disabled",
+            "unreadable"
+          ],
+          "title": "Card",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "reader",
+        "card"
+      ],
+      "title": "Placement",
+      "type": "object"
+    },
+    "Play": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "play",
+            "approve_switch"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        },
+        "card": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "title": "Card",
+          "type": "string"
+        },
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "reader",
+        "card",
+        "at_ms"
+      ],
+      "title": "Play",
+      "type": "object"
+    },
+    "PlaybackOverrides": {
+      "additionalProperties": false,
+      "properties": {
+        "film_start": {
+          "anyOf": [
+            {
+              "enum": [
+                "start",
+                "resume"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Film Start"
+        },
+        "exhaustion": {
+          "anyOf": [
+            {
+              "enum": [
+                "random",
+                "least_recently_watched",
+                "stop"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exhaustion"
+        },
+        "episode_limit": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Episode Limit"
+        }
+      },
+      "title": "PlaybackOverrides",
+      "type": "object"
+    },
+    "PlaybackPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "film_start": {
+          "default": "start",
+          "enum": [
+            "start",
+            "resume"
+          ],
+          "title": "Film Start",
+          "type": "string"
+        },
+        "exhaustion": {
+          "default": "random",
+          "enum": [
+            "random",
+            "least_recently_watched",
+            "stop"
+          ],
+          "title": "Exhaustion",
+          "type": "string"
+        },
+        "episode_limit": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Episode Limit",
+          "type": "integer"
+        }
+      },
+      "title": "PlaybackPolicy",
+      "type": "object"
+    },
+    "Present": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "present",
+            "substitute",
+            "phone"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        },
+        "card": {
+          "enum": [
+            "film",
+            "series",
+            "blank",
+            "spare",
+            "unknown",
+            "disabled",
+            "unreadable"
+          ],
+          "title": "Card",
+          "type": "string"
+        },
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "reader",
+        "card",
+        "at_ms"
+      ],
+      "title": "Present",
+      "type": "object"
+    },
+    "ReaderAction": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "lift",
+            "report",
+            "rescan"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        },
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "reader",
+        "at_ms"
+      ],
+      "title": "ReaderAction",
+      "type": "object"
+    },
+    "ReaderButton": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "lift",
+            "report",
+            "rescan"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "reader"
+      ],
+      "title": "ReaderButton",
+      "type": "object"
+    },
+    "ReaderIntent": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "enum": [
+            "delete_reader",
+            "confirm_pairing",
+            "retry_pairing",
+            "cancel_pairing"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "reader"
+      ],
+      "title": "ReaderIntent",
+      "type": "object"
+    },
+    "RecordedPreferences": {
+      "additionalProperties": false,
+      "description": "Keep every nested value immutable after preview.",
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/PlaybackPolicy"
+        },
+        "film_rescan": {
+          "default": "pause_resume",
+          "enum": [
+            "pause_resume",
+            "ignore",
+            "restart"
+          ],
+          "title": "Film Rescan",
+          "type": "string"
+        },
+        "series_rescan": {
+          "default": "pause_resume",
+          "enum": [
+            "pause_resume",
+            "ignore",
+            "restart",
+            "next_episode"
+          ],
+          "title": "Series Rescan",
+          "type": "string"
+        },
+        "confirmation_seconds": {
+          "default": 5,
+          "maximum": 300,
+          "minimum": 1,
+          "title": "Confirmation Seconds",
+          "type": "integer"
+        },
+        "end": {
+          "$ref": "#/$defs/EndPolicy"
+        },
+        "feedback": {
+          "default": true,
+          "title": "Feedback",
+          "type": "boolean"
+        }
+      },
+      "title": "RecordedPreferences",
+      "type": "object"
+    },
+    "Release": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "release",
+          "title": "Op",
+          "type": "string"
+        },
+        "barrier": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "title": "Barrier",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "barrier"
+      ],
+      "title": "Release",
+      "type": "object"
+    },
+    "Remote": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "pause",
+            "buffer",
+            "resume",
+            "restart",
+            "stop"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "room": {
+          "enum": [
+            "lounge",
+            "study"
+          ],
+          "title": "Room",
+          "type": "string"
+        },
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "room",
+        "at_ms"
+      ],
+      "title": "Remote",
+      "type": "object"
+    },
+    "RemoteButton": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "pause",
+            "buffer",
+            "resume",
+            "restart",
+            "stop"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "room": {
+          "enum": [
+            "lounge",
+            "study"
+          ],
+          "title": "Room",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "room"
+      ],
+      "title": "RemoteButton",
+      "type": "object"
+    },
+    "Seek": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "seek",
+          "title": "Op",
+          "type": "string"
+        },
+        "room": {
+          "enum": [
+            "lounge",
+            "study"
+          ],
+          "title": "Room",
+          "type": "string"
+        },
+        "position_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "Position Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "room",
+        "position_ms"
+      ],
+      "title": "Seek",
+      "type": "object"
+    },
+    "SelectProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "profile",
+          "title": "Op",
+          "type": "string"
+        },
+        "room": {
+          "enum": [
+            "lounge",
+            "study"
+          ],
+          "title": "Room",
+          "type": "string"
+        },
+        "profile": {
+          "enum": [
+            "account",
+            "alex",
+            "sam",
+            "restricted"
+          ],
+          "title": "Profile",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "room",
+        "profile"
+      ],
+      "title": "SelectProfile",
+      "type": "object"
+    },
+    "Television": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "op": {
+          "const": "television",
+          "title": "Op",
+          "type": "string"
+        },
+        "room": {
+          "enum": [
+            "lounge",
+            "study"
+          ],
+          "title": "Room",
+          "type": "string"
+        },
+        "control": {
+          "enum": [
+            "power",
+            "player",
+            "network",
+            "input",
+            "app",
+            "ready"
+          ],
+          "title": "Control",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "enum": [
+                "HDMI 1",
+                "HDMI 2",
+                "home",
+                "plex"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "at_ms",
+        "op",
+        "room",
+        "control",
+        "value"
+      ],
+      "title": "Television",
+      "type": "object"
+    },
+    "Wait": {
+      "additionalProperties": false,
+      "properties": {
+        "at_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "At Ms",
+          "type": "integer"
+        },
+        "metric": {
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9_-]*){1,2}$",
+          "title": "Metric",
+          "type": "string"
+        },
+        "equals": {
+          "anyOf": [
+            {
+              "maximum": 604800000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "pattern": "^[a-z][a-z0-9-]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Equals"
+        },
+        "op": {
+          "const": "wait",
+          "title": "Op",
+          "type": "string"
+        },
+        "deadline_ms": {
+          "maximum": 604800000,
+          "minimum": 0,
+          "title": "Deadline Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at_ms",
+        "metric",
+        "equals",
+        "op",
+        "deadline_ms"
+      ],
+      "title": "Wait",
+      "type": "object"
+    },
+    "WebPlay": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "play",
+            "approve_switch"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "reader": {
+          "enum": [
+            "desk",
+            "hall",
+            "phone",
+            "den"
+          ],
+          "title": "Reader",
+          "type": "string"
+        },
+        "card": {
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "title": "Card",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "reader",
+        "card"
+      ],
+      "title": "WebPlay",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "name": {
+      "pattern": "^[a-z][a-z0-9-]{0,31}$",
+      "title": "Name",
+      "type": "string"
+    },
+    "fixture": {
+      "enum": [
+        "clean@1",
+        "family@1"
+      ],
+      "title": "Fixture",
+      "type": "string"
+    },
+    "seed": {
+      "exclusiveMaximum": 4294967296,
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "steps": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "advance": "#/$defs/Advance",
+            "approve_switch": "#/$defs/Play",
+            "buffer": "#/$defs/Remote",
+            "cancel_pairing": "#/$defs/ReaderIntent",
+            "claim": "#/$defs/Claim",
+            "clear": "#/$defs/Clear",
+            "confirm_pairing": "#/$defs/ReaderIntent",
+            "connect": "#/$defs/Connect",
+            "connect_ha": "#/$defs/Local",
+            "connect_plex": "#/$defs/ConnectPlex",
+            "count": "#/$defs/Count",
+            "create_card": "#/$defs/CreateCard",
+            "defaults": "#/$defs/Defaults",
+            "delete_card": "#/$defs/CardIntent",
+            "delete_destination": "#/$defs/Destination",
+            "delete_reader": "#/$defs/ReaderIntent",
+            "disconnect": "#/$defs/Connect",
+            "expect": "#/$defs/Expect",
+            "fault": "#/$defs/Fault",
+            "forbid": "#/$defs/Count",
+            "group": "#/$defs/Group",
+            "inventory": "#/$defs/Inventory",
+            "lift": "#/$defs/ReaderAction",
+            "manual_start": "#/$defs/ManualStart",
+            "overrides": "#/$defs/Overrides",
+            "pair": "#/$defs/Pair",
+            "pause": "#/$defs/Remote",
+            "phone": "#/$defs/Present",
+            "play": "#/$defs/Play",
+            "present": "#/$defs/Present",
+            "profile": "#/$defs/SelectProfile",
+            "refresh": "#/$defs/Local",
+            "release": "#/$defs/Release",
+            "report": "#/$defs/ReaderAction",
+            "rescan": "#/$defs/ReaderAction",
+            "restart": "#/$defs/Remote",
+            "restart_app": "#/$defs/Local",
+            "resume": "#/$defs/Remote",
+            "retry_pairing": "#/$defs/ReaderIntent",
+            "save_destination": "#/$defs/Destination",
+            "save_poster": "#/$defs/CardIntent",
+            "save_reader": "#/$defs/Configure",
+            "seek": "#/$defs/Seek",
+            "stop": "#/$defs/Remote",
+            "substitute": "#/$defs/Present",
+            "television": "#/$defs/Television",
+            "wait": "#/$defs/Wait"
+          },
+          "propertyName": "op"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Present"
+          },
+          {
+            "$ref": "#/$defs/ReaderAction"
+          },
+          {
+            "$ref": "#/$defs/Connect"
+          },
+          {
+            "$ref": "#/$defs/Remote"
+          },
+          {
+            "$ref": "#/$defs/Play"
+          },
+          {
+            "$ref": "#/$defs/Group"
+          },
+          {
+            "$ref": "#/$defs/Seek"
+          },
+          {
+            "$ref": "#/$defs/ManualStart"
+          },
+          {
+            "$ref": "#/$defs/SelectProfile"
+          },
+          {
+            "$ref": "#/$defs/Television"
+          },
+          {
+            "$ref": "#/$defs/Inventory"
+          },
+          {
+            "$ref": "#/$defs/Advance"
+          },
+          {
+            "$ref": "#/$defs/Local"
+          },
+          {
+            "$ref": "#/$defs/Claim"
+          },
+          {
+            "$ref": "#/$defs/ConnectPlex"
+          },
+          {
+            "$ref": "#/$defs/Destination"
+          },
+          {
+            "$ref": "#/$defs/Configure"
+          },
+          {
+            "$ref": "#/$defs/ReaderIntent"
+          },
+          {
+            "$ref": "#/$defs/CreateCard"
+          },
+          {
+            "$ref": "#/$defs/CardIntent"
+          },
+          {
+            "$ref": "#/$defs/Pair"
+          },
+          {
+            "$ref": "#/$defs/Defaults"
+          },
+          {
+            "$ref": "#/$defs/Overrides"
+          },
+          {
+            "$ref": "#/$defs/Fault"
+          },
+          {
+            "$ref": "#/$defs/Clear"
+          },
+          {
+            "$ref": "#/$defs/Release"
+          },
+          {
+            "$ref": "#/$defs/Count"
+          },
+          {
+            "$ref": "#/$defs/Expect"
+          },
+          {
+            "$ref": "#/$defs/Wait"
+          }
+        ]
+      },
+      "maxItems": 5000,
+      "minItems": 1,
+      "title": "Steps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "fixture",
+    "seed",
+    "steps"
+  ],
+  "title": "Scenario",
+  "type": "object"
+}

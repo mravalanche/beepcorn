@@ -2,13 +2,13 @@
 import { expect, test } from "vitest";
 import design from "../../../design/tokens.json";
 
-const styles = import.meta.glob<string>("/src/**/*.css", {
+const styles = import.meta.glob<string>(["/src/**/*.css", "/room/**/*.css"], {
   eager: true,
   import: "default",
   query: "?raw",
 });
 const routeMarkup = import.meta.glob<string>(
-  ["/src/**/*.tsx", "!/src/ui/**", "!/src/**/*.test.tsx", "!/src/**/*.stories.tsx"],
+  ["/src/**/*.tsx", "/room/**/*.tsx", "!/src/ui/**", "!/**/*.test.tsx", "!/**/*.stories.tsx"],
   { eager: true, import: "default", query: "?raw" },
 );
 

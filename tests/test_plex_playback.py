@@ -62,6 +62,15 @@ def test_awake_player_requires_fresh_evidence():
     assert player.starts == [REQUEST]
 
 
+def test_rejects_another_card_for_the_same_media_and_profile():
+    request = replace(REQUEST, card_id=1)
+    snapshot = replace(SNAPSHOT, session=replace(SESSION, card_id=2))
+    player = Player(StreamEvidence("player", snapshot))
+    with pytest.raises(PlaybackError, match="unverified_stream"):
+        asyncio.run(start_verified(player, request))
+    assert player.starts == [request]
+
+
 @pytest.mark.parametrize(
     "snapshot",
     [

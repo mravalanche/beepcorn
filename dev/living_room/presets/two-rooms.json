@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "two-rooms",
+  "fixture": "family@1",
+  "seed": 27,
+  "steps": [
+    {"at_ms": 0, "op": "fault", "target": "lounge", "on": "start", "effect": "drop", "phase": "before"},
+    {"at_ms": 0, "op": "group", "actions": [{"barrier": "desk", "action": {"op": "present", "reader": "desk", "card": "series"}}, {"barrier": "den", "action": {"op": "present", "reader": "den", "card": "film"}}], "release": ["desk", "den"]},
+    {"at_ms": 0, "op": "expect", "metric": "study.verified_profile", "equals": "alex"},
+    {"at_ms": 0, "op": "expect", "metric": "study.item", "equals": "film"},
+    {"at_ms": 0, "op": "expect", "metric": "lounge.starts", "equals": 0},
+    {"at_ms": 14999, "op": "expect", "metric": "study.position_ms", "equals": 14999},
+    {"at_ms": 15000, "op": "expect", "metric": "desk.failure_cues", "equals": 1},
+    {"at_ms": 15000, "op": "count", "target": "desk", "action": "scan", "outcome": "timeout", "equals": 1, "source": "app"},
+    {"at_ms": 15000, "op": "expect", "metric": "den.success_cues", "equals": 1},
+    {"at_ms": 50001, "op": "expect", "metric": "study.position_ms", "equals": 50001},
+    {"at_ms": 50001, "op": "expect", "metric": "study.starts", "equals": 1},
+    {"at_ms": 50001, "op": "expect", "metric": "study.owned", "equals": true},
+    {"at_ms": 50001, "op": "expect", "metric": "lounge.start_attempts", "equals": 1},
+    {"at_ms": 50001, "op": "forbid", "target": "lounge", "action": "playing"}
+  ]
+}

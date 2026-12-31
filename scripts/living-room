@@ -1,0 +1,326 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+set -euo pipefail
+umask 077
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+state=${XDG_STATE_HOME:-"$HOME/.local/state"}/beepcorn/living-room
+file=$root/dev/living_room/compose.yaml
+origin=https://localhost:8443
+die() { echo "$*" >&2; exit 1; }
+# shellcheck disable=SC1091 # Checked separately with the other launcher scripts.
+source "$root/scripts/room-engine.sh"
+compose() {
+    local -a files=(-f "$file")
+    if [[ -f $state/browser-only ]]; then files+=(-f "$root/dev/living_room/browser.yaml"); fi
+    engine compose --env-file /dev/null -p "$project" "${files[@]}" "$@"
+}
+admin() { compose exec -T room python -m dev.living_room.admin "$@"; }
+check_owner() {
+    local kind item label
+    for kind in volume network container; do
+        case $kind in
+            volume) items=(household socket issuer) ;;
+            network) items=(isolated) ;;
+            container) items=(room gateway) ;;
+        esac
+        for item in "${items[@]}"; do
+            if [[ $kind == container ]]; then
+                name="$project-$item-1"
+                label='{{index .Config.Labels "io.beepcorn.room"}}'
+            else
+                name="${project}_$item"
+                label='{{index .Labels "io.beepcorn.room"}}'
+            fi
+            if engine "$kind" inspect "$name" >/dev/null 2>&1; then
+                [[ $(engine "$kind" inspect --format "$label" "$name") == "$project" ]] ||
+                    die "Refusing foreign $kind $name"
+            fi
+        done
+    done
+    for name in "$project:app" "$project-room" "$project-gateway" "$project-tests"; do
+        if engine image inspect "$name" >/dev/null 2>&1; then
+            [[ $(engine image inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$name") == "$project" ]] ||
+                die 'Refusing foreign image'
+        fi
+    done
+    local ids
+    ids=$(engine container ls -aq --filter "label=com.docker.compose.project=$project")
+    for item in $ids; do
+        [[ $(engine inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$item") == "$project" ]] ||
+            die "Foreign Compose container in the project"
+    done
+}
+status() {
+    local id
+    id=$(compose ps -q gateway)
+    [[ -n $id && $(engine inspect --format '{{.State.Health.Status}}' "$id") == healthy ]] ||
+        die 'Gateway or room unavailable'
+    if [[ -f $state/browser-only ]]; then
+        [[ $(engine inspect -f '{{.HostConfig.NetworkMode}}' "$id") == none ]] ||
+            die 'Expected a networkless browser and gateway'
+    else
+        [[ $(engine port "$id" 8443/tcp) == 127.0.0.1:8443 ]] || die 'Expected a loopback-only gateway'
+    fi
+    compose exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$state/root.crt"
+    [[ $(engine inspect -f '{{.HostConfig.NetworkMode}}' "$(compose ps -q room)") == none ]] ||
+        die 'Expected a networkless room'
+    compose exec -T room python -c 'import os, socket
+assert os.getuid() != 0
+assert {name for _, name in socket.if_nameindex()} == {"lo"}
+with open("/proc/net/route") as routes:
+    assert len(routes.read().splitlines()) == 1
+assert not os.path.exists("/var/run/docker.sock")'
+    admin status
+    echo "Household $origin/"
+    echo "Simulation $origin/room/"
+    echo "Trust certificate $state/root.crt"
+    compose exec -T gateway python -c 'import hashlib, ssl
+with open("/data/caddy/pki/authorities/local/root.crt") as f:
+    print("SHA-256", hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest())'
+}
+down() {
+    check_owner
+    compose down --timeout 20
+    for item in household socket issuer; do
+        name="${project}_$item"
+        if engine volume inspect "$name" >/dev/null 2>&1; then
+            engine volume rm "$name" >/dev/null
+        fi
+    done
+    remove_images
+    rm -f -- "$state/root.crt" "$state/project" "$state/options"
+}
+remove_images() {
+    for name in "$project:app" "$project-room" "$project-gateway" "$project-tests"; do
+        if engine image inspect "$name" >/dev/null 2>&1; then
+            [[ $(engine image inspect -f '{{index .Config.Labels "io.beepcorn.room"}}' "$name") == "$project" ]] ||
+                die 'Refusing foreign image'
+            engine image rm "$name" >/dev/null
+        fi
+    done
+}
+build_room() {
+    engine build --label "io.beepcorn.room=$project" -t "$project:app" "$root"
+    compose build "$@"
+}
+up() {
+    build_room
+    compose up -d --wait --wait-timeout 60 --no-build
+    status
+    if [[ ! -f $state/browser-only ]]; then
+        cat <<'GUIDE'
+Import the public root.crt only in a disposable browser profile.
+Verify the fingerprint above. Remove trust when finished.
+Run ./scripts/living-room access privately for the room code.
+For an unclaimed household run ./scripts/living-room bootstrap.
+For a family demo run ./scripts/living-room login for its password.
+Use only the fictional settings in docs/development/living-room.md
+(Lantern via Use Plex token, Home Assistant at http://127.0.0.1:18123).
+GUIDE
+    fi
+}
+
+headless() (
+    local module=$1
+    shift
+    project="beepcornvlr$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
+    check_owner
+    # shellcheck disable=SC2317,SC2329 # Invoked indirectly by the EXIT trap
+    remove_runner() {
+        remove_images
+    }
+    trap remove_runner EXIT
+    build_room room
+    if [[ $module == soak ]]; then
+        engine build -f "$root/dev/living_room/Dockerfile" --target resilience \
+            --build-arg "APP_IMAGE=$project:app" --label "io.beepcorn.room=$project" \
+            -t "$project-tests" "$root"
+        engine run --rm -i --network none --read-only --tmpfs /tmp:size=256m,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 \
+            "$project-tests" python -m pytest -p no:cacheprovider -W error -q --tb=short \
+            tests/living_room/test_matrix.py tests/living_room/test_races.py \
+            tests/living_room/test_stale_work.py tests/living_room/test_web_timing.py
+    fi
+    engine run --rm -i --network none --read-only --tmpfs /tmp:size=256m,mode=1777 \
+        --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 128 \
+        "$project-room" python -m "dev.living_room.$module" "$@"
+)
+if [[ ${1:-} == run ]]; then
+    shift
+    headless runner "$@"
+    exit
+elif [[ ${1:-} == test && ${2:-} == --suite && ${3:-} == resilience ]]; then
+    shift 3
+    headless soak "$@"
+    exit
+fi
+
+browser_case() (
+    local browser=$1 match=$2 seed=clean second=bootstrap
+    if [[ $match == @policies || $match == @boundaries || $match == @recovery ]]; then seed=family; second=login; fi
+    local -a mounts=()
+    if [[ $match == @visual ]]; then
+        review=$(mktemp -d)
+        echo "Review images in $review"
+        mounts+=(-v "$review:/review")
+    fi
+    launcher="$root/scripts/living-room"
+    worker=
+    exchange=$XDG_STATE_HOME/exchange
+    browser_state=$XDG_STATE_HOME/beepcorn/living-room
+    # shellcheck disable=SC2317,SC2329 # Invoked indirectly by the EXIT trap
+    cleanup() {
+        if [[ -n $worker ]]; then
+            kill "$worker" 2>/dev/null || true
+            wait "$worker" || true
+            rm -f -- "$exchange/request" "$exchange/code" "$exchange"/code.*
+            rmdir "$exchange"
+        fi
+    }
+    trap cleanup EXIT
+    if [[ -f $browser_state/project ]]; then
+        "$launcher" reset --fixture "$seed"
+    else
+        "$launcher" up --fixture "$seed"
+    fi
+    project=$(cat "$browser_state/project")
+    if [[ $match == @workbench ]]; then
+        mkdir "$exchange"
+        mounts+=(-v "$exchange:/exchange")
+        (
+            until [[ -f $exchange/request ]]; do sleep 0.1; done
+            rm -f -- "$exchange/request"
+            temp=$(mktemp "$exchange/code.XXXXXXXX")
+            "$launcher" access > "$temp"
+            mv -T -- "$temp" "$exchange/code"
+        ) &
+        worker=$!
+    fi
+    # shellcheck disable=SC2016 # Positional arguments belong to the container shell.
+    { "$launcher" access && "$launcher" "$second"; } |
+        engine run --rm -i "${mounts[@]}" --network "container:$project-gateway-1" --shm-size=256m \
+            -v "$root/frontend:/work:ro" -w /work \
+            -v "$browser_state/root.crt:/tmp/vlr-ca.crt:ro" \
+            -v "$browser_state/root.crt:/etc/ssl/certs/ca-certificates.crt:ro" \
+            --tmpfs /tmp:rw,size=512m -e HOME=/tmp/browser \
+            mcr.microsoft.com/playwright:v1.58.2-noble@sha256:6446946a1d9fd62d9ae501312a2d76a43ee688542b21622056a372959b65d63d \
+            bash -ec 'umask 077
+                cat >/tmp/vlr-codes
+                python3 room/e2e/trust.py
+                ./node_modules/.bin/playwright test --config room/playwright.config.ts --project "$1" --grep "$2"' \
+            smoke "$browser" "$match"
+)
+
+browser_suite() (
+    export XDG_STATE_HOME
+    XDG_STATE_HOME=$(mktemp -d)
+    # shellcheck disable=SC2317,SC2329 # Invoked indirectly by the EXIT trap
+    remove_suite() {
+        local dir=$XDG_STATE_HOME/beepcorn/living-room
+        if [[ -f $dir/project ]]; then "$root/scripts/living-room" down; fi
+        rm -f -- "$dir/browser-only"
+        if [[ -d $dir ]]; then rmdir "$dir" "$XDG_STATE_HOME/beepcorn"; fi
+        rmdir "$XDG_STATE_HOME"
+    }
+    trap remove_suite EXIT
+    mkdir -p "$XDG_STATE_HOME/beepcorn/living-room"
+    touch "$XDG_STATE_HOME/beepcorn/living-room/browser-only"
+    local -a cases
+    case "$1" in
+        full)
+            cases=(smoke auth-off journey-film journey-series policies boundaries recovery
+                controls timeline workbench mobile mobile-webkit visual visual-webkit)
+            ;;
+        smoke) cases=(journey-series auth-off) ;;
+        controls|timeline|auth-off|journey-film|journey-series|policies|boundaries|recovery|workbench|mobile|visual|mobile-webkit|visual-webkit)
+            cases=("$1") ;;
+        *) die 'Unknown browser suite' ;;
+    esac
+    local name
+    for name in "${cases[@]}"; do
+        echo "Browser case $name"
+        case $name in
+            *-webkit) browser_case webkit "@${name%-webkit}" ;;
+            *) browser_case chromium "@$name" ;;
+        esac
+    done
+)
+if [[ ${1:-} == test && ${2:-} == --browser && ${3:-} == --suite ]]; then
+    repeat=1
+    if [[ $# == 6 && $5 == --repeat && $6 =~ ^([1-9]|10)$ ]]; then
+        repeat=$6
+    elif [[ $# != 4 ]]; then die 'Expected a browser suite and optionally --repeat 1 to 10'; fi
+    for ((round=1; round<=repeat; round++)); do
+        echo "Browser pass $round of $repeat"
+        browser_suite "$4"
+    done
+    exit
+fi
+
+action=${1:-help}
+fixture=clean
+keep=no
+confirm=no
+case "$action" in
+    up|reset)
+        shift
+        if [[ ${1:-} == --fixture && $# -ge 2 ]]; then
+            fixture=$2
+            shift 2
+        elif [[ $action == reset ]]; then die 'Use reset --fixture clean or reset --fixture family'; fi
+        [[ $fixture == clean || $fixture == family ]] || die 'Unknown fixture'
+        if [[ $action == up && ${1:-} == --persist ]]; then keep=yes; shift; fi
+        [[ $# == 0 ]] || die 'Invalid startup or reset options'
+        ;;
+    destroy)
+        if [[ ${2:-} == --yes && $# == 2 ]]; then confirm=yes
+        elif [[ $# != 1 ]]; then die 'Use destroy or destroy --yes'; fi
+        ;;
+    status|access|bootstrap|login|restart-app|down) [[ $# == 1 ]] || die 'Unexpected options' ;;
+    *) die 'Usage: scripts/living-room up|status|access|bootstrap|login|restart-app|reset|down|destroy|test|run' ;;
+esac
+[[ $state == /* && $state != *'/../'* && ! -L $state && ! -L ${state%/*} ]] || die 'Unsafe room path'
+if [[ $action == up ]]; then mkdir -p "$state"; fi
+[[ -d $state && -O $state && $(stat -c %a "$state") == 700 ]] || die 'Expected a private room directory. Run up first.'
+for entry in project root.crt options; do
+    [[ ! -L $state/$entry ]] || die 'Unsafe room marker'
+done
+if [[ ! -e $state/project && $action == up ]]; then
+    (set -C; echo "$fixture $keep" > "$state/options"
+        echo "beepcornvlr$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')" > "$state/project")
+fi
+for marker in "$state/project" "$state/options"; do
+    [[ -f $marker && -O $marker && $(stat -c %a "$marker") == 600 ]] || die 'Room marker missing or unsafe'
+done
+project=$(cat "$state/project")
+[[ $project =~ ^beepcornvlr[0-9a-f]{24}$ ]] || die 'Invalid room marker'
+read -r saved_fixture persist < "$state/options"
+if [[ $persist != yes && $persist != no ]] || [[ $saved_fixture != clean && $saved_fixture != family ]]; then
+    die 'Invalid room options'
+fi
+if [[ $action == up && "$fixture $keep" != "$saved_fixture $persist" ]]; then
+    die 'Refusing to change an existing fixture or retention mode. Use its original up options.'
+fi
+reset_fixture=$fixture
+fixture=$saved_fixture
+engine compose version >/dev/null
+check_owner
+case $action in
+    up) up ;;
+    status) status ;;
+    access|bootstrap|restart-app|login) admin "$action" ;;
+    reset) admin "reset-$reset_fixture" ;;
+    down)
+        if [[ $persist == yes ]]; then
+            compose down --timeout 20
+            echo 'Room retained. Repeat the original up command to resume.'
+        else down; fi
+        ;;
+    destroy)
+        if [[ $confirm != yes ]]; then
+            read -rp 'Delete the isolated room, data and issuer? Type destroy: ' answer
+            [[ $answer == destroy ]] || die 'Cancelled'
+        fi
+        down
+        ;;
+esac

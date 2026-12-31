@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import Literal, Protocol
@@ -11,6 +12,7 @@ from beepcorn.episode_queue import EpisodeQueue
 from beepcorn.playback import PlaybackResult, SeriesExhausted
 from beepcorn.plex_playback import PlaybackError
 from beepcorn.scan_dispatcher import DestinationSnapshot, PlaybackIntent
+from beepcorn.timing import Deadline
 
 
 class EndPolicy(BaseModel):
@@ -43,8 +45,10 @@ class SessionOwner:
     def __init__(self):
         self.current: Owned | None = None
         self._generation = 0
+        self.pending: tuple[str, float] | None = None
 
     def cancel(self):
+        self.pending = None
         self.current = None
         self._generation += 1
 
@@ -77,7 +81,13 @@ class SessionOwner:
         *,
         lock: asyncio.Lock | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
+        timeout_scope: Deadline = asyncio.timeout,
     ):
+        async def observe() -> DestinationSnapshot:
+            async with timeout_scope(5):
+                return await port.snapshot()
+
         owned = self.current
         if not owned or owned.observed != prior or not prior.session:
             return
@@ -85,7 +95,7 @@ class SessionOwner:
         generation = self._generation
         if reason != "completed" or idle != DestinationSnapshot(prior.revision + 1):
             return
-        if await port.snapshot() != idle or self._generation != generation:
+        if await observe() != idle or self._generation != generation:
             return
         if owned.queue:
             queue = owned.queue.finish(reason)
@@ -104,7 +114,7 @@ class SessionOwner:
                     except SeriesExhausted:
                         pass
                     else:
-                        observed = await port.snapshot()
+                        observed = await observe()
                         if self._generation == generation:
                             self.accept(
                                 intent,
@@ -119,7 +129,15 @@ class SessionOwner:
         if action == "leave" or (action == "off" and not owned.woke_tv):
             return
         if owned.policy.delay_seconds:
-            await sleep(owned.policy.delay_seconds)
+            if self._generation != generation:
+                return
+            self.pending = (action, monotonic() + owned.policy.delay_seconds)
+            try:
+                await sleep(owned.policy.delay_seconds)
+            finally:
+                if self._generation == generation:
+                    self.pending = None
         async with lock or asyncio.Lock():
-            if await port.snapshot() == idle and self._generation == generation:
-                await port.end_action(action, idle)
+            if await observe() == idle and self._generation == generation:
+                async with timeout_scope(5):
+                    await port.end_action(action, idle)

@@ -4,7 +4,7 @@ import asyncio
 import math
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -78,6 +78,10 @@ class PlaybackIntent:
     expected: DestinationSnapshot
     # A missing budget for same-item actions preserves the existing session budget.
     episode_budget: int | None = None
+    # Recheck admission at delayed device effects without exposing a physical tag.
+    binding_current: Callable[[], bool] | None = field(
+        default=None, repr=False, compare=False
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +110,7 @@ class ScanDispatcher:
         self,
         *,
         clock: Callable[[], float] = time.monotonic,
+        lock_factory: Callable[[], asyncio.Lock] = asyncio.Lock,
         confirmation_seconds: float = 5,
         same_card: SameCardActions = SameCardActions(),
         policy: PlaybackPolicy | None = None,
@@ -116,6 +121,7 @@ class ScanDispatcher:
         self._confirmation_seconds = confirmation_seconds
         self._same_card = same_card
         self._policy = policy if policy is not None else PlaybackPolicy()
+        self._lock_factory = lock_factory
         self._locks: dict[str, asyncio.Lock] = {}
         self._held_tags: dict[str, tuple[str, str]] = {}
         self._pending: dict[str, _Confirmation] = {}
@@ -133,11 +139,19 @@ class ScanDispatcher:
         self._confirmation_seconds = confirmation_seconds
         self._pending.clear()
 
+    def pending(self, destination_id: str) -> tuple[str, float] | None:
+        confirmation = self._pending.get(destination_id)
+        if confirmation and confirmation.deadline > self._clock():
+            return confirmation.reader_id, confirmation.deadline
+        return None
+
     def invalidate(self, destination_id: str):
         self._pending.pop(destination_id, None)
 
     def lock(self, destination_id: str) -> asyncio.Lock:
-        return self._locks.setdefault(destination_id, asyncio.Lock())
+        if destination_id not in self._locks:
+            self._locks[destination_id] = self._lock_factory()
+        return self._locks[destination_id]
 
     async def tap(
         self,
@@ -147,10 +161,17 @@ class ScanDispatcher:
         *,
         web: bool = False,
         confirmation: UUID | None = None,
+        acknowledge: Callable[[], Awaitable[None]] | None = None,
     ) -> DispatchResult:
         """One discrete UI action or a fresh presentation gated by Pairing."""
+        # A presentation already in flight cannot approve a later prompt.
+        offered = self._pending.get(scan.destination_id)
+        if acknowledge:
+            await acknowledge()
         async with self.lock(scan.destination_id):
-            return await self._tap_locked(scan, observe, submit, web, confirmation)
+            return await self._tap_locked(
+                scan, observe, submit, web, confirmation, offered
+            )
 
     async def dispatch(
         self,
@@ -159,15 +180,17 @@ class ScanDispatcher:
         submit: Callable[[PlaybackIntent], Awaitable[None]],
     ) -> DispatchResult:
         """Submit within the lock. The callback must make the next observation current."""
+        offered = self._pending.get(scan.destination_id)
         lock = self.lock(scan.destination_id)
         async with lock:
-            return await self._dispatch_locked(scan, observe, submit)
+            return await self._dispatch_locked(scan, observe, submit, offered)
 
     async def _dispatch_locked(
         self,
         scan: TagScan,
         observe: Callable[[str], Awaitable[DestinationSnapshot]],
         submit: Callable[[PlaybackIntent], Awaitable[None]],
+        offered: _Confirmation | None,
     ) -> DispatchResult:
         presence = (scan.destination_id, scan.tag_id)
         if not scan.present:
@@ -178,7 +201,7 @@ class ScanDispatcher:
             return DispatchResult("held")
         self._held_tags[scan.reader_id] = presence
 
-        return await self._tap_locked(scan, observe, submit, False, None)
+        return await self._tap_locked(scan, observe, submit, False, None, offered)
 
     async def _tap_locked(
         self,
@@ -187,6 +210,7 @@ class ScanDispatcher:
         submit: Callable[[PlaybackIntent], Awaitable[None]],
         web: bool,
         confirmation: UUID | None,
+        offered: _Confirmation | None,
     ) -> DispatchResult:
         card = scan.card
         if card is None:
@@ -205,6 +229,7 @@ class ScanDispatcher:
         if confirmation is not None and (
             not web
             or not pending
+            or pending is not offered
             or pending.token != confirmation
             or pending.snapshot != snapshot
             or pending.card_id != card.id
@@ -230,6 +255,7 @@ class ScanDispatcher:
             now = self._clock()
             if (
                 pending is None
+                or pending is not offered
                 or pending.token != confirmation
                 or (web and confirmation is None)
                 or pending.deadline <= now

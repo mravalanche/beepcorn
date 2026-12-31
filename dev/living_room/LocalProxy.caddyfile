@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Optional second hop for the loopback-only proxy rehearsal.
+{
+    admin off
+    auto_https disable_redirects
+    skip_install_trust
+    log {
+        output discard
+    }
+}
+https://localhost:9443 {
+    bind 127.0.0.1
+    tls internal
+    @wrongHost expression `{http.request.hostport} != "localhost:9443"`
+    @foreign {
+        header Origin *
+        not header Origin https://localhost:9443
+    }
+    @local header Origin https://localhost:9443
+    route {
+        respond @wrongHost 403
+        respond @foreign 403
+        request_header @local Origin https://localhost:8443
+        reverse_proxy https://127.0.0.1:8443 {
+            header_up Host localhost:8443
+            header_up -Forwarded
+            header_up -X-Forwarded-*
+            header_up -X-Real-IP
+            flush_interval -1
+            transport http {
+                tls_server_name localhost
+                tls_trust_pool file /run/issuer.crt
+            }
+        }
+    }
+}

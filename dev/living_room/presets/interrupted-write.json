@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "interrupted-write",
+  "fixture": "family@1",
+  "seed": 27,
+  "steps": [
+    {"at_ms": 0, "op": "create_card", "card": "other", "title": "boat"},
+    {"at_ms": 0, "op": "pair", "reader": "desk", "method": "writer", "cards": ["other"]},
+    {"at_ms": 0, "op": "fault", "target": "desk", "on": "readback", "effect": "delay", "ms": 3000},
+    {"at_ms": 0, "op": "present", "card": "spare", "reader": "desk"},
+    {"at_ms": 499, "op": "expect", "metric": "spare.written", "equals": false},
+    {"at_ms": 500, "op": "expect", "metric": "spare.written", "equals": true},
+    {"at_ms": 1000, "op": "expect", "metric": "desk.pairing", "equals": "verify"},
+    {"at_ms": 1200, "op": "lift", "reader": "desk"},
+    {"at_ms": 1200, "op": "expect", "metric": "desk.pairing", "equals": "mismatch"},
+    {"at_ms": 1300, "op": "cancel_pairing", "reader": "desk"},
+    {"at_ms": 1300, "op": "expect", "metric": "desk.pairing", "equals": "cancelled"},
+    {"at_ms": 4000, "op": "count", "target": "desk", "action": "readback", "outcome": "stale", "equals": 1},
+    {"at_ms": 4000, "op": "expect", "metric": "spare.bound", "equals": false},
+    {"at_ms": 4100, "op": "present", "card": "spare", "reader": "hall"},
+    {"at_ms": 4100, "op": "count", "target": "hall", "action": "scan", "outcome": "unknown_tag", "equals": 1, "source": "app"},
+    {"at_ms": 5000, "op": "forbid", "target": "lounge", "action": "start"},
+    {"at_ms": 5000, "op": "expect", "metric": "spare.written", "equals": true},
+    {"at_ms": 5000, "op": "expect", "metric": "spare.bound", "equals": false}
+  ]
+}

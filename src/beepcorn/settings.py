@@ -127,6 +127,16 @@ def update_settings(update: Settings, request: Request) -> SettingsView:
         ),
     }
     with request.app.state.database.begin() as connection:
+        current = read_settings(connection, overrides)
+        if (
+            "home_assistant_url" in update.model_fields_set
+            and update.home_assistant_url != current.home_assistant_url
+            and current.home_assistant_token is not None
+            and "home_assistant_token" not in update.model_fields_set
+        ):
+            raise HTTPException(
+                409, "Replace or clear the token when changing the Home Assistant URL."
+            )
         for name in sorted(update.model_fields_set):
             value = values[name]
             if value is None:

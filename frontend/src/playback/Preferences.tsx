@@ -130,7 +130,7 @@ export function PlaybackPreferences({ request }: { request: typeof fetch }) {
         ))}
         <TextField type="number" label="Switch confirmation window (seconds)" name="confirmation_seconds"
           required min={1} max={300} defaultValue={prefs.confirmation_seconds}
-          hint="Lift and tap the new card again within this time to interrupt playback." />
+          hint="Lift and tap the new card again within this time. For scan-only phones, use Play on… and confirm the switch on screen." />
         <SelectField label="After playback finishes" name="action" defaultValue={prefs.end.action}>
           <option value="leave">Leave Plex open</option>
           <option value="home">Return to the home screen</option>

@@ -33,7 +33,7 @@ to protected routes.
 | `GET /api/v1/settings` | Returns effective Home Assistant settings, whether a token is configured, and environment locks. |
 | `PATCH /api/v1/settings` | Send `home_assistant_url` or `home_assistant_token`. Omit fields to keep their value or send `null` to clear them. |
 
-Environment overrides lock matching fields. A PATCH touching a locked field
+When changing the URL, explicitly replace or clear any configured token in the same request. Environment overrides lock matching fields. A PATCH touching a locked field
 returns 409 without saving any of the update. See [configuration](install.md#configuration).
 
 ## Plex onboarding
@@ -174,9 +174,7 @@ success. A missing revision returns 404 and leaves all statuses unchanged.
 ## Pairing sessions
 
 GET `/api/v1/pairing/readers` lists programming and dual-role readers with
-their saved `id`, `name` and available `methods`. The shipped application
-returns empty method lists until a hardware adapter is available. The
-following workflow is tested with injected reader fixtures.
+their saved `id`, `name` and available `methods`. Methods require an active HA event subscription and positive presence capability. A scan-only device reports an empty list.
 
 - POST `/api/v1/pairing/sessions` with a saved `reader_id`, an ordered
   `card_ids` array of one to 100 distinct card IDs and an advertised
@@ -204,19 +202,27 @@ Use GET to list and POST to create resources at the protected
 `/api/v1/playback-destinations` and `/api/v1/readers` routes. PUT to a
 resource's `/{id}` replaces its configuration. DELETE removes it. Each
 destination has a name, `tv_entity_id`, `input_entity_id`, `input_source`
-and unique `player_entity_id`. It can be shared by several readers and can
+and unique Android TV `player_entity_id`. Nullable fields are `remote_entity_id`
+(remote on the same device), `plex_entity_id` (separate Plex media player)
+and `scan_entity_id` (Plex discovery button). A missing client blocks playback.
+PUT authorises rediscovery of the registry identities. A destination can be shared by several readers and can
 only be deleted once those readers have been unassigned.
 
-A reader has a name, a unique `ha_device_id` and a role. A `programming`
+A reader has a name, a unique `ha_device_id` and a role. Set `apollo_verified` only after physical testing. It defaults to false. A `programming`
 reader has no playback fields. A `playback` or `both` reader requires
 a saved `destination_id` and a `plex_profile_id` for the configured Plex
-server. Readers that share a player can use different profiles. Home Assistant
+server. Readers can save different profiles, but the live driver requires the authenticated account. Home Assistant
 entity IDs and Plex profile references are validated locally as configuration.
 Plex profile access and physical device capabilities have separate checks.
 
 POST `/api/v1/settings/home-assistant/check` uses effective saved settings
 to discover device names and IDs and entity IDs. The response omits raw
 entity states and credentials. See [device settings](using-beepcorn.md#connect-home-assistant).
+
+GET `/api/v1/settings/home-assistant/readiness` returns `connected` and two
+objects, `destinations` and `readers`, keyed by saved UUID. Each value is a
+list of safe diagnostic messages. An empty list means the local checks passed.
+This route never sends a command or authorises playback.
 
 ## Playback
 
@@ -242,7 +248,9 @@ Series also accept `next_episode`. End actions are `leave`, `home` and
 `off`. The last requires a TV explicitly woken by Beepcorn.
 
 POST `/api/v1/play` with a saved playback reader UUID in `reader_id` and
-a positive integer `card_id`. Check the response's `outcome`. The standard
+a positive integer `card_id`. The optional `action` defaults to `play`.
+Use `stop` without a confirmation for the same reader and card to stop
+a verified, owned stream. A failed stop cannot initiate playback. Check the response's `outcome`. The standard
 installation returns `unavailable` without an enabled destination adapter.
 A `confirm` response includes a one-use `confirmation` UUID. After the
 viewer approves, send it with the same IDs before the window expires.

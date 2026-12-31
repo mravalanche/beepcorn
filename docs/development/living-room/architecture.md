@@ -48,3 +48,9 @@ Start with an observed discrepancy and a failing test. Keep real observations ou
 For a new action update the typed command, device operation, scenario validation, projection, recorder and UI together. Refresh the client example with `uv run --locked python -m dev.living_room.contract`. Review its diff, run the [checks](checks.md) and add a small failing preset if the regression spans services. Never add a hardware fallback. A future authorised adapter needs its own evidence against the same contracts.
 
 The [inventory](../../../dev/living_room/library.py) defines the invented identities and local poster provenance for clean@1 and family@1. Presence sensors, service acknowledgements, delivery ordering, profile switching, single-item support and progress semantics are explicit modelling assumptions. The model gives one active writer per profile and item, preserves exact partial offsets and marks watched only at natural completion. Check these against the [hardware report](hardware.md) before drawing conclusions about any real client.
+
+## Production wire tests
+
+[NativePeer and NativeTransport](../../../dev/living_room/native.py) extend the loopback HA peer and the fictional Plex library for [production registration tests](../../../tests/living_room/test_native.py). Run `uv run --locked pytest -W error tests/living_room/test_native.py`. The peer takes an ephemeral loopback port. These tests exercise real WebSocket frames, an in-memory GET-only Plex transport, service rejection, a lost acknowledgement, registry replacement and an attribute-only intervention. Two films share a title. The selected integer key distinguishes them.
+
+The positive phone test supplies a synthetic idle profile observation in Python. Its negative control omits that evidence and expects no service call. No setting can turn on the synthetic observation in the distributed application. The scenario host keeps its own deterministic clock and injected ports.

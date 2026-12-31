@@ -150,21 +150,21 @@ class HAPeer:
         )
 
     @asynccontextmanager
-    async def serve(self) -> AsyncIterator[None]:
+    async def serve(self, *, ephemeral: bool = False) -> AsyncIterator[str]:
         async with serve(
             self._handle,
             HOST,
-            PORT,
+            0 if ephemeral else PORT,
             logger=WIRE_LOGGER,
             max_size=16384,
             compression=None,
             open_timeout=5,
             close_timeout=2,
             origins=[None],
-        ):
+        ) as server:
             self._serving = True
             try:
-                yield
+                yield f"http://{HOST}:{server.sockets[0].getsockname()[1]}"
             finally:
                 self._serving = False
                 await self.disconnect()

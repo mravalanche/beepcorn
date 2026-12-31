@@ -39,7 +39,8 @@ function Guidance({ session }: { session: Session }) {
     case "phone":
       return <>
         <Feedback>Lift the tag. Use an NFC writer on your phone to save the exact address below as an NDEF URL.
-          Return the tag to the reader to verify it.</Feedback>
+          If the Companion app cannot use the supplied ID, use another NDEF writer.
+          Return the tag to the selected reader for verification. On iPhone, tap the NFC notification for later playback scans.</Feedback>
         <TextField label="Tag URL" value={session.tag_url ?? ""} readOnly onFocus={(event) => event.target.select()} />
       </>;
     case "verify":

@@ -82,14 +82,21 @@ class _DirectConnect(connect):
 
 
 class _AddedState(BaseModel):
+    attributes: dict[str, Any] = Field(default_factory=dict, alias="a")
     state: str = Field(alias="s")
 
 
 class _ChangedState(BaseModel):
+    attributes: dict[str, Any] = Field(default_factory=dict, alias="a")
     state: str | None = Field(default=None, alias="s")
 
 
+class _RemovedAttributes(BaseModel):
+    attributes: tuple[str, ...] = Field(default=(), alias="a")
+
+
 class _EntityChange(BaseModel):
+    removed: _RemovedAttributes = Field(default_factory=_RemovedAttributes, alias="-")
     updated: _ChangedState = Field(default_factory=_ChangedState, alias="+")
 
 
@@ -99,11 +106,13 @@ class _StateDiff(BaseModel):
     removals: tuple[str, ...] = Field(default=(), alias="r")
 
 
-def _read_diff(message: dict[str, Any]) -> _StateDiff:
+def _read_diff(
+    message: dict[str, Any], subscription: int = SUBSCRIPTION_ID
+) -> _StateDiff:
     if (
         message.get("type") != "event"
         or type(message.get("id")) is not int
-        or message["id"] != SUBSCRIPTION_ID
+        or message["id"] != subscription
     ):
         raise HomeAssistantError("Unexpected Home Assistant subscription message.")
     try:

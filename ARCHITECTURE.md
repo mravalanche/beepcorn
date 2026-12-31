@@ -28,22 +28,31 @@ Record date, versions, setup, redacted observations and pass/fail. Use a dedicat
 
 ### Home Assistant WebSocket client
 
-The Python client in `beepcorn.home_assistant` opens a read-only entity
-subscription using the configured Home Assistant base URL and token. Consume
-`HomeAssistantClient(settings).watch_states()` with `contextlib.aclosing` so
-the socket closes when the consumer stops. The stream yields a full snapshot,
-state changes and entity removals. Changes limited to attributes are skipped.
-On a disconnect or stream error, discard the old snapshot. A successful
-reconnect provides a replacement. A rejected token ends the stream with a
-redacted error.
+The application lifespan starts `ha_runtime.Household` when HA credentials
+and at least one mapping exist. Injecting the room's ports keeps the
+production driver out of the simulator. A saved configuration change revokes
+current ports and causes fresh discovery. The driver checks the effective
+configuration against SQLite before sending a service request. Migration
+0013 keeps existing mappings and pins registry identities on first complete
+discovery. Explicitly saving a destination clears those pins.
 
-The client connects directly to the configured host and rejects redirects.
-An HTTP base URL sends the token over an unencrypted WebSocket. An HTTPS base
-URL uses an encrypted WebSocket with certificate verification. The adapter
-runs only when a caller starts the stream.
+`ha_bus.Bus` uses `HomeAssistantClient` for transport and authentication.
+It subscribes to registry and service changes before reading the registries,
+then takes the entity subscription snapshot and follows state and attribute
+diffs. A registry change or disconnect invalidates the generation. Reconnect
+uses exponential backoff with jitter capped at 30 seconds. Authentication
+rejection waits for reconfiguration. Failed tag subscription disables reader
+ports independently of web playback. The single receiver routes service
+replies by request ID. No queued command survives a lost socket.
 
-Run the fake-server checks with `uv run --locked pytest tests/test_home_assistant.py`.
-They use loopback sockets and a fixture token.
+The independent `discover()` probe returns only device and entity references.
+The read-only `watch_states()` interface still projects state strings for
+observers, including the existing Virtual Living Room. Both use direct
+connections without redirects. HTTP sends the token in clear text. HTTPS
+checks the certificate. Playback has no runtime MCP dependency.
+
+Run `uv run --locked pytest tests/test_home_assistant.py tests/living_room/test_native.py`
+for loopback tests including the actual application lifespan.
 
 ### Playback selection
 
@@ -91,7 +100,9 @@ It waits for player power, TV power, the configured input, Plex and client
 readiness in order. Each missing step gets at most one command. A positive
 result records an explicit TV wake from standby. Automatic wake gives no
 permission to power off. Adapters must report unknown state as an error.
-The current adapter is a test fixture. Live power and input checks remain open.
+The HA screen adapter maps the Android TV player, TV power and source,
+optional remote and client scan button. Production blocks preparation from
+idle without independent identity evidence. Standby tests inject that signal.
 
 ### Playback evidence
 
@@ -100,7 +111,12 @@ adapter must reject a stale expected snapshot and correlate a subsequent Plex
 server observation to that request. A newer revision, playing session, matching
 player, user and item are required. If the request and observation both
 identify a card, the IDs must match. Timeout or mismatch leaves the actual TV
-state uncertain. Reconcile before any new action. No live driver is enabled.
+state uncertain. Reconcile before any new action. The production HA player reads account,
+server, exact metadata and session evidence through `plex_observation`.
+It targets the HA Plex client with the integer rating key, explicit username,
+offset in seconds and continuous play disabled. The direct Plex client makes
+no playback, queue, profile or history writes. A new server session and HA
+transition must agree. A server username alone cannot prove idle identity.
 
 Check visibility under the intended account before changing the TV profile.
 Verify the active client profile. Any required switch must use a proven
@@ -142,12 +158,17 @@ and playback state loss to `playback.destination_lost` to revoke pending switche
 and ownership. Send verified session transitions
 to `playback.ended`. Drivers must invalidate observations on lost state,
 respect disabled cues and device volume, and never retry ambiguous commands.
-No live event subscription or device driver is enabled.
+Production supplies these ports from the authenticated bus. The reader
+adapter distinguishes scan-only reports from positive presence and removal.
+The standard HA integration cannot establish idle identity, an autoplay
+bound or natural completion. The driver refuses those starts and revokes
+ownership on disappearance. Automatic end actions stay in simulation.
 
 Protected `POST /api/v1/play` takes `reader_id` and `card_id`. A `confirm`
 outcome includes a one-use `confirmation` UUID. Send it with the same IDs
 only after explicit approval. Physical taps and browser actions cannot confirm
-each other. Activity correlates requests and outcomes without recording tag IDs.
+each other. An explicit `action` of `stop` requires the same owned card and
+reader, rechecks the session under the destination lock and verifies idle. Activity correlates requests and outcomes without recording tag IDs.
 
 Protected `GET` and `PUT /api/v1/settings/playback` read and replace the
 global defaults. Migration 0012 stores a validated preferences document.

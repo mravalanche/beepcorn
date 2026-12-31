@@ -129,3 +129,28 @@ def test_database_refuses_a_directory_other_users_can_write(tmp_path: Path) -> N
         create_database_engine(directory)
 
     assert not (directory / "beepcorn.db").exists()
+
+
+def test_ha_upgrade_leaves_new_roles_unassigned(tmp_path: Path) -> None:
+    engine = create_database_engine(tmp_path / "roles")
+    config = migration_config()
+    try:
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "0012")
+            connection.exec_driver_sql(
+                "INSERT INTO playback_destinations VALUES ('d','TV','media_player.tv',"
+                "'media_player.tv','HDMI','media_player.box')"
+            )
+            connection.exec_driver_sql(
+                "INSERT INTO readers VALUES ('r','Phone','scanner','playback','d','profile')"
+            )
+        migrate_database(engine)
+        with engine.connect() as connection:
+            assert connection.exec_driver_sql(
+                "SELECT player_entity_id,remote_entity_id,plex_entity_id,scan_entity_id,"
+                "apollo_verified,plex_profile_id FROM readers JOIN playback_destinations "
+                "ON readers.destination_id=playback_destinations.id"
+            ).one() == ("media_player.box", None, None, None, 0, "profile")
+    finally:
+        engine.dispose()

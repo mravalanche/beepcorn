@@ -22,9 +22,11 @@ const request: typeof fetch = async (input, options) => {
       return Response.json([{ id: "reader", name: "Desk", role: "both", plex_profile_id: "Alex", destination_id: "room" }]);
     case "/api/v1/playback-destinations":
       return Response.json([{ id: "room", name: "Living room" }]);
-    case "/api/v1/play":
-      return Response.json(JSON.parse(String(options?.body)).confirmation === "fixture"
+    case "/api/v1/play": {
+      const body = JSON.parse(String(options?.body));
+      return Response.json(body.action === "stop" || body.confirmation === "fixture"
         ? { outcome: "submitted" } : { outcome: "confirm", confirmation: "fixture" });
+    }
     case "/api/v1/cards": {
       const printed = url.searchParams.get("printed");
       const paired = url.searchParams.get("paired");

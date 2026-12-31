@@ -42,6 +42,7 @@ docs/development/living-room/screenshots/**
 !docs/install.md
 !docs/plex-setup.png
 !docs/playback-confirmation.png
+!docs/ha-destination.png
 !docs/using-beepcorn.md
 !design/
 design/**

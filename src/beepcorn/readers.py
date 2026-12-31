@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 from sqlalchemy import (
+    JSON,
+    Boolean,
     Column,
     ForeignKey,
     MetaData,
@@ -41,6 +43,20 @@ destinations = Table(
     Column("input_entity_id", String, nullable=False),
     Column("input_source", String, nullable=False),
     Column("player_entity_id", String, nullable=False),
+    Column("remote_entity_id", String),
+    Column("plex_entity_id", String),
+    Column("scan_entity_id", String),
+)
+registry_pins = Table(
+    "destination_registry",
+    metadata,
+    Column(
+        "destination_id",
+        String,
+        ForeignKey(destinations.c.id, ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("identities", JSON, nullable=False),
 )
 readers = Table(
     "readers",
@@ -48,6 +64,7 @@ readers = Table(
     Column("id", String, primary_key=True),
     Column("name", String, nullable=False),
     Column("ha_device_id", String, nullable=False),
+    Column("apollo_verified", Boolean, nullable=False, server_default="0"),
     Column("role", String, nullable=False),
     Column("destination_id", String, ForeignKey(destinations.c.id)),
     Column("plex_profile_id", String),
@@ -62,6 +79,26 @@ class DestinationConfig(BaseModel):
     input_entity_id: EntityID
     input_source: Label
     player_entity_id: EntityID
+    remote_entity_id: EntityID | None = None
+    plex_entity_id: EntityID | None = None
+    scan_entity_id: EntityID | None = None
+
+    @model_validator(mode="after")
+    def validate_controls(self) -> Self:
+        for value, prefix in (
+            (self.remote_entity_id, "remote."),
+            (self.plex_entity_id, "media_player."),
+            (self.scan_entity_id, "button."),
+        ):
+            if value is not None and not value.startswith(prefix):
+                raise ValueError("Wrong Home Assistant domain for this role.")
+        if self.plex_entity_id in (
+            self.player_entity_id,
+            self.tv_entity_id,
+            self.input_entity_id,
+        ):
+            raise ValueError("Select the separate Plex client for playback.")
+        return self
 
 
 class DestinationView(DestinationConfig):
@@ -74,6 +111,7 @@ class ReaderConfig(BaseModel):
     name: Label
     ha_device_id: Identifier
     role: ReaderRole
+    apollo_verified: bool = False
     destination_id: UUID | None = None
     plex_profile_id: Identifier | None = None
 
@@ -142,6 +180,12 @@ def _save_destination(
                     status_code=404, detail="Playback destination not found."
                 )
             saved = DestinationView.model_validate(row)
+            if destination_id:
+                connection.execute(
+                    delete(registry_pins).where(
+                        registry_pins.c.destination_id == str(destination_id)
+                    )
+                )
             record_activity(
                 connection,
                 ActivityEvent(

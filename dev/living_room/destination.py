@@ -212,6 +212,20 @@ class Destination:
         finally:
             self._intent.reset(token)
 
+    async def stop(self, intent: PlaybackIntent) -> None:
+        self._target(intent)
+        session = intent.expected.session
+        if (
+            not self.television.prepared
+            or self.player.snapshot() != intent.expected
+            or not session
+            or session.card_id != intent.card.id
+            or session.profile_id != intent.profile_id
+            or self.player.client.profile_id != intent.profile_id
+        ):
+            raise PlaybackError("session_mismatch")
+        self.sessions.finish(self.television.room, intent.expected.revision, "stopped")
+
     async def end_action(
         self, action: Literal["home", "off"], expected: DestinationSnapshot
     ) -> None:

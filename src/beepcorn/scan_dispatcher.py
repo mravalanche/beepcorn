@@ -45,6 +45,7 @@ class TagScan:
     tag_id: str
     present: bool
     card: ScanCard | None = None
+    scan_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,6 +242,10 @@ class ScanDispatcher:
         session = snapshot.session
         if session is None:
             action: PlaybackAction = "start"
+        elif scan.scan_only:
+            # No positive lift evidence. Even a different NFC event cannot
+            # authorise a switch, pause or repeat action on an active stream.
+            return DispatchResult("ignored")
         elif session.card_id == card.id and session.profile_id == scan.profile_id:
             same = (
                 self._same_card.film if card.kind == "film" else self._same_card.series

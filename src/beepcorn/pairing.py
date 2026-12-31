@@ -119,6 +119,7 @@ class Pairing:
         self.ports = ports
         self.clock = clock
         self._events = TagEvents()
+        self._last_scan: dict[str, str] = {}
         self._sessions: dict[UUID, Lease] = {}
         self._lock = Lock()
 
@@ -183,7 +184,8 @@ class Pairing:
                     or lease.owner in ids
                 ):
                     raise HTTPException(409, "Reader or card already in use.")
-            if self._events.held(device):
+            # A presence update can precede the matching HA tag event.
+            if self._events.held(device) or getattr(port, "occupied", False):
                 raise HTTPException(409, "Remove the tag before starting.")
             state = Session(**selection.model_dump())
             lease = Lease(state, device, self.clock() + TIMEOUT)
@@ -380,6 +382,21 @@ class Pairing:
         event = parse_tag_event(payload)
         return self.present(event.device_id, event.tag_id)
 
+    def scan_only(self, device: str, tag_id: str) -> bool:
+        """No occupancy or pairing claims from a Companion notification."""
+        tag = normalise_tag_id(tag_id)
+        with self._lock, self.engine.connect() as db:
+            role = db.scalar(
+                select(readers.c.role).where(readers.c.ha_device_id == device)
+            )
+            if role not in ("playback", "both") or self._last_scan.get(device) == tag:
+                return False
+            self._last_scan[device] = tag
+            return not any(
+                lease.device == device or tag in (lease.previous, lease.expected)
+                for lease in self._active()
+            )
+
     def present(self, device: str, tag_id: str | None) -> bool:
         """None means an adapter positively identified a blank tag."""
         tag = normalise_tag_id(tag_id) if tag_id is not None else None
@@ -400,7 +417,11 @@ class Pairing:
                 elif state.status == "phone":
                     self._verify(lease, tag)
                 return False
-            return tag is not None and role in ("playback", "both")
+            return (
+                tag is not None
+                and role in ("playback", "both")
+                and not any(tag in (lease.previous, lease.expected) for lease in active)
+            )
 
     def removed(self, device: str) -> None:
         with self._lock:

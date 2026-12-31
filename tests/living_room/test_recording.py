@@ -298,3 +298,51 @@ async def test_expired_web_approval_cannot_be_replayed_as_a_fresh_grant(
         assert room.recorder.stop().incomplete
         with pytest.raises(RecordingError):
             room.recorder.export()
+
+
+async def test_owned_stop_replays_as_stop_and_never_as_play(tmp_path: Path) -> None:
+    async with home(tmp_path) as (house, client):
+        assert house.password
+        tape = house.room.recorder
+        tape.start()
+        assert (
+            await client.post(
+                "/api/v1/auth/login",
+                json={"password": house.password.get_secret_value()},
+            )
+        ).is_success
+        intent = {"reader_id": house.readers["desk"], "card_id": house.cards["film"]}
+        assert (await client.post(PLAY, json=intent)).json()["outcome"] == "submitted"
+        assert house.room.sessions.current("lounge")
+        assert (await client.post(PLAY, json=intent | {"action": "stop"})).json()[
+            "outcome"
+        ] == "submitted"
+        assert house.room.sessions.current("lounge") is None
+        await house.room.world.clock.advance(0)
+        tape.add(s.Expect(at_ms=0, op="expect", metric="lounge.owned", equals=False))
+        assert not tape.stop().incomplete
+        script = s.parse_scenario(tape.export().model_dump_json())
+        assert [step.op for step in script.steps] == ["play", "stop_card", "expect"]
+    await execute(script, ATLAS)
+
+
+async def test_rejected_stop_cannot_become_a_replayable_action(tmp_path: Path) -> None:
+    async with home(tmp_path) as (house, client):
+        assert house.password
+        tape = house.room.recorder
+        tape.start()
+        assert (
+            await client.post(
+                "/api/v1/auth/login",
+                json={"password": house.password.get_secret_value()},
+            )
+        ).is_success
+        stop = {
+            "reader_id": house.readers["desk"],
+            "card_id": house.cards["film"],
+            "action": "stop",
+        }
+        assert (await client.post(PLAY, json=stop)).json()["outcome"] == "unavailable"
+        assert tape.stop().incomplete
+        with pytest.raises(RecordingError):
+            tape.export()

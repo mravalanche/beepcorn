@@ -33,6 +33,7 @@ from beepcorn import (
 )
 from beepcorn.db import create_database_engine, get_data_dir, migrate_database
 from beepcorn.distribution import mount_distribution
+from beepcorn.ha_runtime import Household
 from beepcorn.home_assistant import HomeAssistantClient
 from beepcorn.plex import suppress_wire_debug
 from beepcorn.plex_sign_in import PlexSignIn
@@ -73,15 +74,26 @@ def create_app(
         try:
             migrate_database(engine)
             app.state.database = engine
+            household = (
+                Household(app)
+                if pairing_ports is None
+                and playback_ports is None
+                and ha_client is HomeAssistantClient
+                else None
+            )
+            app.state.household = household
+            app.state.pairing_ports = pairing_ports if pairing_ports is not None else {}
             app.state.pairing = pairing.Pairing(
                 engine,
-                pairing_ports if pairing_ports is not None else {},
+                app.state.pairing_ports,
                 clock=timers.monotonic,
             )
             app.state.playback = playback_api.Pipeline(
                 engine,
                 app.state.pairing,
-                playback_ports if playback_ports is not None else {},
+                household.players
+                if household
+                else (playback_ports if playback_ports is not None else {}),
                 feedback,
                 observer=observer,
                 disabled_feedback=disabled_feedback,
@@ -98,6 +110,8 @@ def create_app(
             app.state.catalogue_refresher = refresher
             async with create_task_group() as tasks:
                 await tasks.start(activity.maintain_activity, engine)
+                if household:
+                    tasks.start_soon(household.run)
                 if interval:
                     tasks.start_soon(refresher.maintain, interval)
                 try:
@@ -164,6 +178,22 @@ class _PreventAPICaching:
 
         async def prevent(message: Message) -> None:
             if message["type"] == "http.response.start":
+                if (
+                    scope["method"] in {"PATCH", "POST", "PUT", "DELETE"}
+                    and message["status"] < 300
+                    and scope["path"].startswith(
+                        (
+                            "/api/v1/settings",
+                            "/api/v1/readers",
+                            "/api/v1/playback-destinations",
+                        )
+                    )
+                    and (household := scope["app"].state.household)
+                ):
+                    household.reconfigure(
+                        remap=scope["method"] == "PUT"
+                        and scope["path"].startswith("/api/v1/playback-destinations/")
+                    )
                 MutableHeaders(scope=message)["Cache-Control"] = "no-store"
             await send(message)
 

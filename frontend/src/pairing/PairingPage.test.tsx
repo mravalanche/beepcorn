@@ -17,7 +17,9 @@ function button(name: string) {
 test("a saved reader without verified capabilities cannot begin a session", async () => {
   const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json([{ ...readers[0], methods: [] }]));
   render(<PairingPage request={request} />);
-  expect(await screen.findByText(/Hardware support is still pending/)).toBeTruthy();
+  expect(await screen.findByText(/scan-only phone cannot do this alone/)).toBeTruthy();
+  expect(screen.getByText(/report its removal/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open settings" }).getAttribute("href")).toBe("/settings");
   expect(screen.queryByRole("button", { name: "Choose cards" })).toBeNull();
   expect(request).toHaveBeenCalledTimes(1);
 });
@@ -54,6 +56,7 @@ test("keeps ordered choices across searches and requires confirmation before sho
   expect(screen.queryByLabelText("Tag URL")).toBeNull();
   fireEvent.click(button("Replace pairing"));
   expect((await screen.findByLabelText<HTMLInputElement>("Tag URL")).value).toBe(url);
+  expect(screen.getByText(/another NDEF writer/).textContent).toContain("tap the NFC notification");
   fireEvent.click(button("Cancel pairing"));
   expect(await screen.findByText(/Pairing cancelled/)).toBeTruthy();
   expect(screen.queryByLabelText("Tag URL")).toBeNull();

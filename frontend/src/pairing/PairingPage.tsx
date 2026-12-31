@@ -79,12 +79,15 @@ export function PairingPage({ request = fetch }: { request?: typeof fetch }) {
               {value === "phone" ? "NFC phone" : "Reader"}
             </option>)}
           </SelectField>
+          {method === "phone" && <p>Use the phone to write the sticker. This reader must still check it and report when you lift it.</p>}
           <p>Remove any tag first. Starting pairing reserves this reader and pauses playback scans on it. Keep this page open until you finish or cancel.</p>
           <Button onClick={() => setChoosingCards(true)}>Choose cards</Button>
         </>}
       </> : <Feedback>Save a reader with a programming role in Settings.</Feedback>}
       {!method && <>
-        <Feedback tone="pending">Physical pairing needs a verified reader connection. Hardware support is still pending.</Feedback>
+        <Feedback tone="pending">Pairing needs a connected reader that can verify the tag and report its removal.
+          A scan-only phone cannot do this alone. Check device readiness in Settings.
+          You can still use Play on… in Cards without a tag.</Feedback>
         <div><a className="ui-button" href="/settings">Open settings</a></div>
       </>}
     </>}

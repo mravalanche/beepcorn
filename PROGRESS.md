@@ -356,3 +356,33 @@ PR #6 failed image verification because the Docker context omitted the new plan.
 ## Next prompt
 
 Read AGENTS.md and docs/development/ha-control.md. Deliver the HA control plan from current develop, including cleanup and verification. Preserve the local roadmap snapshot. Keep live effects within explicit authorisation and continue independent work when hardware is missing.
+
+## HA discovery and roles · 31 December 2026
+
+PR #6 merged with CI required green. Started from ec69140 and left the untracked roadmap snapshot alone. Read-only MCP found Core 2026.12.3 and the expected service domains, but both Plex players were unavailable. No app data directory or credential overrides were present. No commands or history changes. Migration 0013 and readers.py retain existing roles and add nullable Remote, Plex and discovery mappings and an opt-in Apollo verification flag. Duplicate controllers and misrouted Plex targets are rejected. `uv run --locked pytest -q -W error tests/test_db.py tests/test_readers.py` passed 10 tests including upgrade and restart.
+
+Continue with the shared HA socket, protected readiness report and live ports. Keep identity, autoplay and reader evidence gates closed where observations are missing.
+
+## Production HA and Virtual Living Room · 31 December 2026
+
+- Application wiring in app.py, ha_runtime.py and ha_bus.py shares one authenticated event stream. Registry identities are pinned in 0013. The settings API rejects URL changes that would redirect a retained token. Security review led to registry subscriptions before listing, profile diagnostics, early idle rejection and replacement-device checks.
+- ha_player.py, ha_screen.py and plex_observation.py implement the destination and read-only Plex evidence. The shared playback API adds owned stop. The user requires machine verification. Stock HA cannot prove the idle profile, autoplay containment or natural completion, so those gates stay closed. No production switch or PIN workaround.
+- ha_readers.py, pairing.py and scan_dispatcher.py route scan-only and presence-aware reports. Apollo uses explicit verification, cancellable writes, readback, stable UID and guarded feedback. Early tag events fail closed. A phone cannot prove a lift.
+- dev/living_room/native.py and tests/living_room/test_native.py exercise production ports with the existing peer and library. A positive idle identity exists only in a fixture. An initial overlapping test run conflicted on port 18123. The native peer now requests an ephemeral port through the existing server lifecycle. Direct socket setup had bypassed its serving flag and timed out, which the shared lifecycle fixed. A reader test's non-yielding wait was corrected.
+- The first full `uv run --locked pytest -q -W error` passed 869 cases during implementation. After final guards, 72 targeted migration, settings, native, player and reader cases passed. Pyright and Ruff passed during development. Final checks follow below.
+
+Continue by checking the final build and CI against the hardware report. Never treat the simulated idle profile as a household capability.
+
+## Settings, controls and operator guidance · 31 December 2026
+
+- Updated the frontend settings, Plex setup, pairing and playback flows with separate role fields, non-mutating readiness, identity limits and a card-specific stop. Existing templates and tokens remain in use. A selector matching multiple readiness messages was scoped to its own warning. Refreshed the confirmation screenshot and added a destination screenshot from Storybook fixtures, including its Docker source context entry.
+- README, ARCHITECTURE, MILESTONES, API, device guide and room hardware report now distinguish live capabilities from simulation. Reviewed the control paths. No direct Plex player driver, ADB, MQTT or ESPHome transport or fallback flag existed to remove. android_tv.py and plex_playback.py remain the shared policy checks. plex_probe.py is a read-only CLI with existing tests. The room's independent virtual clock and adapters remain development-only. Removed obsolete no-driver guidance.
+- `npm test --prefix frontend` passed 129 tests. The production, room and Storybook builds passed. `python3 scripts/check-production.py frontend/dist`, the rob-docs link checker, version check and diff checks passed. Playwright in the pinned Docker image passed all 42 tests at 390 and 1440 px, including keyboard, readiness, stop and theme checks. Inspected both new screenshots. No physical tests.
+
+Continue from the [live checklist](docs/development/living-room/hardware.md#next-authorised-run). Keep machine identity mandatory. Request approval before any device command or change to history.
+
+## Room recording and delivery checks · 31 December 2026
+
+The production suite passed 877 tests with warnings as errors, Ruff lint and format checks, Pyright, wheel and sdist build and production wheel inspection. The local Docker build and networkless smoke passed. In review I found the scenario recorder could turn the new stop request into play. Updated the room destination, scenario, schema, household, recorder and scenario guide to support `stop_card` and refuse export of failed stops. The first replay check correctly refused an unfinished server transition. Draining the virtual clock before ending the recording fixed the fixture. The 76 recording, lifecycle and schema tests passed with warnings as errors. No device commands or history changes.
+
+Continue with the hardware checklist after [PR #7](https://github.com/mravalanche/beepcorn/pull/7) passes CI and merges to develop. Record only redacted observations and retain the hardware gates.

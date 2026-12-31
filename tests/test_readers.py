@@ -196,3 +196,31 @@ async def test_updates_and_unassigns_reader_before_deleting_destination(
         ).status_code == 204
         assert (await client.delete(reader_url, headers=MUTATION)).status_code == 204
         assert (await client.delete(reader_url, headers=MUTATION)).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_distinct_control_roles_survive_restart(tmp_path: Path) -> None:
+    config = DESTINATION | {
+        "remote_entity_id": "remote.box",
+        "plex_entity_id": "media_player.plex_box",
+        "scan_entity_id": "button.discover",
+    }
+    async with reader_client(tmp_path, setup=True) as client:
+        for field in ("remote_entity_id", "plex_entity_id", "scan_entity_id"):
+            invalid = config | {field: config["player_entity_id"]}
+            assert (
+                await client.post(DESTINATIONS, json=invalid, headers=MUTATION)
+            ).status_code == 422
+        saved = await client.post(DESTINATIONS, json=config, headers=MUTATION)
+        assert saved.status_code == 201
+        duplicate = config | {
+            "player_entity_id": "media_player.other",
+            "remote_entity_id": "remote.other",
+        }
+        assert (
+            await client.post(DESTINATIONS, json=duplicate, headers=MUTATION)
+        ).status_code == 409
+    async with reader_client(tmp_path) as client:
+        assert (await client.get(DESTINATIONS)).json() == [
+            config | {"id": saved.json()["id"]}
+        ]

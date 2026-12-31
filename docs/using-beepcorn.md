@@ -39,10 +39,9 @@ After printing, choose **Mark printed** for one revision or **Mark all printed**
 
 ## Pair cards
 
-**Physical pairing is pending.** Open **Cards → Pair cards** to see saved
-readers with a programming role. The current build keeps pairing disabled
-because it has no verified reader adapter. The wizard has been tested with
-simulated readers, including both reader and phone writing.
+Open **Cards → Pair cards** and choose a programming or dual-role reader. You need a reader that reports **Tag Present** and a genuine lift. A phone alone cannot provide that evidence. Use disposable stickers while testing. Writing can replace their contents.
+
+For an Apollo NFC-1, check the ESPHome device in HA first. Leave the verification box off until you have checked presence, write and readback, cancellation, light, mute and volume on the physical unit. With the box off it acts as a scan-only reader. The writer needs a unique device action ending in `write_ha_tag`, **Cancel Tag Operation**, **Mode**, **Last Operation**, **Last Tag**, **Last Tag UID** and **Tag Present**. Start in Read mode with the reader empty. A successful write must report a fresh **Write verified**, the expected ID and the same sticker UID. If the connection drops, check the device mode before trying again.
 
 In the wizard, choose a reader and select cards in the order you want to
 pair them. Check each title and picture before presenting its tag. For a
@@ -60,21 +59,35 @@ write changed the sticker.
 
 ## Connect Home Assistant
 
-Open **Settings → Home Assistant**, enter the base URL and access token, and choose **Save connection settings**. Use HTTPS with a trusted certificate. With an HTTP base URL, the WebSocket sends the token without transport encryption.
+Open **Settings → Home Assistant**, enter the base URL and access token, and choose **Save connection settings**. Use HTTPS with a trusted certificate. With an HTTP base URL, the WebSocket sends the token without transport encryption. Replace or clear a saved token when changing the URL. When managing credentials outside Beepcorn, set both environment variables together.
+
+Use a dedicated HA account with only the access you intend to grant. Beepcorn reads the registries, services and entity states, and subscribes to changes. HA Core 2026.12.3 restricts [event subscriptions](https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/auth/permissions/events.py). If HA denies `tag_scanned`, physical readers stay unavailable. You can still use web controls. An administrator token grants broad household access. Protect the data directory and limit who can reach the application, especially with password login disabled.
 
 Choose **Check saved connection** to discover device and entity IDs. Discovery supplies suggestions for the forms below and you can still enter IDs manually. The check reads references rather than changing device state. Fields managed through [environment overrides](install.md#configuration) display their variable names and are locked.
 
 ## Configure destinations and readers
 
-A playback destination groups the television entity, input entity and source, and player entity. Save the destination before assigning a playback reader.
+Configure the [Plex integration](https://www.home-assistant.io/integrations/plex/) in HA with account access to the same server as Beepcorn. Enable [Android TV Remote](https://www.home-assistant.io/integrations/androidtv_remote/) and the TV integration. No custom automation is required. Saving credentials and a mapping starts the subscription. A recognised tag may trigger a real action.
 
-In **Settings → Readers**, enter a reader name, its Home Assistant device ID and a role. A programming-only reader has no playback destination. For playback or combined roles, choose a saved destination and enter the Plex profile ID. Multiple readers may share a destination. The form saves identifiers and configuration for later operation. It does not establish physical playback or pairing support.
+1. In **Playback destinations**, select the TV power entity and the input entity. Reuse the TV entity if it selects sources. Enter the source exactly as HA lists it.
+2. Choose the Shield’s Android TV Remote media player as **Player entity ID**. The optional remote must belong to that device. Choose the separate **Plex client entity ID** for content and transport. The optional scan button must belong to that Plex server. Older destinations need these new roles filled in where applicable.
+3. Save the destination. Beepcorn remembers the registry identities at first complete discovery. If hardware changes, check all roles before saving the destination again. Saving accepts the newly discovered identities.
+4. In **Readers**, select the HA device that will report scans and choose a role. For playback, choose a destination and enter the numeric profile ID shown in Plex setup. Several readers can share one destination. Playback requires the signed-in account. An advertised Plex Home profile alone is insufficient.
+5. Choose **Check readiness**. This checks mappings and observations without waking devices. It cannot prove playback rights, the current user or history attribution. Beepcorn checks the stream again on each request.
+
+![Example destination using separate television, input, Shield, remote, Plex and scan entities](ha-destination.png)
+
+### Scan with an iPhone
+
+Use a sticker already verified by a presence-aware reader. To write it during phone-assisted pairing, copy the exact generated [HA tag URL](https://companion.home-assistant.io/docs/integrations/universal-links/) to an NDEF URL record. If Companion cannot accept the supplied ID, use a compatible NDEF writer. Return the sticker to the verifying reader and lift it when prompted.
+
+Assign the iPhone’s Companion device as a playback reader. Scan the sticker and tap the iOS notification to open Companion. Check **Activity**. A scan-only device cannot confirm a switch, control an active stream or prove removal. Consecutive reports of the same ID are suppressed. For a presence-aware reader, Tag Present and any Last Tag reading must agree when the scan arrives. Lift and retry if an early event is ignored.
 
 ## Set playback preferences
 
-You can save preferences now. The distributed app has no live playback
-driver yet, so **Play on…** reports that playback is unavailable. The
-following behaviour is covered by simulated players and readers.
+**Current household limits.** Start with two synthetic films and a dedicated test account. An awake Shield must already have a matching Plex session. **Play on…** can then request a confirmed switch to the second film. HA must expose a controllable client and agree with the Plex server about the user, player and item. A new matching stream must appear before Beepcorn reports success. This workflow has only been verified in simulation.
+
+The standard HA Plex integration gives no reliable idle profile signal. **Idle, standby and iPhone starts are blocked**. Selecting the account manually cannot override this check. No profile switching or PIN entry is attempted. Series and automatic end actions remain limited to simulation because autoplay containment and natural completion have no verified household signal.
 
 In **Settings → Playback defaults**, choose whether films resume and what
 happens when every episode has been watched. The episode limit includes a
@@ -91,8 +104,9 @@ of control cancels automatic actions. Saving new global defaults also cancels
 pending switches, automatic continuation and end actions.
 
 In **Cards**, choose **Play on…**, check the reader, destination and profile,
-then choose **Play**. To interrupt another title, choose **Confirm switch**.
-With a reader, lift the new card and tap it again. The confirmation window
+then choose **Play**. **Stop this card** only stops a stream still owned by
+this card and reader. To interrupt another title, choose **Confirm switch**.
+With a presence-aware reader, lift the new card and tap it again. The confirmation window
 defaults to five seconds and accepts 1–300 seconds. If a request times out,
 check the TV and Activity before trying again. A read cue only acknowledges
 the tag. Success requires a matching playback observation.
@@ -108,7 +122,7 @@ Use **Activity** to filter and page through recent events, watch live updates an
 
 ## Integration status
 
-No household device or client version has been verified yet.
+The [hardware report](development/living-room/hardware.md) distinguishes read-only discovery on HA Core 2026.12.3 from the physical tests still needed.
 
 | Equipment | What you can check now | What remains unverified |
 | --- | --- | --- |
@@ -121,7 +135,7 @@ No household device or client version has been verified yet.
 ### Troubleshooting
 
 - **No reader in Play on…** Check that the role includes playback, the destination still exists and the reader has a Plex profile. A programming-only reader cannot start playback.
-- **Playback unavailable** The current build has no live player driver. Saving a destination alone cannot send commands. In a test installation with an adapter, check for a recent disconnect in Activity and start a fresh request after reconnecting.
+- **Playback unavailable** Check readiness and Activity. Confirm that Plex is open, the client has transport controls, and both HA and the server can see the same test stream. A client listed only for browsing cannot play a card. If the session is idle, leave playback blocked.
 - **Playback could not be verified** Check the active profile, player and title before sending another request. If playback started under the wrong account, stop the test and check profile access. Never use a household member’s watch history for testing.
 - **A reader appears but cannot pair** The reader needs a verified writing or phone-verification method. Changing its role cannot add a missing capability.
 - **The insert does not fit** Check both [calibration rulers](#print-card-inserts) before changing the design. An offset adjustment moves the print without resizing it.

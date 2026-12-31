@@ -1,6 +1,6 @@
 # Delivery plan
 
-Follow the [HA control plan](docs/development/ha-control.md) for remaining beta work, including production wiring, cleanup and live acceptance. Start with HA discovery and an awake Shield. Web playback can proceed before NFC hardware arrives.
+Follow the [HA control plan](docs/development/ha-control.md) for the private beta scope. See the [hardware report](docs/development/living-room/hardware.md) for outstanding acceptance checks. The first playback check needs an awake Shield and a matching active test session.
 
 Each row describes a milestone. A session can cover multiple milestones, and a milestone can span multiple sessions. Each row requires its own tests and a progress entry. Numbers are identifiers. Dependencies indicate what must exist first. Simulated contracts unblock development while live checks remain pending. Release requires passing device checks.
 

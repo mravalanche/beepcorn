@@ -26,7 +26,7 @@ function authorizationLink(value: string): string | undefined {
   }
 }
 
-function PlexSetup({ initial, send }: { initial: Configuration; send: Send }) {
+function PlexSetup({ initial, send, onSaved }: { initial: Configuration; send: Send; onSaved?: () => void }) {
   const [saved, setSaved] = useState(initial);
   const [mode, setMode] = useState<"choose" | "token">("choose");
   const [draftToken, setDraftToken] = useState("");
@@ -171,6 +171,7 @@ function PlexSetup({ initial, send }: { initial: Configuration; send: Send }) {
         ...credentials.current, server_id: server.id, server_url: origin, library_ids: selected,
       }));
       setSaved(updated);
+      onSaved?.();
       reset();
       setNotice({ text: "Plex settings saved.", tone: "ready" });
     });
@@ -182,6 +183,7 @@ function PlexSetup({ initial, send }: { initial: Configuration; send: Send }) {
       {saved.selection && <p>{saved.selection.library_ids.length === 1
         ? "One Plex library is configured."
         : `${saved.selection.library_ids.length} Plex libraries are configured.`}</p>}
+      {saved.selection && <p>Signed-in Plex account ID · {saved.selection.account_profile_id}</p>}
       {locked && <p>Plex token locked by {locked}.</p>}
       <StepIndicator steps={steps} currentStep={stage} />
       <div ref={stepContent} tabIndex={-1} aria-label={steps[stage]}>
@@ -255,7 +257,7 @@ function PlexSetup({ initial, send }: { initial: Configuration; send: Send }) {
   );
 }
 
-export function PlexWizard({ request = fetch }: { request?: typeof fetch }) {
+export function PlexWizard({ request = fetch, onSaved }: { request?: typeof fetch; onSaved?: () => void }) {
   const title = useId();
   const [initial, setInitial] = useState<Configuration>();
   const [failed, setFailed] = useState(false);
@@ -277,7 +279,7 @@ export function PlexWizard({ request = fetch }: { request?: typeof fetch }) {
       {failed ? <>
         <Feedback tone="error">Could not load Plex settings.</Feedback>
         <div><Button onClick={() => { setFailed(false); setRetry((count) => count + 1); }}>Retry Plex settings</Button></div>
-      </> : initial ? <PlexSetup initial={initial} send={makeTransport(request)} /> : <Loading label="Loading Plex settings" />}
+      </> : initial ? <PlexSetup initial={initial} send={makeTransport(request)} onSaved={onSaved} /> : <Loading label="Loading Plex settings" />}
     </section>
   );
 }

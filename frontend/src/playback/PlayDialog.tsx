@@ -9,15 +9,17 @@ type Result = { outcome: string; confirmation?: string };
 
 const messages: Record<string, string> = {
   submitted: "Playback action verified.",
+  stopped: "Playback stopped.",
+  stop_failed: "Could not verify a stop. Check the TV and Activity. Beepcorn can only stop its own session for this card and reader.",
   ignored: "This reader is set to ignore repeat taps.",
-  unavailable: "Playback is unavailable or the confirmation expired. Check the player and reader settings.",
+  unavailable: "Playback is unavailable or the confirmation expired. Check device readiness in Settings.",
   timeout: "The player took too long. Check the TV before trying again.",
-  mismatch: "Could not verify playback. Check the Plex profile, title and current session.",
+  mismatch: "Could not verify playback. Check the Plex profile, title and current session. An idle player may not report the active profile.",
   unknown_tag: "This card is no longer available. Refresh Cards.",
 };
 
 export function PlayDialog({ card, request, onClose }: {
-  card: { id: number; target: { title: string } }; request: typeof fetch; onClose: () => void;
+  card: { id: number; target: { title: string; kind?: "film" | "series" } }; request: typeof fetch; onClose: () => void;
 }) {
   const [readers, setReaders] = useState<Reader[]>();
   const [reader, setReader] = useState("");
@@ -42,16 +44,20 @@ export function PlayDialog({ card, request, onClose }: {
     return () => controller.abort();
   }, [request]);
 
-  async function submit() {
+  async function submit(action: "play" | "stop") {
     if (pending.current || !reader) return;
     pending.current = true;
     setBusy(true);
     try {
-      setResult(await makeTransport(request)<Result>("play", write("POST", {
-        reader_id: reader, card_id: card.id, confirmation: result?.confirmation,
-      })));
+      const reply = await makeTransport(request)<Result>("play", write("POST", {
+        reader_id: reader, card_id: card.id,
+        ...(action === "stop" ? { action } : { confirmation: result?.confirmation }),
+      }));
+      setResult(action === "stop"
+        ? { outcome: reply.outcome === "submitted" ? "stopped" : "stop_failed" }
+        : reply);
     } catch {
-      setResult({ outcome: "failed" });
+      setResult({ outcome: action === "stop" ? "stop_failed" : "failed" });
     } finally {
       pending.current = false;
       setBusy(false);
@@ -59,14 +65,21 @@ export function PlayDialog({ card, request, onClose }: {
   }
 
   const confirm = result?.outcome === "confirm" && result.confirmation;
-  const done = result?.outcome === "submitted" || result?.outcome === "ignored";
+  const done = result?.outcome === "submitted" || result?.outcome === "ignored" || result?.outcome === "stopped";
   return <Dialog title={`Play ${card.target.title}`} open onClose={onClose}
-    actions={readers?.length && !done ? <Button disabled={!reader || busy} onClick={submit}>
-      {busy ? "Checking…" : confirm ? "Confirm switch" : "Play"}
-    </Button> : null}>
+    actions={readers?.length ? <>
+      {reader && !confirm && result?.outcome !== "stopped" &&
+        <Button variant="secondary" disabled={busy} onClick={() => submit("stop")}>Stop this card</Button>}
+      {!done && <Button disabled={!reader || busy} onClick={() => submit("play")}>
+        {busy ? "Checking…" : confirm ? "Confirm switch" : "Play"}
+      </Button>}
+    </> : null}>
     {failed ? <Feedback tone="error">Could not load readers. Close and try again.</Feedback>
       : !readers ? <Loading label="Loading readers" />
         : readers.length ? <SelectField label="Reader, destination and Plex profile" disabled={busy}
+          hint={card.target.kind === "series"
+            ? "Series need a player with verified autoplay limits. Stop only applies to this card and reader."
+            : "Playback requires a verified Plex profile. Stop only applies to this card and reader."}
           value={reader} onChange={(event) => { setReader(event.target.value); setResult(undefined); }}>
           <option value="">Choose a reader</option>
           {readers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}

@@ -116,6 +116,7 @@ test("guided sign-in retries a failed check, waits for authorization, and saves 
   fireEvent.click(await chooseLibraries());
   fireEvent.click(screen.getByRole("button", { name: "Save Plex settings" }));
   expect(await screen.findByText("Plex settings saved.")).toBeTruthy();
+  expect(screen.getByText("Signed-in Plex account ID · 70")).toBeTruthy();
   expect(bodies(base, "PUT")).toEqual([{
     sign_in_id: signInId, server_id: server.id, server_url: remoteOrigin, library_ids: [films.id],
   }]);

@@ -372,3 +372,11 @@ Continue with the shared HA socket, protected readiness report and live ports. K
 - The first full `uv run --locked pytest -q -W error` passed 869 cases during implementation. After final guards, 72 targeted migration, settings, native, player and reader cases passed. Pyright and Ruff passed during development. Final checks follow below.
 
 Continue by checking the final build and CI against the hardware report. Never treat the simulated idle profile as a household capability.
+
+## Settings, controls and operator guidance · 31 December 2026
+
+- Updated the frontend settings, Plex setup, pairing and playback flows with separate role fields, non-mutating readiness, identity limits and a card-specific stop. Existing templates and tokens remain in use. A selector matching multiple readiness messages was scoped to its own warning. Refreshed the confirmation screenshot and added a destination screenshot from Storybook fixtures, including its Docker source context entry.
+- README, ARCHITECTURE, MILESTONES, API, device guide and room hardware report now distinguish live capabilities from simulation. Reviewed the control paths. No direct Plex player driver, ADB, MQTT or ESPHome transport or fallback flag existed to remove. android_tv.py and plex_playback.py remain the shared policy checks. plex_probe.py is a read-only CLI with existing tests. The room's independent virtual clock and adapters remain development-only. Removed obsolete no-driver guidance.
+- `npm test --prefix frontend` passed 129 tests. The production, room and Storybook builds passed. `python3 scripts/check-production.py frontend/dist`, the rob-docs link checker, version check and diff checks passed. Playwright in the pinned Docker image passed all 42 tests at 390 and 1440 px, including keyboard, readiness, stop and theme checks. Inspected both new screenshots. No physical tests.
+
+Continue from the [live checklist](docs/development/living-room/hardware.md#next-authorised-run). Keep machine identity mandatory. Request approval before any device command or change to history.

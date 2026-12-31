@@ -13,7 +13,7 @@ const request: typeof fetch = async (input, options) => {
   switch (String(input)) {
     case "/api/v1/settings/plex":
       return Response.json(options?.method === "PUT"
-        ? { token_configured: true, locked: {}, selection: { ...parts.server, library_ids: [parts.library.id] } }
+        ? { token_configured: true, locked: {}, selection: { ...parts.server, account_profile_id: "701", library_ids: [parts.library.id] } }
         : { token_configured: false, locked: {}, selection: null });
     case "/api/v1/settings/plex/discover": {
       const body = JSON.parse(String(options?.body));

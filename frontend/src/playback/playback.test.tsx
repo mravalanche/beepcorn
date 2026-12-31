@@ -103,3 +103,25 @@ test("no playable readers points to setup", async () => {
   expect((await screen.findByRole("link")).getAttribute("href")).toBe("/settings");
   expect(screen.queryByText("Play")).toBeNull();
 });
+
+test.each(["submitted", "unavailable", "timeout"])("a separate stop request handles %s without replaying play", async (outcome) => {
+  const calls: object[] = [];
+  const request: typeof fetch = async (input, options) => {
+    if (input === "/api/v1/readers") return Response.json([
+      { id: "desk", name: "Desk", role: "both", destination_id: "room", plex_profile_id: "701" },
+    ]);
+    if (input === "/api/v1/playback-destinations") return Response.json([{ id: "room", name: "TV" }]);
+    calls.push(JSON.parse(String(options?.body)));
+    return Response.json({ outcome });
+  };
+  render(<PlayDialog card={{ id: 3, target: { title: "Orbit" } }} request={request} onClose={vi.fn()} />);
+  fireEvent.change(await screen.findByLabelText(/Reader, destination/), { target: { value: "desk" } });
+  fireEvent.click(screen.getByText("Stop this card"));
+  if (outcome === "submitted") {
+    await screen.findByText("Playback stopped.");
+    expect(screen.queryByText("Stop this card")).toBeNull();
+  } else {
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not verify a stop");
+  }
+  expect(calls).toEqual([{ reader_id: "desk", card_id: 3, action: "stop" }]);
+});

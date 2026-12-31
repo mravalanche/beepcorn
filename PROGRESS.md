@@ -356,3 +356,9 @@ PR #6 failed image verification because the Docker context omitted the new plan.
 ## Next prompt
 
 Read AGENTS.md and docs/development/ha-control.md. Deliver the HA control plan from current develop, including cleanup and verification. Preserve the local roadmap snapshot. Keep live effects within explicit authorisation and continue independent work when hardware is missing.
+
+## HA discovery and roles · 31 December 2026
+
+PR #6 merged with CI required green. Started from ec69140 and left the untracked roadmap snapshot alone. Read-only MCP found Core 2026.12.3 and the expected service domains, but both Plex players were unavailable. No app data directory or credential overrides were present. No commands or history changes. Migration 0013 and readers.py retain existing roles and add nullable Remote, Plex and discovery mappings and an opt-in Apollo verification flag. Duplicate controllers and misrouted Plex targets are rejected. `uv run --locked pytest -q -W error tests/test_db.py tests/test_readers.py` passed 10 tests including upgrade and restart.
+
+Continue with the shared HA socket, protected readiness report and live ports. Keep identity, autoplay and reader evidence gates closed where observations are missing.

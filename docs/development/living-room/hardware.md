@@ -15,3 +15,16 @@ Follow the [HA control plan](../ha-control.md) for new runs. Record the HA integ
 For each authorised run add its date, operator and scope of permission, Beepcorn revision, exact device and software versions, setup, expected and observed results, link to redacted evidence, limitations and next check. Keep raw identifiers, account details, credentials, media names and personal histories out of the report. Use dedicated test accounts, disposable tags and synthetic media only.
 
 These outstanding [integration checks](../../using-beepcorn.md#integration-status) keep live pairing and playback disabled. A simulated pass cannot close physical milestones 45 or 46, enable a driver or authorise release 48.
+
+## 31 December 2026 · Read-only inventory
+
+Codex used the authorised HA MCP connection on Core 2026.12.3. The following are observations from one snapshot. No household actions, account changes or viewing tests ran.
+
+| Integration | Observation |
+| --- | --- |
+| Android TV Remote | One remote with current activity and feature mask 4. Its media player reported assumed state and mask 153529. |
+| webOS | A media player advertised a source list and mask 24377. Wake from standby remains untested. |
+| Plex | A button and two unavailable media players with mask 131584. One matched the Shield by name. Neither supplied active identity or positive transport evidence. |
+| Mobile App and ESPHome | Mobile devices registered. No matching NFC-1 presence or write capability found. No phone events observed or solicited. |
+
+HA listed remote turn-on and command, player power, source selection, play media, play, pause, stop and button press. These are domain registrations. Permissions, integration credentials, matching server, active profile, controllability and observed effects remain unverified. No independent integration builds, firmware or Plex versions were established. The workspace had neither a local application data directory nor Beepcorn credential overrides. MCP credentials cannot stand in for application onboarding.

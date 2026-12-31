@@ -1,6 +1,6 @@
 # Delivery plan
 
-One row per Codex session target. Budget is a planning estimate, not a quota guarantee. Split further when necessary. Each row requires its own tests and a progress entry. Numbers are identifiers. Dependencies indicate what must exist first. Simulated contracts unblock development while live checks remain pending. Release requires passing device checks.
+Each row describes a milestone. A session can cover multiple milestones, and a milestone can span multiple sessions. Each row requires its own tests and a progress entry. Numbers are identifiers. Dependencies indicate what must exist first. Simulated contracts unblock development while live checks remain pending. Release requires passing device checks.
 
 | ID | Needs | Scope and exit check |
 |---|---|---|

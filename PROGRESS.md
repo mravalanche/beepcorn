@@ -349,6 +349,10 @@ Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR an
 
 Updated SPEC.md, ARCHITECTURE.md, MILESTONES.md and the hardware checklist. The [HA control plan](docs/development/ha-control.md) replaces earlier direct playback proposals. Reviewed the existing application ports and playback checks. No runtime changes or live tests. Profile selection, autoplay containment and phone removal evidence remain open.
 
+## Source archive fix · 2026-12-31
+
+PR #6 failed image verification because the Docker context omitted the new plan. Added only `docs/development/ha-control.md` to `.dockerignore` as an explicit inclusion. Checked the path against the failing archive comparison. The release verifier remains unchanged. See [PR checks](https://github.com/mravalanche/beepcorn/pull/6/checks) for the rerun.
+
 ## Next prompt
 
 Read AGENTS.md and docs/development/ha-control.md. Deliver the HA control plan from current develop, including cleanup and verification. Preserve the local roadmap snapshot. Keep live effects within explicit authorisation and continue independent work when hardware is missing.

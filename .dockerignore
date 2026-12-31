@@ -28,6 +28,7 @@ docs/**
 !docs/api.md
 !docs/development/
 docs/development/**
+!docs/development/ha-control.md
 !docs/development/virtual-living-room.md
 !docs/development/living-room-evidence.md
 !docs/development/living-room.md

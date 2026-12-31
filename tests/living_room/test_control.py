@@ -6,6 +6,8 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from starlette.responses import StreamingResponse
+from starlette.types import Send
 from test_host import isolated  # noqa: F401
 from test_household import home
 
@@ -116,6 +118,45 @@ async def test_bounded_live_cursor_and_header_replay(tmp_path: Path):
             )
         ).status_code == 422
         assert b"event: gap" in await anext(changes(room, uuid4(), cursor))
+
+
+async def test_stream_limit_includes_clients_waiting_for_headers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    async with home(tmp_path, "clean") as (house, client):
+        room = house.room
+        await unlock(room, client)
+        waiting = asyncio.Event()
+        release = asyncio.Event()
+        started = 0
+        stream = StreamingResponse.stream_response
+
+        async def slow_headers(response: StreamingResponse, send: Send) -> None:
+            nonlocal started
+            started += 1
+            if started == 16:
+                waiting.set()
+            if started <= 16:
+                await release.wait()
+            await stream(response, send)
+
+        monkeypatch.setattr(StreamingResponse, "stream_response", slow_headers)
+        # A stale generation closes each stream as soon as headers can be sent.
+        url = f"{API}/events?generation={uuid4()}"
+        clients = [asyncio.create_task(client.get(url)) for _ in range(16)]
+        try:
+            await asyncio.wait_for(waiting.wait(), timeout=5)
+            assert (await client.get(url)).status_code == 429
+        finally:
+            clients[0].cancel()
+            release.set()
+            results = await asyncio.gather(*clients, return_exceptions=True)
+        assert isinstance(results[0], asyncio.CancelledError)
+        assert all(
+            isinstance(r, httpx.Response) and r.status_code == 200 for r in results[1:]
+        )
+        assert room.controls.streams == 0
+        assert (await client.get(url)).status_code == 200
 
 
 async def test_bad_requests_have_no_effect(tmp_path: Path):

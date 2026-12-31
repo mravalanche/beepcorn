@@ -98,7 +98,8 @@ The current adapter is a test fixture. Live power and input checks remain open.
 `plex_playback.start_verified` issues a single request. The destination
 adapter must reject a stale expected snapshot and correlate a subsequent Plex
 server observation to that request. A newer revision, playing session, matching
-player, user and item are required. Timeout or mismatch leaves the actual TV
+player, user and item are required. If the request and observation both
+identify a card, the IDs must match. Timeout or mismatch leaves the actual TV
 state uncertain. Reconcile before any new action. No live driver is enabled.
 
 Check visibility under the intended account before changing the TV profile.

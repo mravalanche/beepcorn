@@ -334,6 +334,12 @@ Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR an
 - **Boundaries.** All integration results are simulated. Keep live drivers disabled. The [hardware report](docs/development/living-room/hardware.md) lists pending Plex, client queue and autoplay, HA, TV, Shield, NFC, printing and household checks. No household access, release, publication or merge. Preserve the unrelated untracked `PROGRESS-2026-12-29.md`.
 - **VLR-54.** Updated PR 4 with scope, verification, screenshots and limits and marked it ready for review against `develop`. [CI required passed](https://github.com/mravalanche/beepcorn/actions/runs/52869784134) on `3b1732b`. The [PR checks](https://github.com/mravalanche/beepcorn/pull/4/checks) track the final documentation commit.
 
+## PR 4 integration review · 31 December 2026
+
+- Reviewed the production changes, simulator isolation, CI and frontend. Compared the trees of the three previously squash-merged PRs with their branch tips. All matched. The local roadmap snapshot and generated dashboard remain outside the change.
+- Fixed stream admission in `dev/living_room/control.py` and conflicting card evidence in `src/beepcorn/plex_playback.py`. Updated `ARCHITECTURE.md` and documented the manual refresh for additional control tabs in `docs/development/living-room/scenarios.md`.
+- The new regression cases initially admitted a seventeenth stream and accepted evidence for a different card. After the fixes, `.venv/bin/pytest -q -W error tests/living_room/test_control.py` passed six cases with loopback access and `.venv/bin/pytest -q -W error tests/test_plex_playback.py tests/test_playback.py` passed 29. Ruff lint and format checks passed. See the [PR checks](https://github.com/mravalanche/beepcorn/pull/4/checks) for full verification. All device evidence remains simulated.
+
 ## Next prompt
 
-Read this handover and the linked evidence. Check PR 4 for feedback and the latest CI result. Preserve local changes, keep simulations isolated and address any requested follow-up on feat/virtual-living-room. Do not merge, publish or access household services.
+Read AGENTS.md, PROGRESS.md and docs/development/living-room/hardware.md. Check the latest develop CI and identify the next outstanding hardware check. Keep live services disabled unless explicitly authorised. Preserve the local roadmap snapshot.

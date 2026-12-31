@@ -57,6 +57,8 @@ Run every [preset](../../../dev/living_room/presets) with `./scripts/living-room
 
 ## Record in the browser
 
+If you open the room controls in more than one tab, choose **Refresh scenarios** when you switch tabs. Recording status can change in another tab without a device event.
+
 1. Start a fresh, paused room with `./scripts/living-room up --fixture family`. For an existing disposable room, `./scripts/living-room reset --fixture family` **erases the current simulated household**. Get a fresh code with `./scripts/living-room access` and open [the room](https://localhost:8443/room/). A restored session or a room where you have already issued commands cannot be the starting point.
 2. Open **Scenarios and recordings**. Enter a fictional **Recording name** such as `held-film` and select **Record scenario** before touching any device.
 3. Present the film on the desk reader and select **Report again** without lifting. After playback starts, choose **Lounge** under **Check room**, **Total starts** under **Expectation** and `1` under **Expected value**. Select **Add expectation**. This adds a check for replay. You can also record an expectation that you suspect will fail.

@@ -90,6 +90,10 @@ async def start_verified(
         or session.status != "playing"
         or session.profile_id != request.profile_id
         or session.media_key != request.selection.media_key
+        or (
+            request.card_id is not None
+            and session.card_id not in (None, request.card_id)
+        )
     ):
         raise PlaybackError("unverified_stream")
     return snapshot

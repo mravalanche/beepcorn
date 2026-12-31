@@ -3,10 +3,10 @@
 
 import asyncio
 from collections.abc import AsyncGenerator
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 from uuid import UUID
 
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from pydantic import Field
 from starlette.responses import StreamingResponse
 
@@ -199,11 +199,27 @@ def install(host: FastAPI, room: "Room") -> None:
             receipt.model_dump_json(), status_code=202, media_type="application/json"
         )
 
+    async def stream_slot() -> AsyncGenerator[bool, None]:
+        # Keep the reservation through response shutdown, even if headers never arrive.
+        if room.controls.streams >= 16:
+            yield False
+            return
+        room.controls.streams += 1
+        try:
+            yield True
+        finally:
+            room.controls.streams -= 1
+
     @host.get(API + "/events")
-    async def events(request: Request, generation: UUID, cursor: int = 0) -> Response:
+    async def events(
+        request: Request,
+        generation: UUID,
+        admitted: Annotated[bool, Depends(stream_slot, scope="request")],
+        cursor: int = 0,
+    ) -> Response:
         if not room.ready:
             return error(503)
-        if room.controls.streams >= 16:
+        if not admitted:
             return error(429)
         previous = request.headers.get("last-event-id")
         if previous is not None:
@@ -212,15 +228,11 @@ def install(host: FastAPI, room: "Room") -> None:
             cursor = int(previous)
 
         async def authorised() -> AsyncGenerator[bytes, None]:
-            room.controls.streams += 1
-            try:
-                yield b": connected\n\n"
-                async for chunk in room.access.stream(
-                    request, changes(room, generation, cursor)
-                ):
-                    yield chunk
-            finally:
-                room.controls.streams -= 1
+            yield b": connected\n\n"
+            async for chunk in room.access.stream(
+                request, changes(room, generation, cursor)
+            ):
+                yield chunk
 
         return StreamingResponse(
             authorised(),

@@ -345,6 +345,10 @@ Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR an
 - Removed the session time target and milestone cap from AGENTS.md and aligned MILESTONES.md. Tests and progress entries still apply to each slice.
 - Reviewed the tracked Markdown files for conflicting session limits. No application or device changes. The next hardware check remains pending.
 
+## HA control decision · 2026-12-31 · planning only
+
+Updated SPEC.md, ARCHITECTURE.md, MILESTONES.md and the hardware checklist. The [HA control plan](docs/development/ha-control.md) replaces earlier direct playback proposals. Reviewed the existing application ports and playback checks. No runtime changes or live tests. Profile selection, autoplay containment and phone removal evidence remain open.
+
 ## Next prompt
 
-Read AGENTS.md, PROGRESS.md and docs/development/living-room/hardware.md. Check the latest develop CI and identify the next outstanding hardware check. Keep live services disabled unless explicitly authorised. Preserve the local roadmap snapshot.
+Read AGENTS.md and docs/development/ha-control.md. Deliver the HA control plan from current develop, including cleanup and verification. Preserve the local roadmap snapshot. Keep live effects within explicit authorisation and continue independent work when hardware is missing.

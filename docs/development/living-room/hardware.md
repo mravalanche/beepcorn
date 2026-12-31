@@ -1,5 +1,7 @@
 # Hardware readiness report
 
+Follow the [HA control plan](../ha-control.md) for new runs. Record the HA integration and entity roles used for each command, with independent Plex evidence. Test web playback and iPhone scans separately from Apollo.
+
 **30 December 2026 · All physical checks pending.** No operator was authorised to connect equipment, use accounts, access a household or change viewing history. No live evidence was collected. The [evidence ledger](../living-room-evidence.md) records the Linux simulation with Beepcorn 0.1.0, clean@1 and family@1. These fixtures make assumptions about capabilities that real devices may lack.
 
 | Product milestones | Device, environment and version | Pending check and failure condition |

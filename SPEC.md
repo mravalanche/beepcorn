@@ -1,5 +1,9 @@
 # Product contract
 
+## Household control
+
+Home Assistant is required for playback and reader integration. Route every household control through HA, including Plex playback. Keep direct Plex access for sign-in, catalogue, artwork, profile visibility, progress and session verification. Beepcorn owns selection and playback policy. See the [HA control plan](docs/development/ha-control.md).
+
 ## First run and everyday use
 
 One Docker service, one persistent /data mount. First-run wizard selects local password login or explicitly disabled auth. Protect an unclaimed setup with a one-time local bootstrap secret. Environment overrides win and appear locked with their variable names. Never echo secrets. Plex login via guided sign-in or pasted token, then choose server and libraries. Configure Home Assistant URL and token. Discover devices, test connectivity and assign roles without custom HA YAML.

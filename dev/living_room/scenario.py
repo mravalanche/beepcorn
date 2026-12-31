@@ -86,7 +86,7 @@ class RemoteButton(Record):
 
 
 class WebPlay(Record):
-    op: Literal["play", "approve_switch"]
+    op: Literal["play", "approve_switch", "stop_card"]
     reader: Reader
     card: Alias
 

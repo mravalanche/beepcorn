@@ -255,7 +255,9 @@ class Household:
         reader = self.readers[step.reader]
         body: dict[str, Any] = {"reader_id": reader, "card_id": self.cards[step.card]}
         pending = self._confirmations.pop(reader, None)
-        if step.op == "approve_switch":
+        if step.op == "stop_card":
+            body["action"] = "stop"
+        elif step.op == "approve_switch":
             if not pending or pending[0] != step.card:
                 raise HouseholdError("No pending switch")
             body["confirmation"] = str(pending[1])

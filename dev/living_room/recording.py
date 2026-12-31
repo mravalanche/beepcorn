@@ -314,12 +314,13 @@ class Recorder:
                     if path == "/auth/setup":
                         admitted = s.Claim(at_ms=now, op="claim", mode=data["mode"])
                     else:
+                        op = "approve_switch" if data.get("confirmation") else "play"
+                        if data.get("action") == "stop":
+                            op = "stop_card"
                         admitted = s.Play.model_validate(
                             {
                                 "at_ms": now,
-                                "op": "approve_switch"
-                                if data.get("confirmation")
-                                else "play",
+                                "op": op,
                                 "reader": self._readers[data["reader_id"]],
                                 "card": self._cards[data["card_id"]],
                             }
@@ -376,10 +377,10 @@ class Recorder:
     ) -> tuple[s.Step, ...]:
         if admitted:
             if (
-                admitted.op == "approve_switch"
+                admitted.op in ("approve_switch", "stop_card")
                 and json.loads(body)["outcome"] != "submitted"
             ):
-                # Never turn a rejected or expired approval into a fresh grant.
+                # Never replay a rejected stop or approval as a fresh grant.
                 raise ValueError
             return (admitted,)
         if path == "/catalogue/sync":

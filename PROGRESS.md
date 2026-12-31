@@ -380,3 +380,9 @@ Continue by checking the final build and CI against the hardware report. Never t
 - `npm test --prefix frontend` passed 129 tests. The production, room and Storybook builds passed. `python3 scripts/check-production.py frontend/dist`, the rob-docs link checker, version check and diff checks passed. Playwright in the pinned Docker image passed all 42 tests at 390 and 1440 px, including keyboard, readiness, stop and theme checks. Inspected both new screenshots. No physical tests.
 
 Continue from the [live checklist](docs/development/living-room/hardware.md#next-authorised-run). Keep machine identity mandatory. Request approval before any device command or change to history.
+
+## Room recording and delivery checks · 31 December 2026
+
+The production suite passed 877 tests with warnings as errors, Ruff lint and format checks, Pyright, wheel and sdist build and production wheel inspection. The local Docker build and networkless smoke passed. In review I found the scenario recorder could turn the new stop request into play. Updated the room destination, scenario, schema, household, recorder and scenario guide to support `stop_card` and refuse export of failed stops. The first replay check correctly refused an unfinished server transition. Draining the virtual clock before ending the recording fixed the fixture. The 76 recording, lifecycle and schema tests passed with warnings as errors. No device commands or history changes.
+
+Continue with the hardware checklist after [PR #7](https://github.com/mravalanche/beepcorn/pull/7) passes CI and merges to develop. Record only redacted observations and retain the hardware gates.

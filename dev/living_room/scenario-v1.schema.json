@@ -1416,6 +1416,7 @@
               "restart": "#/$defs/RemoteButton",
               "resume": "#/$defs/RemoteButton",
               "stop": "#/$defs/RemoteButton",
+              "stop_card": "#/$defs/WebPlay",
               "substitute": "#/$defs/Placement"
             },
             "propertyName": "op"
@@ -1582,7 +1583,8 @@
         "op": {
           "enum": [
             "play",
-            "approve_switch"
+            "approve_switch",
+            "stop_card"
           ],
           "title": "Op",
           "type": "string"
@@ -2206,7 +2208,8 @@
         "op": {
           "enum": [
             "play",
-            "approve_switch"
+            "approve_switch",
+            "stop_card"
           ],
           "title": "Op",
           "type": "string"
@@ -2310,6 +2313,7 @@
             "save_reader": "#/$defs/Configure",
             "seek": "#/$defs/Seek",
             "stop": "#/$defs/Remote",
+            "stop_card": "#/$defs/Play",
             "substitute": "#/$defs/Present",
             "television": "#/$defs/Television",
             "wait": "#/$defs/Wait"

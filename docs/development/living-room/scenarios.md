@@ -138,6 +138,7 @@ These use the household API and its normal validation. Use aliases throughout. A
 | `confirm_pairing`, `retry_pairing`, `cancel_pairing` | `reader` with a current pairing session |
 | `defaults`, `overrides` | Supply `preferences` for the household or `card` and `overrides` for one card. See [episode-evening](../../../dev/living_room/presets/episode-evening.json) for a two-episode limit. |
 | `play`, `approve_switch` | `reader` and saved `card`. After a web confirmation request, explicitly approve the same pair before expiry. The interpreter resolves a fresh one-use confirmation. |
+| `stop_card` | Send **Stop this card** for the same `reader` and `card`. Requires a verified owned session. A rejected stop cannot be exported. |
 
 ### Check the evidence
 

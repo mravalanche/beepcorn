@@ -49,3 +49,13 @@ Linux x86_64, Docker Engine 29.1.3, Compose 2.40.3, uv 0.13.7, Python 3.12, Node
 
 - [CI required](https://github.com/mravalanche/beepcorn/actions/runs/52865167832) passed the six-job gate, including the networkless room check and amd64 and arm64 source verification. Release and publication jobs were skipped.
 - In a networkless Playwright container Firefox 146.0.1 rejected the issuer for both URLs before import. It loaded both pages after importing the public CA into its disposable NSS profile and rejected both again after deleting the profile. No system trust was changed. The graphical certificate dialogue was not exercised.
+
+### Final checks · 31 December 2026
+
+All application, room and browser code is unchanged since `e89c314`. A host temporary storage quota interrupted an earlier run. Moving test artefacts to a private directory on a larger filesystem exposed the Unix socket address limit in one test. Reproduced it in a networkless container and verified the fix in `0a979b9`. It uses a short relative socket name in the same private test directory.
+
+| Group | Checkout and result |
+| --- | --- |
+| P | Fresh `0a979b9`. 811 tests passed with warnings as errors in 307 s. Version, Ruff checks and formatting, Pyright including the room, sdist, wheel and production boundary checks passed. Actionlint 1.7.12, ShellCheck and the repository audit policy passed. pip-audit reported Pillow CVE-2026-137940 with no listed fix. npm audit reported no vulnerabilities. |
+| F | Fresh `0a979b9`. Locked install, 122 Vitest cases, both builds, production bundle scan and Storybook build passed. Chromium passed 42 Storybook checks. WebKit passed 38 with `--browser=webkit --grep-invert 'reference collection'`, excluding the four Chromium pixel references. |
+| R | Fresh `0a979b9`. All 13 presets passed `run --all --repeat 2` with seed 27. Each pair matched its normalised evidence. |

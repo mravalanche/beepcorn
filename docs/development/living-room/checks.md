@@ -33,6 +33,7 @@ The [extended profile](../../../dev/living_room/soak.py) runs fault and race tes
 
 ## Diagnose a failure
 
+- For a disk quota error, check the space available to your user in `/tmp`. Pytest keeps recent databases and each visual suite prints a directory of review images. For a repeat run set `TMPDIR` to an absolute path to a private directory on a local filesystem with space for both. Docker needs access to this directory for the browser mounts. Remove only your own superseded artefacts.
 - For a browser failure, use the printed case name after `--suite`. For the initial clean print case use the full suite. The restricted reporter emits the engine, stage, file, line and duration. Check the matching [browser step](../../../frontend/room/e2e), snapshot and recent event chain. Do not turn on traces, raw requests, screenshots of inputs, videos or HTML reports.
 - For a replay failure, keep the seed, failing step, first divergent evidence and order. Run the printed command. Use the original JSON for imports. A preset name alone cannot reproduce an edited file. See [scenario authoring](scenarios.md).
 - For stuck actions, check whether time is paused and whether a barrier or deliberate disconnect still applies. Distinguish the simulated device’s state from its last observation. A missing service reply can follow an accepted command.

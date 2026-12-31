@@ -335,7 +335,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-47 · Fault matrix** (38, 43). Parameterise R1–R3 below in pytest around the real pipeline. P and R verify command counts, attribution, binding integrity, reconnection and failure visibility.
 - [x] **VLR-48 · Concurrency and recovery** (40, 45, 47). Implement R4–R6 with barriers, seeded permutations and repeated restarts. P and R preserve the first failing order and demonstrate no stale actions or unbounded grants.
 - [x] **VLR-49 · Scale and soak** (48, D). Add the bounded extended profile, resource counters and large library cases. Run L twice. Compare memory, queued work, streams, runtime and replay stability against section 12.
-- [ ] **VLR-50 · Regression closure** (44–49, B). Triage every discrepancy as fixture, adapter or app. For each genuine defect isolate a failing case, fix the owning layer in a separate commit and rerun its unit, journey and adjacent negative checks. P, F, B and R must pass with no unexplained violations. Fix critical failures when first found.
+- [x] **VLR-50 · Regression closure** (44–49, B). Triage every discrepancy as fixture, adapter or app. For each genuine defect isolate a failing case, fix the owning layer in a separate commit and rerun its unit, journey and adjacent negative checks. P, F, B and R must pass with no unexplained violations. Fix critical failures when first found.
 
 ### Delivery
 
@@ -502,8 +502,8 @@ Record client versions separately for Shield, Android TV and Google TV. A simula
 These are implementation gates. Leave unchecked until supported by evidence.
 
 - [ ] A fresh checkout launches with one documented command. Clean and family modes, readiness, persistent restart, reset and teardown are rehearsed.
-- [ ] Both tabs work against the real app. Every virtual device, profile, card, time control and injected failure is interactive and observable.
-- [ ] The complete journey, J1–J8 and R1–R6 pass with positive and negative evidence, deterministic replay, recording and regression examples.
+- [x] Both tabs work against the real app. Every virtual device, profile, card, time control and injected failure is interactive and observable.
+- [x] The complete journey, J1–J8 and R1–R6 pass with positive and negative evidence, deterministic replay, recording and regression examples.
 - [ ] Production has no simulator runtime, routes, test authentication or enabled hardware capability. Isolation, privacy, source and licensing checks pass.
 - [x] Both themes and desktop, tablet and mobile interactions have been visually reviewed, corrected and rechecked.
 - [ ] Existing checks, new suites, repeated passes, resource checks and independent reviews are complete. Remaining hardware evidence is explicitly pending in accurate guides.
@@ -511,7 +511,7 @@ These are implementation gates. Leave unchecked until supported by evidence.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 51 of 54 complete. Next **VLR-50**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**In progress** · 52 of 54 complete. Next **VLR-53**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -523,7 +523,7 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | Running app | 18–28 | 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28 complete | Done |
 | Interactive room | 29–35 | 29, 30, 31, 32, 33, 34, 35 complete | Done |
 | Scenarios | 36–40 | 36, 37, 38, 39, 40 complete | Done |
-| Journeys and resilience | 41–50 | 41, 42, 43, 44, 45, 46, 47, 48, 49 complete | 50 |
+| Journeys and resilience | 41–50 | 41, 42, 43, 44, 45, 46, 47, 48, 49, 50 complete | Done |
 | Delivery | 51–54 | 51, 52 complete | 53, 54 |
 
 After each meaningful slice, tick only verified items, update the count, next ready IDs and blockers, and append a dated handover. Include scope, files, decisions, actual commands and results, failures and fixes, review findings, residual risks, exact outstanding hardware checks and one self-contained continuation prompt. Link evidence to the tested revision or commit subject. Keep partially finished work unticked and list safe next steps. If the implementation goal authorises consecutive milestones, continue through the dependency graph, including independent work when blocked. Otherwise follow the one-slice agreement.

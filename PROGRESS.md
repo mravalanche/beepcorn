@@ -340,6 +340,11 @@ Read AGENTS.md, PROGRESS.md and CONTRIBUTING.md. Check the README branding PR an
 - Fixed stream admission in `dev/living_room/control.py` and conflicting card evidence in `src/beepcorn/plex_playback.py`. Updated `ARCHITECTURE.md` and documented the manual refresh for additional control tabs in `docs/development/living-room/scenarios.md`.
 - The new regression cases initially admitted a seventeenth stream and accepted evidence for a different card. After the fixes, `.venv/bin/pytest -q -W error tests/living_room/test_control.py` passed six cases with loopback access and `.venv/bin/pytest -q -W error tests/test_plex_playback.py tests/test_playback.py` passed 29. Ruff lint and format checks passed. See the [PR checks](https://github.com/mravalanche/beepcorn/pull/4/checks) for full verification. All device evidence remains simulated.
 
+## Agent working agreement · 2026-12-31 · complete
+
+- Removed the session time target and milestone cap from AGENTS.md and aligned MILESTONES.md. Tests and progress entries still apply to each slice.
+- Reviewed the tracked Markdown files for conflicting session limits. No application or device changes. The next hardware check remains pending.
+
 ## Next prompt
 
 Read AGENTS.md, PROGRESS.md and docs/development/living-room/hardware.md. Check the latest develop CI and identify the next outstanding hardware check. Keep live services disabled unless explicitly authorised. Preserve the local roadmap snapshot.

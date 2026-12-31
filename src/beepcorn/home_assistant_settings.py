@@ -5,6 +5,7 @@ from typing import Literal
 from anyio import to_thread
 from fastapi import APIRouter, HTTPException, Request
 
+from beepcorn.ha_runtime import Readiness
 from beepcorn.home_assistant import (
     HomeAssistantAuthenticationError,
     HomeAssistantClient,
@@ -48,3 +49,11 @@ async def check_connection(request: Request) -> ConnectionCheck:
             status_code=504, detail="Home Assistant connection timed out."
         ) from None
     return ConnectionCheck(devices=discovery.devices, entity_ids=discovery.entity_ids)
+
+
+@router.get("/readiness")
+async def readiness(request: Request) -> Readiness:
+    household = request.app.state.household
+    if household is None:
+        return Readiness(connected=False, destinations={}, readers={})
+    return household.readiness()

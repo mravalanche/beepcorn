@@ -362,3 +362,13 @@ Read AGENTS.md and docs/development/ha-control.md. Deliver the HA control plan f
 PR #6 merged with CI required green. Started from ec69140 and left the untracked roadmap snapshot alone. Read-only MCP found Core 2026.12.3 and the expected service domains, but both Plex players were unavailable. No app data directory or credential overrides were present. No commands or history changes. Migration 0013 and readers.py retain existing roles and add nullable Remote, Plex and discovery mappings and an opt-in Apollo verification flag. Duplicate controllers and misrouted Plex targets are rejected. `uv run --locked pytest -q -W error tests/test_db.py tests/test_readers.py` passed 10 tests including upgrade and restart.
 
 Continue with the shared HA socket, protected readiness report and live ports. Keep identity, autoplay and reader evidence gates closed where observations are missing.
+
+## Production HA and Virtual Living Room · 31 December 2026
+
+- Application wiring in app.py, ha_runtime.py and ha_bus.py shares one authenticated event stream. Registry identities are pinned in 0013. The settings API rejects URL changes that would redirect a retained token. Security review led to registry subscriptions before listing, profile diagnostics, early idle rejection and replacement-device checks.
+- ha_player.py, ha_screen.py and plex_observation.py implement the destination and read-only Plex evidence. The shared playback API adds owned stop. The user requires machine verification. Stock HA cannot prove the idle profile, autoplay containment or natural completion, so those gates stay closed. No production switch or PIN workaround.
+- ha_readers.py, pairing.py and scan_dispatcher.py route scan-only and presence-aware reports. Apollo uses explicit verification, cancellable writes, readback, stable UID and guarded feedback. Early tag events fail closed. A phone cannot prove a lift.
+- dev/living_room/native.py and tests/living_room/test_native.py exercise production ports with the existing peer and library. A positive idle identity exists only in a fixture. An initial overlapping test run conflicted on port 18123. The native peer now requests an ephemeral port through the existing server lifecycle. Direct socket setup had bypassed its serving flag and timed out, which the shared lifecycle fixed. A reader test's non-yielding wait was corrected.
+- The first full `uv run --locked pytest -q -W error` passed 869 cases during implementation. After final guards, 72 targeted migration, settings, native, player and reader cases passed. Pyright and Ruff passed during development. Final checks follow below.
+
+Continue by checking the final build and CI against the hardware report. Never treat the simulated idle profile as a household capability.

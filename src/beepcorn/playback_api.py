@@ -4,7 +4,7 @@ import random
 from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import replace
-from typing import Literal, Protocol
+from typing import Literal, Protocol, runtime_checkable
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request
@@ -42,11 +42,17 @@ from beepcorn.timing import REAL_TIME, Timing
 class PlayerPort(Destination, EndPort, Protocol): ...
 
 
+@runtime_checkable
+class Stoppable(Protocol):
+    async def stop(self, intent: PlaybackIntent) -> None: ...
+
+
 class WebPlay(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reader_id: UUID
     card_id: PositiveId
     confirmation: UUID | None = None
+    action: Literal["play", "stop"] = "play"
 
 
 class Outcome(BaseModel):
@@ -166,9 +172,10 @@ class Pipeline:
             with suppress(Exception):
                 self.observer.committed(request_id, entry)
 
-    async def scan(self, payload: object) -> Outcome:
+    async def scan(self, payload: object, *, scan_only: bool = False) -> Outcome:
         event = parse_tag_event(payload)
-        if not self.pairing.present(event.device_id, event.tag_id):
+        admit = self.pairing.scan_only if scan_only else self.pairing.present
+        if not admit(event.device_id, event.tag_id):
             if self.observer:
                 with suppress(Exception):
                     self.observer.suppressed(event.device_id)
@@ -182,7 +189,9 @@ class Pipeline:
             )
         if not reader:
             return Outcome(outcome="ignored")
-        return await self.route(UUID(reader), card_id, tag=event.tag_id)
+        return await self.route(
+            UUID(reader), card_id, tag=event.tag_id, scan_only=scan_only
+        )
 
     async def route(
         self,
@@ -190,11 +199,16 @@ class Pipeline:
         card_id: int | None,
         *,
         tag: str | None = None,
+        scan_only: bool = False,
         confirmation: UUID | None = None,
     ) -> Outcome:
         with self._observe(reader_id):
             return await self._route(
-                reader_id, card_id, tag=tag, confirmation=confirmation
+                reader_id,
+                card_id,
+                tag=tag,
+                confirmation=confirmation,
+                scan_only=scan_only,
             )
 
     async def _route(
@@ -203,6 +217,7 @@ class Pipeline:
         card_id: int | None,
         *,
         tag: str | None = None,
+        scan_only: bool = False,
         confirmation: UUID | None = None,
     ) -> Outcome:
         with self.engine.connect() as db:
@@ -245,6 +260,7 @@ class Pipeline:
             tag or f"web:{card_id}",
             True,
             card,
+            scan_only=scan_only,
         )
 
         def log(
@@ -303,16 +319,15 @@ class Pipeline:
             return state
 
         def still_bound() -> bool:
-            with self.engine.connect() as db:
-                return (
-                    db.scalar(
-                        select(bindings.c.card_id).where(bindings.c.tag_id == tag)
-                    )
-                    == card_id
+            if (
+                admitted is not self.preferences
+                or epoch != self._epochs.get(key, 0)
+                or self.ports.get(key) is not port
+                or (
+                    self.reader_allowed and not self.reader_allowed(str(reader_id), key)
                 )
-
-        async def submit(intent: PlaybackIntent):
-            assert port
+            ):
+                return False
             with self.engine.connect() as db:
                 saved = (
                     db.execute(select(readers).where(readers.c.id == str(reader_id)))
@@ -324,20 +339,23 @@ class Pipeline:
                     .mappings()
                     .one_or_none()
                 )
-                if (
-                    saved != row
-                    or target != item
-                    or (
-                        tag
-                        and db.scalar(
+                return (
+                    saved == row
+                    and target == item
+                    and (
+                        not tag
+                        or db.scalar(
                             select(bindings.c.card_id).where(bindings.c.tag_id == tag)
                         )
-                        != card_id
+                        == card_id
                     )
-                ):
-                    raise PlaybackError("configuration_changed")
-            if tag:
-                intent = replace(intent, binding_current=still_bound)
+                )
+
+        async def submit(intent: PlaybackIntent):
+            assert port
+            if not still_bound():
+                raise PlaybackError("configuration_changed")
+            intent = replace(intent, binding_current=still_bound)
             log("playback_request", "pending")
             if intent.action in ("start", "switch", "next_episode"):
                 owner.cancel()
@@ -414,6 +432,73 @@ class Pipeline:
                 )
                 await cue("failure")
         return response
+
+    async def stop(self, body: WebPlay) -> Outcome:
+        """A stop can never fall through to selection, preparation or start."""
+        with self.engine.connect() as db:
+            key = db.scalar(
+                select(readers.c.destination_id).where(
+                    readers.c.id == str(body.reader_id)
+                )
+            )
+        owner = self.owners.get(key) if key else None
+        owned = owner.current if owner else None
+        port = self.ports.get(key) if key else None
+        if (
+            not key
+            or not owner
+            or not owned
+            or not isinstance(port, Stoppable)
+            or body.confirmation
+            or owned.intent.reader_id != str(body.reader_id)
+            or owned.intent.card.id != body.card_id
+        ):
+            return Outcome(outcome="unavailable")
+        request_id = uuid4()
+
+        def log(kind: ActivityKind, outcome: ActivityOutcome):
+            with self.engine.begin() as db:
+                record_activity(
+                    db,
+                    ActivityEvent(
+                        kind=kind,
+                        outcome=outcome,
+                        request_id=request_id,
+                        destination_id=UUID(key),
+                        reader_id=body.reader_id,
+                        card_id=body.card_id,
+                    ),
+                )
+
+        async with self.dispatcher.lock(key):
+            if owner.current is not owned or self.ports.get(key) is not port:
+                return Outcome(outcome="unavailable")
+            log("playback_request", "pending")
+            owner.cancel()
+            self.dispatcher.invalidate(key)
+            try:
+                async with self.timing.timeout(15):
+                    if await port.snapshot() != owned.observed:
+                        raise PlaybackError("session_mismatch")
+                    await port.stop(replace(owned.intent, expected=owned.observed))
+                    after = await port.snapshot()
+                    if (
+                        not after.available
+                        or after.session
+                        or after.revision <= owned.observed.revision
+                    ):
+                        raise PlaybackError("unverified_stop")
+            except TimeoutError:
+                response = Outcome(outcome="timeout")
+            except (PlaybackError, OSError, ValueError, RuntimeError):
+                response = Outcome(outcome="failed")
+            else:
+                response = Outcome(outcome="submitted")
+            log(
+                "playback_outcome",
+                "success" if response.outcome == "submitted" else "failure",
+            )
+            return response
 
     async def ended(
         self,
@@ -495,6 +580,8 @@ router = APIRouter(prefix="/api/v1")
 @router.post("/play")
 async def web_play(body: WebPlay, request: Request) -> Outcome:
     pipeline: Pipeline = request.app.state.playback
+    if body.action == "stop":
+        return await pipeline.stop(body)
     return await pipeline.route(
         body.reader_id, body.card_id, confirmation=body.confirmation
     )

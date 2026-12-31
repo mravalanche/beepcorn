@@ -133,3 +133,30 @@ def test_invalid_environment_error_names_variable_without_its_value(
     ) as error:
         read_environment()
     assert "env-secret" not in str(error.value)
+
+
+@pytest.mark.anyio
+async def test_url_edits_do_not_redirect_saved_credentials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    original = {
+        "home_assistant_url": "https://ha.test",
+        "home_assistant_token": "stored",
+    }
+    change = {"home_assistant_url": "http://other.test"}
+    async with settings_client(tmp_path) as client:
+        assert (await client.patch(SETTINGS_URL, json=original)).is_success
+        assert (await client.patch(SETTINGS_URL, json=change)).status_code == 409
+        assert (await client.get(SETTINGS_URL)).json()[
+            "home_assistant_url"
+        ] == "https://ha.test/"
+    with monkeypatch.context() as env:
+        env.setenv("BEEPCORN_HA_TOKEN", "managed")
+        async with settings_client(tmp_path) as client:
+            assert (await client.patch(SETTINGS_URL, json=change)).status_code == 409
+    async with settings_client(tmp_path) as client:
+        assert (
+            await client.patch(
+                SETTINGS_URL, json=change | {"home_assistant_token": None}
+            )
+        ).is_success

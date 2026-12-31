@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 from sqlalchemy import (
+    JSON,
     Boolean,
     Column,
     ForeignKey,
@@ -45,6 +46,17 @@ destinations = Table(
     Column("remote_entity_id", String),
     Column("plex_entity_id", String),
     Column("scan_entity_id", String),
+)
+registry_pins = Table(
+    "destination_registry",
+    metadata,
+    Column(
+        "destination_id",
+        String,
+        ForeignKey(destinations.c.id, ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("identities", JSON, nullable=False),
 )
 readers = Table(
     "readers",
@@ -168,6 +180,12 @@ def _save_destination(
                     status_code=404, detail="Playback destination not found."
                 )
             saved = DestinationView.model_validate(row)
+            if destination_id:
+                connection.execute(
+                    delete(registry_pins).where(
+                        registry_pins.c.destination_id == str(destination_id)
+                    )
+                )
             record_activity(
                 connection,
                 ActivityEvent(

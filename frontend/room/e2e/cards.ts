@@ -79,6 +79,7 @@ async function design(page: Page, title: string) {
 
 async function queue(page: Page) {
   await navigate(page, "Print");
+  await expect(page).toHaveURL(/\/print$/);
   const search = page.getByLabel("Search cards");
   const revision = page.getByLabel("Design revision");
   const add = page.getByRole("button", { name: "Add card", exact: true });

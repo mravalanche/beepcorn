@@ -1,6 +1,6 @@
 # Virtual Living Room
 
-**Implementation plan · 30 December 2026 · verification in progress.** Audit baseline `origin/develop` at `890b3c803bd652632cc6b12a812e0a8ed11dbb47`. The design and baseline audit below record the approved scope. For current behaviour see the [developer guide](living-room/README.md) and [evidence ledger](living-room-evidence.md). Start with [the tracker](#17-persistent-implementation-progress-tracker) when resuming.
+**Implementation plan · 30 December 2026 · delivered 31 December 2026.** Audit baseline `origin/develop` at `890b3c803bd652632cc6b12a812e0a8ed11dbb47`. The design and baseline audit below record the approved scope. For current behaviour see the [developer guide](living-room/README.md) and [evidence ledger](living-room-evidence.md). Start with [the tracker](#17-persistent-implementation-progress-tracker) when resuming.
 
 [Architecture](#5-proposed-architecture-and-data-flows) · [Contracts](#6-integration-and-simulator-contracts) · [Dashboard](#8-user-interface-and-interaction-requirements) · [Scenarios](#9-scenario-format-and-reproducibility) · [Milestones](#10-detailed-implementation-milestones) · [Checks](#12-verification-and-acceptance-criteria) · [Hardware](#15-hardware-verification-boundaries)
 
@@ -342,7 +342,7 @@ Each checkbox is a 30–60 minute target, its named deliverable and its exit tes
 - [x] **VLR-51 · Bounded CI** (28, 40, 43, 47, B). Add the section 13 smoke gate, failure artefacts and delivery-policy tests. Verify D, B and CI syntax, fail a local negative control and show the aggregate rejects failures and skips.
 - [x] **VLR-52 · Developer guides** (35, 40, 49, B). Complete the guides, screenshots, hardware report, troubleshooting and evidence ledger in section 13. Check links, commands and filenames. Confirm every assertion has a test or a specific pending hardware entry.
 - [x] **VLR-53 · Independent review and rehearsal** (50–52, B). Perform the full review in section 13. Remediate, rebuild from a clean export, run P, F, D, B, R and L and repeat the quick start. Record limitations and reviewed evidence.
-- [ ] **VLR-54 · Implementation PR** (53, G). Update the draft PR opened after the first implementation milestone, verify the branch, mark it ready for review, inspect required checks, correct failures and record the final head and result. No merge or promotion.
+- [x] **VLR-54 · Implementation PR** (53, G). Update the draft PR opened after the first implementation milestone, verify the branch, mark it ready for review, inspect required checks, correct failures and record the final head and result. No merge or promotion.
 
 ## 11. Dependency ordering and parallelisation opportunities
 
@@ -507,11 +507,11 @@ These are implementation gates. Leave unchecked until supported by evidence.
 - [x] Production has no simulator runtime, routes, test authentication or enabled hardware capability. Isolation, privacy, source and licensing checks pass.
 - [x] Both themes and desktop, tablet and mobile interactions have been visually reviewed, corrected and rechecked.
 - [x] Existing checks, new suites, repeated passes, resource checks and independent reviews are complete. Remaining hardware evidence is explicitly pending in accurate guides.
-- [ ] All intended changes are committed and pushed. A clear implementation PR targets develop and required CI passes at the recorded head. No merge or publication.
+- [x] All intended changes are committed and pushed. A clear implementation PR targets develop and required CI passes at the recorded head. No merge or publication.
 
 ## 17. Persistent implementation progress tracker
 
-**In progress** · 53 of 54 complete. Next **VLR-54**. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
+**Complete** · 54 of 54. [PR 4](https://github.com/mravalanche/beepcorn/pull/4) is ready for review against `develop`. See the [evidence ledger](living-room-evidence.md), [milestones](#10-detailed-implementation-milestones) and [handover](../../PROGRESS.md).
 
 VLR-03 follow-up corrected millisecond rounding at the seconds interface. See `test_milliseconds_survive_seconds_round_trip`.
 VLR-09 integration separated playback-only timer counts from the scheduled catalogue test.
@@ -519,15 +519,11 @@ VLR-09 integration separated playback-only timer counts from the scheduled catal
 | Track | IDs | State | Next or blocker |
 | --- | --- | --- | --- |
 | Foundation | 01–06 | 6 complete | Done |
-| External world | 07–17 | 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17 complete | Done |
-| Running app | 18–28 | 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28 complete | Done |
-| Interactive room | 29–35 | 29, 30, 31, 32, 33, 34, 35 complete | Done |
-| Scenarios | 36–40 | 36, 37, 38, 39, 40 complete | Done |
-| Journeys and resilience | 41–50 | 41, 42, 43, 44, 45, 46, 47, 48, 49, 50 complete | Done |
-| Delivery | 51–54 | 51, 52, 53 complete | 54 |
+| External world | 07–17 | 11 complete | Done |
+| Running app | 18–28 | 11 complete | Done |
+| Interactive room | 29–35 | 7 complete | Done |
+| Scenarios | 36–40 | 5 complete | Done |
+| Journeys and resilience | 41–50 | 10 complete | Done |
+| Delivery | 51–54 | 4 complete | Done |
 
-After each meaningful slice, tick only verified items, update the count, next ready IDs and blockers, and append a dated handover. Include scope, files, decisions, actual commands and results, failures and fixes, review findings, residual risks, exact outstanding hardware checks and one self-contained continuation prompt. Link evidence to the tested revision or commit subject. Keep partially finished work unticked and list safe next steps. If the implementation goal authorises consecutive milestones, continue through the dependency graph, including independent work when blocked. Otherwise follow the one-slice agreement.
-
-**Continuation prompt for the implementation goal**
-
-> Read PROGRESS.md first, then AGENTS.md and docs/development/virtual-living-room.md including the tracker and linked contracts. Verify that the active goal authorises implementation and consecutive milestones. Inspect the working tree, origin/develop, feat/virtual-living-room and open PRs. Preserve unrelated work. Resume the first ready unchecked VLR slice, splitting it if needed. Run and record its checks, update both progress records, commit and push focused changes to the feature branch. Continue within the authorised goal. Keep simulation isolated and hardware evidence pending. Keep the implementation PR to develop in draft until VLR-54. Never merge, publish or contact household services.
+On 31 December 2026 [CI required passed](https://github.com/mravalanche/beepcorn/actions/runs/52869784134) on the ready-for-review head `3b1732ba9d576930907b1e5a7a4e474f153c4495`. The final tracker commit follows this checkpoint. See the [PR checks](https://github.com/mravalanche/beepcorn/pull/4/checks) for its result. No merge or publication. [Hardware checks](living-room/hardware.md) remain open.

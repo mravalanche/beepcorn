@@ -5,8 +5,8 @@ One modular Python service, one process owning device subscriptions and timers. 
 ## Boundaries
 
 - Core use cases accept typed commands and return outcomes. Inject clock, random selection, catalogue, playback, power, reader and feedback interfaces. No HA entity names or Plex SDK types in domain logic.
-- Plex handles library, profiles, progress, playback requests and session observation directly. Isolate any blocking Python PlexAPI calls with timeouts and bounded workers. Keep catalogue access separate from playback identity. Check visibility with the target user before starting. A token for a managed account does not establish which user the TV app displays.
-- HA adapter uses the native WebSocket API for registry and state discovery, subscriptions, service calls, bounded reconnect with jitter, resubscription and reconciliation. Map stable identifiers and flag missing entities. No custom YAML. Use HA for power, input, app launch and reader cues. Device-specific launch and readiness belong behind an Android TV adapter. Never use blind sequences of remote keypresses to select a profile.
+- Direct Plex access covers authentication, library, artwork, profile visibility, progress and session observation. Route every playback command through the HA Plex integration. Isolate any blocking Python PlexAPI calls with timeouts and bounded workers. Keep catalogue access separate from playback identity. Check visibility with the target user before starting. A token for a managed account does not establish which user the TV app displays.
+- HA adapter uses the native WebSocket API for registry and state discovery, subscriptions, service calls, bounded reconnect with jitter, resubscription and reconciliation. Map stable identifiers and flag missing entities. No custom YAML. Use HA for power, input, app launch, client discovery, playback, tag events, writing and reader cues. See the [HA control plan](docs/development/ha-control.md). Device-specific launch and readiness belong behind an Android TV adapter. Never use blind sequences of remote keypresses to select a profile.
 - Apollo and generic drivers expose explicit read/write/presence/feedback capabilities. Normalise tag IDs rather than hardware UIDs. Use random UUIDs encoded as https://www.home-assistant.io/tag/<uuid>. Verify IDs on real devices before committing to a write path. Do not assume phone UI accepts a supplied ID. Offer a compatible NDEF URL writer if needed. No secrets on tags. If removal is unobservable, verify reader event behaviour before enabling double-tap confirmation. Fail closed on ambiguous repeats.
 - Web and reader actions enter the same dispatcher. Acquire a per-destination lock, recheck state, resolve action and persist a request ID. Reader state is idle, pairing or awaiting confirmation. Playback session tracks target, expected user, media, session ID, remaining count, original power state and ownership. Avoid replay after disconnect or restart. Cancel timers if ownership cannot be re-established. Log success only on observing the matching stream.
 - Never persist raw API responses, tokens in URLs or sensitive headers in logs. Protect local credentials with a modern password hash, secure session cookies and CSRF checks. Restrict secrets to environment or protected local storage. Bound upload bytes and decoded pixels, validate content, strip metadata and use generated paths. Use fixed trusted media endpoints. Avoid cross-origin credential forwarding.
@@ -103,8 +103,8 @@ identify a card, the IDs must match. Timeout or mismatch leaves the actual TV
 state uncertain. Reconcile before any new action. No live driver is enabled.
 
 Check visibility under the intended account before changing the TV profile.
-Read the active profile from the client, switch explicitly if needed and
-verify again. Unknown identity or a blocked switch ends the attempt. The
+Verify the active client profile. Any required switch must use a proven
+HA action and be verified again. Unknown identity or a blocked switch ends the attempt. The
 adapter must recheck identity when submitting the command. Test actual
 watch history separately with a dedicated account and permission.
 

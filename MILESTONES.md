@@ -1,18 +1,20 @@
 # Delivery plan
 
+Follow the [HA control plan](docs/development/ha-control.md) for remaining beta work, including production wiring, cleanup and live acceptance. Start with HA discovery and an awake Shield. Web playback can proceed before NFC hardware arrives.
+
 Each row describes a milestone. A session can cover multiple milestones, and a milestone can span multiple sessions. Each row requires its own tests and a progress entry. Numbers are identifiers. Dependencies indicate what must exist first. Simulated contracts unblock development while live checks remain pending. Release requires passing device checks.
 
 | ID | Needs | Scope and exit check |
 |---|---|---|
 | 01 | – | Declare AGPL-3.0-only in package metadata. Minimal Python package, FastAPI health endpoint, pytest and lint. Clean checkout runs one documented command and returns healthy without devices. |
 | 02 | 01 | Read-only Plex probe using env token. Resolve server, profiles, target visibility and observed sessions. Test missing token and redaction. |
-| 03 | 02 | Direct Plex playback probe on awake Shield. Record matching session, user and item from a controlled test or mark live portion pending. |
-| 04 | 03 | Test switching from another profile. Prove correct history attribution and refusal on user mismatch. Record limitations. |
+| 03 | 02,06 | HA Plex playback probe on awake Shield. Record matching session, user and item from a controlled test or mark live portion pending. |
+| 04 | 03 | Test HA user targeting from another profile. Prove correct history attribution and refusal on user mismatch. Record limitations. |
 | 05 | 03 | Probe queue limits 1 and 2 on Shield. Record post-play and manual-stop matrix. Reject overflow. |
 | 06 | 01 | HA socket client. Fake server tests for auth failure, state discovery, reconnect and one subscription after reconnect. |
 | 07 | 06 | Android TV power/input/launch probe. Verify order, readiness timeout and already-on behaviour. |
 | 08 | 04,05,07 | One test command from sleeping Shield to verified single episode. Record real result and unresolved device decisions. |
-| 09 | 06 | Normalise HA tag events. Capture held vs repeated taps on Apollo. Fixture tests prove no double action. |
+| 09 | 06 | Normalise HA tag events and test an iPhone scanner independently of Apollo. Capture held vs repeated taps on Apollo. Fixture tests prove no double action. |
 | 10 | 09 | Apollo write and readback probe. Verify chosen ID survives including on a phone-written tag. Record supported feedback controls. |
 | 11 | 01 | SQLite foundation and Alembic. Fresh migration, restart persistence and local volume tests. |
 | 12 | 11 | Typed settings, secret redaction and env locks. API rejects edits to locked fields. |
@@ -31,7 +33,7 @@ Each row describes a milestone. A session can cover multiple milestones, and a m
 | 25 | 21,24 | Scan dispatcher with fake clock. Test same-card actions, different-card confirmation, expiry and simultaneous readers. |
 | 26 | 03,07,25 | Playback orchestrator behind proven adapters. Exercise cold start, wrong profile, timeout and session validation. |
 | 27 | 05,26 | Budgeted episode sessions and owned end actions. Test manual stop, delayed off cancellation and intervention. |
-| 28 | 20,23,26 | Wire real scans, web play and feedback to one pipeline. Verify success and failure cues, no duplicate playback. |
+| 28 | 20,23,26 | Wire scans, web play and feedback to one HA command pipeline. Remove obsolete control paths. Verify success and failure cues, no duplicate playback. |
 | 29 | 01 | React TS, Storybook, token mapping and theme switch. Test system preference, manual override and persistence. |
 | 30 | 29 | Shared controls, labelled states, navigation and page templates. Include a visible Source code link in the shared shell, including sign-in. Stories in both themes. Lint against styling drift. |
 | 31 | 30 | Reference collection with fixture posters, shared tile and search. Review desktop/mobile and dark/light screenshots before extending. |
